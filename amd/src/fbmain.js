@@ -26,6 +26,7 @@ import {getString} from 'core/str';
 import Notification from 'core/notification';
 import {add as addToast} from 'core/toast';
 import {translatedToolbox} from 'local_ivblocks/tools/fields';
+import {addFullscreenToggle} from 'local_ivblocks/fullscreen';
 
 /**
  * The editor of each open modal form, so a re-render after a validation error replaces the editor
@@ -161,6 +162,7 @@ export default class Blocks extends Base {
             return;
         }
         holder.dataset.mounted = '1';
+        addFullscreenToggle(holder).catch(Notification.exception);
         const formElement = holder.closest('form');
         const contentInput = formElement.querySelector('input[name="content"]');
         const draftInput = formElement.querySelector('input[name="blocksdraftitemid"]');

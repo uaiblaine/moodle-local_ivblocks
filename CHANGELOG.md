@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- The editor's modal has a full-screen switch beside its close button; the choice is remembered in the
+  browser, and at full screen the editor's text column widens.
+
 ## 0.2.0 (2026-10-23), BETA
 
 The first release: the v1 content type and the v2 blocks (accordion, reveal, flip card) with Moodle's
