@@ -249,6 +249,50 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * A reference to a repository file is refused even with an image name: the item keeps copies only.
+     */
+    public function test_image_reference_is_refused(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $contextid = (int) \context_system::instance()->id;
+        // As core's file_storage_test does: the user repository is visible to the test's user through the guest role.
+        $guestroleid = $DB->get_field('role', 'id', ['shortname' => 'guest']);
+        assign_capability('repository/user:view', CAP_ALLOW, $guestroleid, $contextid, true);
+        $repositories = \repository::get_instances(['type' => 'user']);
+        $repository = reset($repositories);
+
+        $fs = get_file_storage();
+        $private = [
+            'contextid' => \context_user::instance($user->id)->id,
+            'component' => 'user',
+            'filearea' => 'private',
+            'itemid' => 0,
+            'filepath' => '/',
+            'filename' => 'private.png',
+        ];
+        $fs->create_file_from_string($private, 'png bytes');
+        $fs->create_file_from_reference([
+            'contextid' => $contextid,
+            'component' => document::COMPONENT,
+            'filearea' => document::FILEAREA,
+            'itemid' => 7,
+            'filepath' => '/',
+            'filename' => 'linked.png',
+        ], $repository->id, $fs->pack_reference($private));
+        $this->store($contextid, 'copied.png');
+
+        $kept = fn(string $name): bool => !empty(document::normalise(
+            $this->doc([['image', ['file' => ['url' => '@@PLUGINFILE@@/' . $name]]]]),
+            $contextid,
+            7
+        )['blocks']);
+        $this->assertTrue($kept('copied.png'), 'A copy of the same type is kept: the reference is what drops.');
+        $this->assertFalse($kept('linked.png'));
+    }
+
+    /**
      * The render prints each block with its cleaned markup and never the scripts, handlers or links the
      * purifier refuses; a highlight survives as a span.
      */

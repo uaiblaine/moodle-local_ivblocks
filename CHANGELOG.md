@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and file picker
+(docs/PLAN-v2.md). Nothing has been released yet.
+
 ### Changed
 
 - The release package carries `LICENSE` beside `COPYING.txt` and English strings only: `lang/pt_br`
@@ -17,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The editor offers and accepts only the image types the site can store: on Moodle 4.5, which has no webp
   file type, a webp image is refused with a message instead of being dropped at save. Upload errors show
   above the edit form.
+- An image block whose file is a reference to a repository file, not a copy, is dropped at save: the
+  file picker asks for copies only, but that option lives in the browser.
 - A file name that merely contains two dots (`v1..final.png`) is accepted; only a `.` or `..` path
   segment is refused.
 

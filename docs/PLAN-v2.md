@@ -81,6 +81,17 @@ gets a mutation.
   button label and turns a card (its back shows, its front hides). Each "should not see" follows a step
   where the same text was hidden or shown the other way, so it proves the change. `mdl ci --behat
   --keep-logs` on 4.5 and 5.3: 2 scenarios, 32 steps, all passed, counted from the log.
+- **S5 (release gate)**: version 2026102306, release `0.2.0-dev`, still ALPHA until S6. The
+  `security-diff-read` pass over `c303c5c...HEAD` found one gap: `FILE_INTERNAL` and the accepted types are
+  options the browser sends to `repository_ajax.php`, so a crafted request can bring a reference to a
+  repository file into the draft area, and the save checked only the mimetype. `document::is_own_image()`
+  now refuses an external file, so the block drops and `prune_files()` deletes the reference
+  (`test_image_reference_is_refused`, mutation AU). Passing `return_types` to the save as well would be a
+  second guard no test can tell apart, so it is not added. The reveal label's escaping and every triple
+  stash were read as symmetric and cleaned.
+  `mdl ci --matrix --behat --keep-logs` on the final code: all 15 legs passed (4.5 to 5.3, pgsql and
+  MariaDB), 59 tests and 2 scenarios in each leg log, no `: FAILED`; mutation spec 47 gates, every one red
+  on pgsql and on MariaDB. Left for S6: the manual pass on 4.5 and 5.3 and in dark mode, and the Moodle App.
 
 ## Scope
 

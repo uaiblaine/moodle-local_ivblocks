@@ -137,10 +137,10 @@ class document {
     /**
      * Keep only the blocks and fields this content type understands.
      *
-     * An image survives only when its URL names a file that exists in this interaction's own area and
-     * is one of IMAGE_MIMETYPES, which is the recorded fact; a draft URL left over from another user,
-     * an external URL, a deleted file or a renamed non-image all drop the block rather than rendering
-     * something the area does not hold.
+     * An image survives only when its URL names a file that exists in this interaction's own area, is a
+     * copy rather than a reference to a repository file, and is one of IMAGE_MIMETYPES, which is the
+     * recorded fact; a draft URL left over from another user, an external URL, a deleted file, a reference
+     * or a renamed non-image all drop the block rather than rendering something the area does not hold.
      *
      * @param array $document A decoded document.
      * @param int $contextid The module context the interaction belongs to, or 0 to skip the file check.
@@ -647,6 +647,8 @@ class document {
             return true;
         }
         $file = get_file_storage()->get_file($contextid, self::COMPONENT, self::FILEAREA, $itemid, $path[0], $path[1]);
-        return $file !== false && in_array($file->get_mimetype(), self::IMAGE_MIMETYPES, true);
+        // A reference to a repository file is not a copy: the file picker asks for copies only (FILE_INTERNAL), but
+        // that option lives in the browser, and a request to repository_ajax.php can bring a reference instead.
+        return $file !== false && !$file->is_external_file() && in_array($file->get_mimetype(), self::IMAGE_MIMETYPES, true);
     }
 }
