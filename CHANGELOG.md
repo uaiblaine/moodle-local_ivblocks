@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The release package carries `LICENSE` beside `COPYING.txt` and English strings only: `lang/pt_br`
+  stays in git and reaches sites through AMOS.
 - Requires mod_flexbook 2026102300, which stores a repeated file name in the draft area under a unique
   one; the editor no longer renames pasted files itself.
 - A document keeps at most 500 blocks and a list level at most 200 items.

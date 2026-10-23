@@ -19,3 +19,5 @@
 /docs                 export-ignore
 /phpcs.xml            export-ignore
 /mutations            export-ignore
+# The plugins directory accepts English strings only; translations reach sites through AMOS.
+/lang/pt_br           export-ignore

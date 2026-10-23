@@ -1,0 +1,187 @@
+# local_ivblocks v2 plan
+
+v2 adds three interactive blocks that store no learner state (accordion, reveal, flip card) and lets
+authors insert images from Moodle's file picker. Written 2026-10-23 on top of v1.1 (`main` c303c5c);
+nothing in it is implemented yet. The v1 plan (`docs/PLAN-v1.md`) and its rules still hold: every block
+is normalised on save and cleaned again on render, a tool exists in three places that must agree
+(`fbmain.js`, `document::normalise_data()`, `export_for_template()` plus the template), and every guard
+gets a mutation.
+
+## Scope
+
+In v2:
+
+- **Accordion**: titled panels that open and close; consecutive panels form one accordion.
+- **Reveal**: a prompt, a button and a hidden answer the learner shows on demand.
+- **Flip card**: a card with a front and a back; consecutive cards form a grid.
+- **Images from Moodle**: a toolbox entry that opens Moodle's file picker (upload, private files, server
+  files, recent files and whatever repositories the site enables) and inserts the chosen image as a
+  normal image block.
+
+Out of v2, each with its reason:
+
+- **Anything that records what a learner opened, flipped or answered**: that is learner state, which
+  brings a table or `flexbook_log` rows, a privacy provider with real data, backup of user data and
+  completion rules. Completion stays "none", "manual" or "on view".
+- **Images, lists, tables or embeds inside a panel, an answer or a card**: see D2.
+- **Quizzes and graded blocks**: flexbook already has question types; they need the server-graded item
+  contract (`docs/server-graded-items.md` in mod_flexbook).
+
+## Decisions
+
+### D1. Our own tools, not community ones
+
+The community tools solve the accordion two ways, both with a different storage model from v1's:
+
+| Tool | Version | Licence | Model |
+|---|---|---|---|
+| `editorjs-collapsible-block` | 1.0.1 (2025-09) | MIT | a block "owns the next N blocks" (`blockCount`) |
+| `editorjs-toggle-block` | 0.3.16 (2024-04) | MIT | children tied to the toggle by uuid; adds its own keyboard model (Tab/Shift+Tab) and a uuid dependency |
+| `editorjs-spoiler` | 1.1.0 (2024-11) | MIT | a titled block holding a whole Editor.js document of its own (`content` is nested saved data) |
+
+There is no flip card tool. Our own tools are small (a render, a save, a validate and a toolbox entry each, the
+Editor.js tool API), use the editor's own inline toolbar and translations, add no library and no grunt
+cap, and their data is exactly what `document::normalise()` validates.
+
+Decision: three tools of our own in `amd/src/tools/`, one ES module each.
+
+### D2. Text inside, not blocks inside
+
+Editor.js 2.x stores a flat list of blocks and has no API for a block inside a block; both community
+tools fake nesting on top of the flat list, and every move, delete or paste can break the grouping. v2
+keeps every field of the new blocks to **inline text with line breaks** (bold, italic, underline,
+highlight, inline code, link), cleaned by `document::clean_inline()` like every other text.
+
+Considered for a later version, both of which would allow any block in a panel:
+
+- **A nested document per block** (the spoiler's model): the panel's body is a saved Editor.js document,
+  edited by an editor instance inside the block. The server side is the easy half, since
+  `document::normalise()` and the render can recurse with a depth limit. The cost is in the browser: one
+  more editor instance per panel, the image uploader and translations wired into each, and toolbars
+  nested inside toolbars.
+- **"Owns the next N blocks"**: the render groups the N blocks after each panel, and `normalise()`
+  clamps N to the blocks that exist. The grouping then depends on order and count, and an author moving
+  one block silently moves it in or out of a panel.
+
+If authors ask for rich panels after v2, the nested document is the better of the two: its structure is
+explicit in the data rather than inferred from order.
+
+### D3. Consecutive blocks form a group, decided on the server
+
+There is one block per panel and one block per card. `export_for_template()` groups consecutive
+`accordion` blocks into one accordion and consecutive `flipcard` blocks into one grid. Authors add,
+reorder and delete panels with the editor's own controls (plus button, move up and down, delete), with
+no list editing inside a tool. A delimiter, or any other block, between two panels starts a new group.
+
+### D4. The learner's page needs no JavaScript: `<details>` and `<summary>`
+
+All three blocks render as native disclosure elements. The browser opens and closes them; keyboard,
+screen readers, find-in-page, printing and the Moodle App web view all work with no script, and none of
+Bootstrap's collapse component (whose data attributes differ between 4.5 and 5.x) is involved.
+
+- Accordion panel: `<details class="local-ivblocks-panel"><summary>title</summary>body</details>`. An
+  accordion where one panel open closes the others uses `<details name="...">`, a per-group name built
+  on the server. Browsers without exclusive groups simply allow several open panels.
+- Reveal: the prompt as a paragraph, then `<details><summary>button label</summary>answer</details>`,
+  with the summary styled as a button.
+- Flip card: `<details class="local-ivblocks-flipcard"><summary>front</summary>back</details>`, with a
+  CSS turn on `[open]` that `prefers-reduced-motion` replaces with an instant swap. The grid is
+  `flex: 1 1 45%` with a rem `min-width` (fleet CSS rule), so a narrow screen shows one card per row.
+
+`format_text()` still runs over the whole render, so filters (MathJax, glossary) work inside panels.
+
+### D5. Stored data and limits
+
+| Block | Stored data | Limits |
+|---|---|---|
+| `accordion` | `title`, `body`, `open` (starts open), `exclusive` (one panel open at a time) | 30 consecutive panels per group |
+| `reveal` | `prompt`, `label` (plain text, default from a lang string), `body` | |
+| `flipcard` | `front`, `back` | 24 consecutive cards per group |
+
+`exclusive` is an option per accordion, off by default, and the group takes it from its **first**
+panel: each panel is its own block, so a setting of the whole accordion has to live on one of them. The
+editor shows it as a block tune ("One panel open at a time") on every panel and writes the change to
+every panel of the group, so moving panels never splits the setting; the server still reads only the
+first panel's value.
+
+`label` is plain text (escaped, never markup), because it becomes a button. It starts as the lang
+string "Show answer" ("Mostrar resposta") and the author may change it per block; an empty label falls
+back to that string at render. Every other field is inline
+HTML cleaned on render. An empty title, front, back or answer drops the block, like an empty quote in v1.
+A group limit drops the panels beyond it, the way the table limit drops rows.
+
+### D6. Images from Moodle: a launcher tool that becomes an image block
+
+The Image tool's own "Select an image" button opens the browser's file dialog, and its build offers no
+hook to replace that. v2 adds one more toolbox entry, "Image from Moodle files", whose tool does one
+thing when it is created:
+
+1. It opens core's file picker with the options the form prepared: `initialise_filepicker()` with
+   `accepted_types` the four image types, `return_types` `FILE_INTERNAL` only, `itemid` the form's
+   blocks draft area and the module context. That is the same call `lib/form/editor.php` makes for
+   Tiny, and `initialise_filepicker()` registers the picker's templates through `$PAGE->requires`,
+   which the dynamic form's fragment carries to the modal.
+2. In the browser, `Y.use('core_filepicker', ...)` then `M.core_filepicker.show(Y, options)`, as
+   `editor_tiny/utils.js` `displayFilepicker()` does (identical on 4.5 and 5.3); core declares the
+   `core_filepicker` module on every page (`page_requirements_manager`).
+3. The picker copies the chosen file into the draft area and returns its draft URL. The tool then
+   replaces itself with an `image` block holding that URL: `api.blocks.insert('image', {file: {url}},
+   {}, index, true, true)`. The bundled build's signature is `insert(type, data, config, index,
+   needToFocus, replace, id)`. Cancelling the picker deletes the launcher block.
+
+The picker offers every repository the site enables, filtered to images by `accepted_types`, as Tiny's
+image dialogue does: the administrator decides what appears, in one place for both editors.
+
+Nothing changes on the server: the image is an ordinary image block, and the save moves it into the
+item's area, checks its type and prunes. `FILE_INTERNAL` keeps out references and external links, which
+the own-file check would drop anyway.
+
+**This is the riskiest part of v2** (a YUI dialogue opened over a Bootstrap modal, focus handling
+between the two, z-index, and the picker's templates arriving through a fragment), so it is spiked first.
+
+### D7. Strings
+
+The new tools are ours, so they take their interface text from their own config, filled from lang
+strings by `editor_strings::tool_config()`. The toolbox names go through the existing `toolNames`
+section of the dictionary. About 20 strings, en and pt_br in lockstep.
+
+### D8. Editor-side look
+
+The tools draw a simple editable version of each block (a title field over a body field; a prompt, a
+label and an answer; a front and a back side by side), styled under `.local-ivblocks-editor` with the
+same tokens as the learner render, so authors see the structure without the interaction.
+
+## Stages
+
+| Stage | Content | Done when |
+|---|---|---|
+| Pre | Fleet catch-up from the rules added after v1: `LICENSE` beside `COPYING.txt`, `/lang/pt_br export-ignore`, `tests/marketplace_readiness_test.php` from `moodle-dev/templates/tests/` | the readiness test green on 4.5 and 5.3; the release zip holds no `lang/pt_br` |
+| S0 | File picker spike on m502: launcher tool, picker over the modal, insert-and-replace | a picked image saves like an uploaded one on m502; focus returns to the editor; the same on 4.5 and 5.3, or a stated gap |
+| S1 | Document model for the three blocks, grouping, limits; templates and learner CSS | PHPUnit per block with hostile inputs; mutation of every guard, pgsql and MariaDB |
+| S2 | The three editor tools, editor CSS, strings | blocks created, edited, moved and deleted in the browser on m502; pt_br toolbox |
+| S3 | The file picker tool, from the spike | picker tool PHPUnit (the form's options) and a browser check |
+| S4 | Behat: a student opens a panel, shows an answer and turns a card | the scenario green on 4.5 and 5.3 |
+| S5 | Release gate | `mdl ci --matrix --behat`; `security-diff-read`; version bump and CHANGELOG |
+| S6 | Manual pass | m502 light and dark; 4.5 and 5.3 if the stacks are free; the Moodle App if available |
+
+## Tests
+
+- `document_test`: each block's fields, an empty required field drops it, `label` escaped not cleaned,
+  group limits, grouping across a delimiter, the exclusive group name unique per group and per document.
+- Render tests: `<details>` and `<summary>` structure, `name` only on exclusive groups, `open` only
+  where stored.
+- `editor_strings_test`: the new strings in both packs (the vendored-build check does not apply to our
+  own tools).
+- `fbform_test`: the form's file picker options (`FILE_INTERNAL` only, the four image types, the blocks
+  draft item and the module context).
+- `bootstrap_compat_test` already scans the new templates.
+- Behat: `render.feature` gains panels, a reveal and cards, and clicks each summary.
+- Mutation spec: grouping, limits, the drop rules, the `label` escaping, the exclusive name, the file
+  picker's `return_types`.
+
+## Owner decisions (2026-10-23)
+
+1. Exclusive accordions: **an option per accordion**, off by default (D5).
+2. Flip card: **text only in v2**; an image on the front is a later version.
+3. Reveal button: **a default label the author may change** per block (D5).
+4. File picker: **every repository the site enables**, filtered to images (D6).
