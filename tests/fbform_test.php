@@ -1,0 +1,221 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_ivblocks;
+
+use local_ivblocks\local\document;
+
+/**
+ * Tests for the flexbook edit form: a whole submission with draft files, and what an edit reads.
+ *
+ * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
+ * stays in this docblock.
+ *
+ * @package    local_ivblocks
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_ivblocks\fbform
+ */
+final class fbform_test extends \advanced_testcase {
+    /**
+     * A flexbook activity and an editing teacher, logged in.
+     *
+     * @return array [flexbook record, course module, module context]
+     */
+    private function activity(): array {
+        $course = $this->getDataGenerator()->create_course();
+        $flexbook = $this->getDataGenerator()->create_module('flexbook', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $cm = get_coursemodule_from_instance('flexbook', $flexbook->id, 0, false, MUST_EXIST);
+        return [$flexbook, $cm, \context_module::instance($cm->id)];
+    }
+
+    /**
+     * Put a file in the current user's draft area.
+     *
+     * @param int $draftitemid Draft item id.
+     * @param string $filename File name.
+     * @return string The draft URL the editor would hold for it.
+     */
+    private function draft_file(int $draftitemid, string $filename): string {
+        global $USER;
+        get_file_storage()->create_file_from_string([
+            'contextid' => \context_user::instance($USER->id)->id,
+            'component' => 'user',
+            'filearea' => 'draft',
+            'itemid' => $draftitemid,
+            'filepath' => '/',
+            'filename' => $filename,
+        ], 'png bytes');
+        return \moodle_url::make_draftfile_url($draftitemid, '/', $filename)->out(false);
+    }
+
+    /**
+     * The fields the modal posts for a new or existing interaction.
+     *
+     * @param \stdClass $flexbook The activity.
+     * @param \context_module $context Its context.
+     * @param array $fields Fields to add or override.
+     * @return array
+     */
+    private function posted(\stdClass $flexbook, \context_module $context, array $fields): array {
+        return array_merge([
+            'id' => 0,
+            'contextid' => $context->id,
+            'annotationid' => $flexbook->id,
+            'type' => 'blocks',
+            'title' => 'A block document',
+            'completiontracking' => 'none',
+            'xp' => 0,
+        ], $fields);
+    }
+
+    /**
+     * A new interaction stores the normalised document, moves the image it names out of the draft area,
+     * rewrites its URL, and keeps no other file.
+     */
+    public function test_submission_saves_document_and_only_the_named_files(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $draftitemid = file_get_unused_draft_itemid();
+        $named = $this->draft_file($draftitemid, 'named.png');
+        $this->draft_file($draftitemid, 'unused.png');
+
+        $json = json_encode(['time' => 1, 'version' => '2.31.7', 'blocks' => [
+            ['id' => 'p', 'type' => 'paragraph', 'data' => ['text' => 'Hello']],
+            ['id' => 'i', 'type' => 'image', 'data' => ['file' => ['url' => $named], 'caption' => 'c']],
+            ['id' => 'r', 'type' => 'raw', 'data' => ['html' => '<script>x</script>']],
+        ]], JSON_UNESCAPED_SLASHES);
+
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => $draftitemid])
+        ));
+        $saved = $form->process_dynamic_submission();
+
+        $stored = document::decode($saved->content);
+        $this->assertSame(['paragraph', 'image'], array_column($stored['blocks'], 'type'));
+        $this->assertSame('@@PLUGINFILE@@/named.png', $stored['blocks'][1]['data']['file']['url']);
+
+        $files = get_file_storage()->get_area_files($context->id, document::COMPONENT, document::FILEAREA, $saved->id, 'id', false);
+        $this->assertSame(['named.png'], array_values(array_map(fn($f) => $f->get_filename(), $files)));
+    }
+
+    /**
+     * Saving again after the author removes the image deletes its file from the area.
+     */
+    public function test_removing_an_image_prunes_its_file(): void {
+        global $USER;
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $draftitemid = file_get_unused_draft_itemid();
+        $url = $this->draft_file($draftitemid, 'gone.png');
+        $first = json_encode(['blocks' => [
+            ['type' => 'image', 'data' => ['file' => ['url' => $url]]],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $first, 'blocksdraftitemid' => $draftitemid])
+        ));
+        $saved = $form->process_dynamic_submission();
+        $fs = get_file_storage();
+        $this->assertTrue($fs->file_exists($context->id, document::COMPONENT, document::FILEAREA, $saved->id, '/', 'gone.png'));
+
+        // The edit leg prepares a draft area from the stored row, as the form does on display (draft id 0
+        // makes core allocate one and copy the area into it; a non-zero id is taken as already prepared and
+        // stays empty, and then core's own sync deletes the image whether or not the form prunes).
+        $editdraft = 0;
+        file_prepare_draft_area($editdraft, $context->id, document::COMPONENT, document::FILEAREA, $saved->id);
+        $this->assertTrue(get_file_storage()->file_exists(
+            \context_user::instance($USER->id)->id,
+            'user',
+            'draft',
+            $editdraft,
+            '/',
+            'gone.png'
+        ), 'The edit draft holds the stored image, as the form\'s would.');
+        $second = json_encode(['blocks' => [['type' => 'paragraph', 'data' => ['text' => 'Only text']]]]);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['id' => $saved->id, 'content' => $second, 'blocksdraftitemid' => $editdraft])
+        ));
+        $form->process_dynamic_submission();
+
+        $this->assertFalse($fs->file_exists($context->id, document::COMPONENT, document::FILEAREA, $saved->id, '/', 'gone.png'));
+    }
+
+    /**
+     * An image whose file never reached this item's area is dropped at save, however its URL is spelt.
+     */
+    public function test_image_without_a_file_in_the_area_is_dropped(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $json = json_encode(['blocks' => [
+            ['type' => 'paragraph', 'data' => ['text' => 'Text']],
+            ['type' => 'image', 'data' => ['file' => ['url' => '@@PLUGINFILE@@/never-uploaded.png']]],
+        ]], JSON_UNESCAPED_SLASHES);
+
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => file_get_unused_draft_itemid()])
+        ));
+        $saved = $form->process_dynamic_submission();
+
+        $this->assertSame(['paragraph'], array_column(document::decode($saved->content)['blocks'], 'type'));
+    }
+
+    /**
+     * Opening an existing interaction prepares the document stored in its row, whatever content the
+     * modal's arguments carry.
+     */
+    public function test_edit_reads_the_stored_document(): void {
+        $this->resetAfterTest();
+        [$flexbook, $cm, $context] = $this->activity();
+        $item = $this->getDataGenerator()->get_plugin_generator('mod_flexbook')->create_interaction([
+            'flexbookid' => $flexbook->id,
+            'type' => 'blocks',
+            'content' => json_encode(['blocks' => [['type' => 'paragraph', 'data' => ['text' => 'Stored text']]]]),
+        ]);
+
+        $form = new fbform(null, null, 'post', '', [], true, [
+            'id' => $item->id,
+            'contextid' => $context->id,
+            'annotationid' => $flexbook->id,
+            'cmid' => $cm->id,
+            'type' => 'blocks',
+            'content' => json_encode(['blocks' => [['type' => 'paragraph', 'data' => ['text' => 'Forged text']]]]),
+        ]);
+        $form->set_data_for_dynamic_submission();
+
+        $property = new \ReflectionProperty($form, '_form');
+        $property->setAccessible(true);
+        $content = $property->getValue($form)->getElement('content')->getValue();
+        $this->assertStringContainsString('Stored text', $content);
+        $this->assertStringNotContainsString('Forged text', $content);
+    }
+
+    /**
+     * A document with no blocks is refused by validation.
+     */
+    public function test_empty_document_is_refused(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, [
+                'content' => '{"blocks":[]}',
+                'blocksdraftitemid' => file_get_unused_draft_itemid(),
+            ])
+        ));
+        $this->assertFalse($form->is_validated());
+    }
+}

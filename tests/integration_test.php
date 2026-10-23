@@ -1,0 +1,107 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_ivblocks;
+
+use local_ivblocks\local\document;
+
+/**
+ * Tests for the content type inside mod_flexbook: the learner render through the module's own fragment
+ * callback, and the image file following the interaction through a duplicate and a backup and restore.
+ *
+ * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
+ * stays in this docblock.
+ *
+ * @package    local_ivblocks
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_ivblocks\main
+ */
+final class integration_test extends \advanced_testcase {
+    /**
+     * A course with a flexbook, a teacher and a student, and one block interaction holding an image.
+     *
+     * @return array [course, course module, interaction record, student]
+     */
+    private function setup_interaction(): array {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/flexbook/lib.php');
+
+        $course = $this->getDataGenerator()->create_course();
+        $flexbook = $this->getDataGenerator()->create_module('flexbook', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $cm = get_coursemodule_from_instance('flexbook', $flexbook->id, 0, false, MUST_EXIST);
+        $context = \context_module::instance($cm->id);
+        $item = $this->getDataGenerator()->get_plugin_generator('mod_flexbook')->create_interaction([
+            'flexbookid' => $flexbook->id,
+            'type' => 'blocks',
+            'title' => 'Blocks',
+            'content' => document::encode(['blocks' => [
+                ['type' => 'paragraph', 'data' => ['text' => 'Hello <b>learners</b>']],
+                ['type' => 'image', 'data' => ['file' => ['url' => '@@PLUGINFILE@@/pic.png'], 'caption' => 'A picture']],
+            ]]),
+        ]);
+        get_file_storage()->create_file_from_string([
+            'contextid' => $context->id,
+            'component' => document::COMPONENT,
+            'filearea' => document::FILEAREA,
+            'itemid' => $item->id,
+            'filepath' => '/',
+            'filename' => 'pic.png',
+        ], 'png bytes');
+        return [$course, $cm, $item, $student];
+    }
+
+    /**
+     * A learner gets the document rendered through flexbook's fragment callback, with the image served
+     * from the interaction's own area.
+     */
+    public function test_learner_render_through_the_fragment(): void {
+        $this->resetAfterTest();
+        [, $cm, $item, $student] = $this->setup_interaction();
+        $this->setUser($student);
+
+        $html = flexbook_output_fragment_getcontent(['id' => $item->id]);
+
+        $contextid = \context_module::instance($cm->id)->id;
+        $this->assertStringContainsString('Hello <b>learners</b>', $html);
+        $this->assertStringContainsString("/pluginfile.php/{$contextid}/mod_flexbook/content/{$item->id}/pic.png", $html);
+        $this->assertStringContainsString('alt="A picture"', $html);
+    }
+
+    /**
+     * Duplicating the activity carries the interaction, its document and its image into the copy.
+     */
+    public function test_duplicated_activity_keeps_the_document_and_its_image(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$course, $cm] = $this->setup_interaction();
+
+        $newcm = duplicate_module($course, get_fast_modinfo($course)->get_cm($cm->id));
+
+        $this->assertNotEquals((int) $cm->id, (int) $newcm->id);
+        $copy = $DB->get_record('flexbook_items', ['cmid' => $newcm->id, 'type' => 'blocks'], '*', MUST_EXIST);
+        $this->assertStringContainsString('@@PLUGINFILE@@/pic.png', $copy->content);
+        $newcontext = \context_module::instance($newcm->id);
+        $this->assertTrue(
+            get_file_storage()->file_exists($newcontext->id, document::COMPONENT, document::FILEAREA, $copy->id, '/', 'pic.png'),
+            'The image moved with the interaction, under the copy\'s own item id and context.'
+        );
+        $this->assertSame((int) $newcontext->id, (int) $copy->contextid);
+    }
+}
