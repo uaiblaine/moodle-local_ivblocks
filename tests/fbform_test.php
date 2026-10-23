@@ -205,6 +205,37 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
+     * A row written without the form (mod_flexbook's services store `content` as sent) reaches the editor
+     * cleaned, its highlight kept: the editor puts every field back into the page with innerHTML.
+     */
+    public function test_edit_cleans_a_row_written_without_the_form(): void {
+        $this->resetAfterTest();
+        [$flexbook, $cm, $context] = $this->activity();
+        $item = $this->getDataGenerator()->get_plugin_generator('mod_flexbook')->create_interaction([
+            'flexbookid' => $flexbook->id,
+            'type' => 'blocks',
+            'content' => json_encode(['blocks' => [['type' => 'paragraph', 'data' => [
+                'text' => 'Kept <mark class="cdx-marker">hl</mark><img src="x" onerror="alert(1)">',
+            ]]]]),
+        ]);
+
+        $form = new fbform(null, null, 'post', '', [], true, [
+            'id' => $item->id,
+            'contextid' => $context->id,
+            'annotationid' => $flexbook->id,
+            'cmid' => $cm->id,
+            'type' => 'blocks',
+        ]);
+        $form->set_data_for_dynamic_submission();
+
+        $property = new \ReflectionProperty($form, '_form');
+        $property->setAccessible(true);
+        $content = $property->getValue($form)->getElement('content')->getValue();
+        $this->assertStringContainsString('Kept <mark class=\"cdx-marker\">hl<\/mark>', json_encode(json_decode($content)));
+        $this->assertStringNotContainsString('onerror', $content);
+    }
+
+    /**
      * The file picker offers only copies of the image types the image block accepts, from repositories that
      * can return a copy, in the module's context, and carries its own templates (the copy initialise_filepicker()
      * queues on the page is lost in the modal, see fbform::filepicker_options()).

@@ -112,6 +112,33 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * Inline markup is cleaned for storage: script, event handlers and javascript links go, while what the
+     * editor writes (bold, italic, underline, inline code, links, line breaks and the Marker's highlight)
+     * stays, and cleaning a stored document again changes nothing.
+     */
+    public function test_stored_markup_is_cleaned(): void {
+        $hostile = '<b>b</b> <i>i</i> <u class="cdx-underline">u</u> <code class="inline-code">c</code>'
+            . ' <mark class="cdx-marker">hl</mark> <a href="https://moodle.org/">l</a> a<br>b'
+            . '<img src="x" onerror="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)">j</a>';
+        $doc = document::normalise($this->doc([
+            ['paragraph', ['text' => $hostile]],
+            ['accordion', ['title' => 'T<img src=x onerror=alert(4)>', 'body' => $hostile]],
+            ['table', ['content' => [[$hostile]]]],
+            ['list', ['style' => 'unordered', 'items' => [['content' => $hostile, 'items' => []]]]],
+        ]));
+        $json = document::encode($doc);
+        foreach (['onerror', '<script', 'javascript:'] as $needle) {
+            $this->assertStringNotContainsString($needle, $json);
+        }
+        $kept = ['<b>b</b>', '<i>i</i>', '<u class="cdx-underline">u</u>', '<code class="inline-code">c</code>',
+            '<mark class="cdx-marker">hl</mark>', 'href="https://moodle.org/"', 'a<br />b'];
+        foreach ($kept as $markup) {
+            $this->assertStringContainsString($markup, $doc['blocks'][0]['data']['text']);
+        }
+        $this->assertSame($doc, document::normalise($doc), 'Cleaning a stored document again changes nothing.');
+    }
+
+    /**
      * Heading levels are clamped into the offered range.
      */
     public function test_header_level_is_clamped(): void {

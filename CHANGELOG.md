@@ -11,6 +11,9 @@ Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and f
 
 ### Changed
 
+- Every text field of a document is cleaned when it is saved, keeping the Marker's highlight, and a
+  stored document is cleaned again before the editor opens it: a document written without the edit form
+  (mod_flexbook's services) can no longer put script into another author's editor.
 - Code comments reviewed against Moodle's guidance and the code they describe; six that contradicted
   the code were corrected.
 - The release package carries `LICENSE` beside `COPYING.txt` and English strings only: `lang/pt_br`

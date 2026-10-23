@@ -78,6 +78,12 @@ class document {
         'upper-alpha' => 'A',
     ];
 
+    /** @var string Stands for `<mark ...>` while clean_stored() runs the purifier: private-use characters, never markup. */
+    private const MARK_OPEN = "\u{E000}mark\u{E001}";
+
+    /** @var string Stands for `</mark>` while clean_stored() runs the purifier. */
+    private const MARK_CLOSE = "\u{E000}/mark\u{E001}";
+
     /** @var string The prefix an image URL must carry once file_save_draft_area_files() has run. */
     private const PLUGINFILE_PREFIX = '@@PLUGINFILE@@/';
 
@@ -145,9 +151,11 @@ class document {
      * @param array $document A decoded document.
      * @param int $contextid The module context the interaction belongs to, or 0 to skip the file check.
      * @param int $itemid The interaction id, or 0 to skip the file check.
+     * @param bool $cleanhtml Whether to clean the inline markup (clean_stored()); export_for_template() passes false,
+     *     since it cleans every value for the page anyway.
      * @return array The normalised document.
      */
-    public static function normalise(array $document, int $contextid = 0, int $itemid = 0): array {
+    public static function normalise(array $document, int $contextid = 0, int $itemid = 0, bool $cleanhtml = true): array {
         $blocks = [];
         $lasttype = null;
         $run = 0;
@@ -155,7 +163,7 @@ class document {
             if (!is_array($block) || !is_string($block['type'] ?? null) || !is_array($block['data'] ?? null)) {
                 continue;
             }
-            $data = self::normalise_data($block['type'], $block['data'], $contextid, $itemid);
+            $data = self::normalise_data($block['type'], $block['data'], $contextid, $itemid, $cleanhtml);
             if ($data === null) {
                 continue;
             }
@@ -188,20 +196,21 @@ class document {
      * @param array $data The block data as submitted.
      * @param int $contextid The module context id, or 0 to skip the file check.
      * @param int $itemid The interaction id, or 0 to skip the file check.
+     * @param bool $cleanhtml Whether to clean the inline markup.
      * @return array|null
      */
-    private static function normalise_data(string $type, array $data, int $contextid, int $itemid): ?array {
+    private static function normalise_data(string $type, array $data, int $contextid, int $itemid, bool $cleanhtml): ?array {
         switch ($type) {
             case 'paragraph':
-                $text = self::text($data['text'] ?? '');
+                $text = self::html($data['text'] ?? '', $cleanhtml);
                 return trim($text) === '' ? null : ['text' => $text];
             case 'header':
                 return [
-                    'text' => self::text($data['text'] ?? ''),
+                    'text' => self::html($data['text'] ?? '', $cleanhtml),
                     'level' => max(min(self::HEADER_LEVELS), min(max(self::HEADER_LEVELS), (int) ($data['level'] ?? 2))),
                 ];
             case 'list':
-                $items = self::normalise_list_items($data['items'] ?? [], 1);
+                $items = self::normalise_list_items($data['items'] ?? [], 1, $cleanhtml);
                 if (!$items) {
                     return null;
                 }
@@ -221,19 +230,19 @@ class document {
                 }
                 return [
                     'file' => ['url' => $url],
-                    'caption' => self::text($data['caption'] ?? ''),
+                    'caption' => self::html($data['caption'] ?? '', $cleanhtml),
                     'withBorder' => !empty($data['withBorder']),
                     'withBackground' => !empty($data['withBackground']),
                     'stretched' => !empty($data['stretched']),
                 ];
             case 'quote':
-                $text = self::text($data['text'] ?? '');
+                $text = self::html($data['text'] ?? '', $cleanhtml);
                 if (trim($text) === '') {
                     return null;
                 }
                 return [
                     'text' => $text,
-                    'caption' => self::text($data['caption'] ?? ''),
+                    'caption' => self::html($data['caption'] ?? '', $cleanhtml),
                     'alignment' => ($data['alignment'] ?? '') === 'center' ? 'center' : 'left',
                 ];
             case 'delimiter':
@@ -245,7 +254,8 @@ class document {
                     if (!is_array($row)) {
                         continue;
                     }
-                    $rows[] = array_map([self::class, 'text'], array_values(array_slice($row, 0, self::TABLE_MAX_COLS)));
+                    $cells = array_values(array_slice($row, 0, self::TABLE_MAX_COLS));
+                    $rows[] = array_map(fn($cell): string => self::html($cell, $cleanhtml), $cells);
                 }
                 if (!$rows) {
                     return null;
@@ -256,8 +266,8 @@ class document {
                     'content' => $rows,
                 ];
             case 'warning':
-                $title = self::text($data['title'] ?? '');
-                $message = self::text($data['message'] ?? '');
+                $title = self::html($data['title'] ?? '', $cleanhtml);
+                $message = self::html($data['message'] ?? '', $cleanhtml);
                 if (trim($title) === '' && trim($message) === '') {
                     return null;
                 }
@@ -277,22 +287,22 @@ class document {
                     'embed' => embed::player_url($service, $id),
                     'width' => max(1, min(4096, (int) ($data['width'] ?? 580))),
                     'height' => max(1, min(4096, (int) ($data['height'] ?? 320))),
-                    'caption' => self::text($data['caption'] ?? ''),
+                    'caption' => self::html($data['caption'] ?? '', $cleanhtml),
                 ];
             case 'accordion':
-                $title = self::text($data['title'] ?? '');
+                $title = self::html($data['title'] ?? '', $cleanhtml);
                 if (trim($title) === '') {
                     return null;
                 }
                 // The group reads `exclusive` from its first panel only; the editor writes it to every panel.
                 return [
                     'title' => $title,
-                    'body' => self::text($data['body'] ?? ''),
+                    'body' => self::html($data['body'] ?? '', $cleanhtml),
                     'open' => !empty($data['open']),
                     'exclusive' => !empty($data['exclusive']),
                 ];
             case 'reveal':
-                $body = self::text($data['body'] ?? '');
+                $body = self::html($data['body'] ?? '', $cleanhtml);
                 if (trim($body) === '') {
                     return null;
                 }
@@ -302,13 +312,13 @@ class document {
                 // plain text on that second pass.
                 $label = html_entity_decode(strip_tags(self::text($data['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 return [
-                    'prompt' => self::text($data['prompt'] ?? ''),
+                    'prompt' => self::html($data['prompt'] ?? '', $cleanhtml),
                     'label' => htmlspecialchars(\core_text::substr(trim($label), 0, self::REVEAL_LABEL_MAX), ENT_QUOTES, 'UTF-8'),
                     'body' => $body,
                 ];
             case 'flipcard':
-                $front = self::text($data['front'] ?? '');
-                $back = self::text($data['back'] ?? '');
+                $front = self::html($data['front'] ?? '', $cleanhtml);
+                $back = self::html($data['back'] ?? '', $cleanhtml);
                 if (trim($front) === '' || trim($back) === '') {
                     return null;
                 }
@@ -324,17 +334,18 @@ class document {
      *
      * @param mixed $items The submitted items.
      * @param int $depth The depth of these items, 1 for the top level.
+     * @param bool $cleanhtml Whether to clean the inline markup.
      * @return array Items as ['content' => string, 'items' => array].
      */
-    private static function normalise_list_items($items, int $depth): array {
+    private static function normalise_list_items($items, int $depth, bool $cleanhtml): array {
         if (!is_array($items)) {
             return [];
         }
         $result = [];
         foreach (array_slice($items, 0, self::LIST_MAX_ITEMS) as $item) {
-            $content = is_array($item) ? self::text($item['content'] ?? '') : self::text($item);
+            $content = is_array($item) ? self::html($item['content'] ?? '', $cleanhtml) : self::html($item, $cleanhtml);
             $children = (is_array($item) && $depth < self::LIST_MAX_DEPTH)
-                ? self::normalise_list_items($item['items'] ?? [], $depth + 1)
+                ? self::normalise_list_items($item['items'] ?? [], $depth + 1, $cleanhtml)
                 : [];
             if (trim($content) === '' && !$children) {
                 continue;
@@ -364,7 +375,7 @@ class document {
 
         $blocks = [];
         $groups = 0;
-        foreach (self::normalise($document)['blocks'] as $block) {
+        foreach (self::normalise($document, 0, 0, false)['blocks'] as $block) {
             $data = $block['data'];
             $previous = $blocks ? count($blocks) - 1 : null;
             switch ($block['type']) {
@@ -571,6 +582,29 @@ class document {
     }
 
     /**
+     * Clean the inline markup of a text field for storage, keeping what the editor needs to open it again.
+     *
+     * Editor.js and this plugin's tools put a stored field back into the page with innerHTML when an
+     * author opens the interaction, so the stored markup is the boundary for every later editor, not only
+     * for the learner's page: a document can reach the row without the form (mod_flexbook's
+     * create_interaction and quick_edit services store `content` as sent). Moodle's purifier drops `mark`,
+     * the Marker tool's highlight, so it passes the purifier as a private-use token and comes back as the
+     * tool writes it; a stray token only ever becomes a bare `mark` tag.
+     *
+     * @param string $html Inline HTML from a block.
+     * @return string Cleaned HTML, with `<mark class="cdx-marker">` kept.
+     */
+    public static function clean_stored(string $html): string {
+        if (strpbrk($html, '<&') === false) {
+            return $html;
+        }
+        $html = preg_replace('~<mark\b[^>]*>~i', self::MARK_OPEN, $html);
+        $html = preg_replace('~</mark\s*>~i', self::MARK_CLOSE, $html);
+        $html = clean_text($html, FORMAT_HTML);
+        return str_replace([self::MARK_OPEN, self::MARK_CLOSE], ['<mark class="cdx-marker">', '</mark>'], $html);
+    }
+
+    /**
      * Clean the inline markup Editor.js stores in a text field.
      *
      * The editor's own sanitizer runs only in the author's browser, so this is the boundary. Moodle's
@@ -594,6 +628,18 @@ class document {
      */
     private static function plain(string $html): string {
         return trim(html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8'));
+    }
+
+    /**
+     * A submitted inline-markup field as a string, cleaned for storage when asked.
+     *
+     * @param mixed $value The submitted value.
+     * @param bool $clean Whether to run clean_stored().
+     * @return string
+     */
+    private static function html($value, bool $clean): string {
+        $text = self::text($value);
+        return $clean ? self::clean_stored($text) : $text;
     }
 
     /**
