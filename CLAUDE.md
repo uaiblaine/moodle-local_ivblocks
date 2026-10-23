@@ -17,10 +17,9 @@ only (no video player), and its `main` extends `\ivplugin_richtext\main` like th
 types. Supports Moodle **4.5 through 5.3** (`$plugin->requires = 2024100700`,
 `$plugin->supported = [405, 503]`). CI is the fleet workflow through `uaiblaine/moodle-workflows`,
 one job per supported branch in `.github/workflows/ci.yml`, with `IV_READ_TOKEN` for the two private
-dependencies — **update those jobs when `supported` changes**. Mounted on **m502 only** while v1 is built
-(explicit `plugins.conf` line; `auto` once it is released); the spike `local_iveditorjs` was
-uninstalled from m502 and its test item (id 4, flexbook cmid 465) retyped to `blocks`. Plan and
-stages: `docs/PLAN-v1.md`; what the spike proved: `docs/SPIKE.md`.
+dependencies — **update those jobs when `supported` changes**. Mounted on **m405, m502 and m503** (explicit `plugins.conf` line; `auto` once it is released). Test
+items: m502 item 4 (flexbook cmid 465); m405 and m503 course "IV blocks S6" (cmid 15 and 215). Plans:
+`docs/PLAN-v1.md`, `docs/PLAN-v2.md`; what the spike proved: `docs/SPIKE.md`.
 
 ## Agent orchestration budget (fleet rule, repeated here on purpose)
 

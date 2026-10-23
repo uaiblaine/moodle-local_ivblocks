@@ -92,6 +92,28 @@ gets a mutation.
   `mdl ci --matrix --behat --keep-logs` on the final code: all 15 legs passed (4.5 to 5.3, pgsql and
   MariaDB), 59 tests and 2 scenarios in each leg log, no `: FAILED`; mutation spec 47 gates, every one red
   on pgsql and on MariaDB. Left for S6: the manual pass on 4.5 and 5.3 and in dark mode, and the Moodle App.
+- **S6 (manual pass)**: done on m502 (5.2, light and dark), m405 (4.5) and m503 (5.3); the plugin is now
+  mounted on all three (`plugins.conf`). Learner page through `embed.php` and the editor through
+  "Add > Block editor" on each.
+  - **5.2 dark mode** (the theme's `data-bs-theme="dark"`; the theme ignores the system preference):
+    panels, the answer, the cards and the editor fields all declare their own text and background, and
+    read well. An image with a transparent background and dark lines (a signature) vanishes on the dark
+    page; the image block's "With background" option is the author's remedy.
+  - **4.5**: the render matches 5.2 (exclusive accordion, button-styled reveal, two cards in a row with
+    `gap`). The editor was stuck at its 20rem minimum: on 4.5 a static form element is a flex item of
+    `.felement`, so it shrank to its content. Fixed with
+    `.felement > .form-control-static:has(> .local-ivblocks-editor) { flex: 1 1 100% }`. The editor then
+    created and saved an accordion and a reveal (default label "Show answer"), the image types it was
+    handed were GIF, JPEG and PNG (no webp), and the file picker opened with the site's seven repositories.
+  - **5.3** (theme_dimensions): the render matched after the theme served the new sheet (the first load
+    after a purge serves the previous one). On a narrow screen the toolbox is Editor.js's bottom sheet,
+    and a flip card's faces stack. A card was created and saved, and the file picker opened; a launcher
+    left without a pick was dropped at save.
+  - Seen, not changed: on 4.5 the quote's text sits indented from its bar (the theme's `blockquote`
+    margin); a seeded item created with the flexbook generator (`advanced` null) did not show in the
+    authoring list until the list cache was rebuilt.
+  - **Not done: the Moodle App.** No app container was running, and signing in to the app needs the
+    owner's password.
 
 ## Scope
 

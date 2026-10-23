@@ -20,6 +20,8 @@ Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and f
 - The editor offers and accepts only the image types the site can store: on Moodle 4.5, which has no webp
   file type, a webp image is refused with a message instead of being dropped at save. Upload errors show
   above the edit form.
+- On Moodle 4.5 the editor fills the form row: a static form element there is a flex item that shrank
+  to the editor's minimum width.
 - An image block whose file is a reference to a repository file, not a copy, is dropped at save: the
   file picker asks for copies only, but that option lives in the browser.
 - A file name that merely contains two dots (`v1..final.png`) is accepted; only a `.` or `..` path

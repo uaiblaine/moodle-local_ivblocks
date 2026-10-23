@@ -6,6 +6,12 @@
     background-color: var(--bs-body-bg, #fff);
 }
 
+/* Moodle 4.5 lays a static form element out as a flex item that shrinks to its content, so the editor
+   stayed at its minimum width there; the element holding it takes the whole row, as on 5.x. */
+.felement > .form-control-static:has(> .local-ivblocks-editor) {
+    flex: 1 1 100%;
+}
+
 /* Editor.js draws its menus white with dark text, a pair of its own; only the surfaces that inherit the
    page colours need the theme's pair, so a dark page does not put dark text on them. */
 .local-ivblocks-editor .ce-block--selected .ce-block__content {
