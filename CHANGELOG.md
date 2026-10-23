@@ -14,3 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The twelve Editor.js packages of v1 (core, header, list, image, quote, delimiter, table, warning,
   embed, marker, inline code, underline) as unchanged UMD builds in `amd/src/libraries/`, with their
   npm integrity and sha256 in `docs/VENDOR.md` and one `thirdpartylibs.xml` entry each.
+- The v1 blocks: paragraph, heading (levels 2 to 4), list (ordered or unordered, nested up to three
+  levels), image, quote, delimiter, table (up to 50 rows by 12 columns, optional heading row), warning
+  and embed (YouTube and Vimeo only, the player URL always rebuilt on the server from the link), with
+  bold, italic, underline, highlight, inline code and link inside text. Each block is normalised on save
+  and cleaned again when it is rendered; a checklist becomes a plain list. Images must be PNG, JPEG, GIF
+  or WebP files in the interaction's own area, and a save deletes the files the document no longer
+  uses.

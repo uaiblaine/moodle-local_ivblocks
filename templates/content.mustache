@@ -17,8 +17,9 @@
 {{!
     @template local_ivblocks/content
 
-    A block document as the learner reads it. html and captionhtml are inline markup already passed
-    through clean_text() by \local_ivblocks\local\document; every other value is escaped here.
+    A block document as the learner reads it. Every field named *html is inline markup already passed
+    through clean_inline() by \local_ivblocks\local\document and is printed raw; every other value is
+    escaped here. An embed's src is built on the server from an allow-listed service.
 
     Example context (json):
     {
@@ -26,9 +27,20 @@
         "blocks": [
             {"isheader": true, "h2": true, "html": "Introduction"},
             {"isparagraph": true, "html": "Some <b>bold</b> text."},
+            {"islist": true, "list": {"ordered": false, "start": false, "type": false, "items": [
+                {"html": "First", "haschildren": true, "sublist": {"ordered": false, "start": false, "type": false,
+                 "items": [{"html": "Nested", "haschildren": false}]} }
+            ]} },
             {"isimage": true, "url": "https://example.com/pluginfile.php/1/mod_flexbook/content/1/a.png",
              "alt": "A caption", "captionhtml": "A caption", "hascaption": true,
-             "withborder": true, "withbackground": false, "stretched": false}
+             "withborder": true, "withbackground": false, "stretched": false},
+            {"isquote": true, "html": "A quote", "captionhtml": "Someone", "hascaption": true, "centered": false},
+            {"isdelimiter": true},
+            {"istable": true, "hashead": true, "head": {"cells": [{"html": "Name"}, {"html": "Value"}]},
+             "rows": [{"cells": [{"html": "a"}, {"html": "1"}]}], "stretched": false},
+            {"iswarning": true, "titlehtml": "Note", "hastitle": true, "html": "Read this first."},
+            {"isembed": true, "src": "https://www.youtube-nocookie.com/embed/abcdefghijk", "title": "A video",
+             "captionhtml": "A video", "hascaption": true}
         ]
     }
 }}
@@ -40,6 +52,7 @@
             {{#h3}}<h3 class="h5">{{{html}}}</h3>{{/h3}}
             {{#h4}}<h4 class="h6">{{{html}}}</h4>{{/h4}}
         {{/isheader}}
+        {{#islist}}{{#list}}{{> local_ivblocks/list }}{{/list}}{{/islist}}
         {{#isimage}}
             <figure class="local-ivblocks-figure{{#withborder}} local-ivblocks-border{{/withborder}}{{!
                 }}{{#withbackground}} local-ivblocks-background{{/withbackground}}{{!
@@ -48,5 +61,40 @@
                 {{#hascaption}}<figcaption class="text-muted small mt-1">{{{captionhtml}}}</figcaption>{{/hascaption}}
             </figure>
         {{/isimage}}
+        {{#isquote}}
+            <figure class="local-ivblocks-quote{{#centered}} text-center{{/centered}}">
+                <blockquote class="blockquote mb-1">{{{html}}}</blockquote>
+                {{#hascaption}}<figcaption class="text-muted small">{{{captionhtml}}}</figcaption>{{/hascaption}}
+            </figure>
+        {{/isquote}}
+        {{#isdelimiter}}<hr class="local-ivblocks-delimiter">{{/isdelimiter}}
+        {{#istable}}
+            <div class="local-ivblocks-table{{#stretched}} local-ivblocks-stretched{{/stretched}}">
+                <table class="table table-bordered table-sm">
+                    {{#hashead}}{{#head}}
+                        <thead><tr>{{#cells}}<th scope="col">{{{html}}}</th>{{/cells}}</tr></thead>
+                    {{/head}}{{/hashead}}
+                    <tbody>
+                        {{#rows}}<tr>{{#cells}}<td>{{{html}}}</td>{{/cells}}</tr>{{/rows}}
+                    </tbody>
+                </table>
+            </div>
+        {{/istable}}
+        {{#iswarning}}
+            <div class="local-ivblocks-warning alert alert-warning text-dark" role="note">
+                {{#hastitle}}<p class="local-ivblocks-warning-title mb-1">{{{titlehtml}}}</p>{{/hastitle}}
+                <div>{{{html}}}</div>
+            </div>
+        {{/iswarning}}
+        {{#isembed}}
+            <figure class="local-ivblocks-embed">
+                <div class="local-ivblocks-embed-frame">
+                    <iframe src="{{src}}" title="{{title}}" loading="lazy" allowfullscreen
+                        allow="fullscreen; picture-in-picture; encrypted-media"
+                        referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                </div>
+                {{#hascaption}}<figcaption class="text-muted small mt-1">{{{captionhtml}}}</figcaption>{{/hascaption}}
+            </figure>
+        {{/isembed}}
     {{/blocks}}
 </div>

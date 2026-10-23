@@ -70,10 +70,11 @@ class fbform extends \mod_flexbook\form\base_form {
     }
 
     /**
-     * Save the row, then move the images out of the draft area and normalise the document.
+     * Save the row, then move the images out of the draft area, normalise the document and prune the area.
      *
      * The order matters: the document is normalised after file_save_draft_area_files() has rewritten
-     * the draft URLs, so an image survives only if its file really reached this item's area.
+     * the draft URLs, so an image survives only if its file really reached this item's area, and the
+     * area is pruned only after the document that names its files is stored.
      *
      * @return \stdClass The saved row, as data_post_processing() returns it.
      */
@@ -106,13 +107,13 @@ class fbform extends \mod_flexbook\form\base_form {
             $this->editor_options(),
             $submitted
         );
-        $document = document::decode($rewritten) ?? ['blocks' => []];
-        $DB->set_field(
-            'flexbook_items',
-            'content',
-            document::encode(document::normalise($document, (int) $fromform->contextid, (int) $fromform->id)),
-            ['id' => $fromform->id]
+        $document = document::normalise(
+            document::decode($rewritten) ?? ['blocks' => []],
+            (int) $fromform->contextid,
+            (int) $fromform->id
         );
+        $DB->set_field('flexbook_items', 'content', document::encode($document), ['id' => $fromform->id]);
+        document::prune_files($document, (int) $fromform->contextid, (int) $fromform->id);
 
         return $this->data_post_processing($fromform);
     }

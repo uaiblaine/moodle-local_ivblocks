@@ -20,8 +20,10 @@ namespace local_ivblocks\local;
  * An Editor.js document: normalised on save, rendered on the server for the learner.
  *
  * The browser's save() output is never trusted as it stands. normalise() keeps only the block types
- * and fields this class knows, and render() escapes or cleans every value again, because a row can
- * reach the renderer without passing through the form (an import, a restore, a direct write).
+ * and fields this class knows, and export_for_template() cleans or escapes every value again, because a
+ * row can reach the renderer without passing through the form (an import, a restore, a direct write).
+ * The block types are those of the tools amd/src/fbmain.js registers; a type added there needs a case
+ * here, or the editor offers a block that every save drops.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -36,6 +38,30 @@ class document {
 
     /** @var int[] Heading levels offered by the editor; anything else is clamped into this range. */
     public const HEADER_LEVELS = [2, 3, 4];
+
+    /** @var int Deepest list nesting kept; the editor's list tool is configured with the same maxLevel. */
+    public const LIST_MAX_DEPTH = 3;
+
+    /** @var int Rows kept in a table; the table tool has no limit of its own, so this is the only one. */
+    public const TABLE_MAX_ROWS = 50;
+
+    /** @var int Columns kept in a table, for the same reason. */
+    public const TABLE_MAX_COLS = 12;
+
+    /**
+     * @var string[] Image types an image block may show, read from the stored file's mimetype, which core
+     * assigns from the extension; it keeps SVG and other types out, not a renamed file's content.
+     */
+    public const IMAGE_MIMETYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+
+    /** @var string[] Counter types of an ordered list, mapped to the `type` attribute of `ol`. */
+    private const COUNTER_TYPES = [
+        'numeric' => '1',
+        'lower-roman' => 'i',
+        'upper-roman' => 'I',
+        'lower-alpha' => 'a',
+        'upper-alpha' => 'A',
+    ];
 
     /** @var string The prefix an image URL must carry once file_save_draft_area_files() has run. */
     private const PLUGINFILE_PREFIX = '@@PLUGINFILE@@/';
@@ -73,9 +99,10 @@ class document {
     /**
      * Keep only the blocks and fields this content type understands.
      *
-     * An image survives only when its URL names a file that exists in this interaction's own area, which
-     * is the recorded fact; a draft URL left over from another user, an external URL or a deleted file
-     * all drop the block rather than rendering something the area does not hold.
+     * An image survives only when its URL names a file that exists in this interaction's own area and
+     * is one of IMAGE_MIMETYPES, which is the recorded fact; a draft URL left over from another user,
+     * an external URL, a deleted file or a renamed non-image all drop the block rather than rendering
+     * something the area does not hold.
      *
      * @param array $document A decoded document.
      * @param int $contextid The module context the interaction belongs to, or 0 to skip the file check.
@@ -85,47 +112,18 @@ class document {
     public static function normalise(array $document, int $contextid = 0, int $itemid = 0): array {
         $blocks = [];
         foreach ($document['blocks'] as $block) {
-            if (!is_array($block) || !isset($block['type']) || !isset($block['data']) || !is_array($block['data'])) {
+            if (!is_array($block) || !is_string($block['type'] ?? null) || !is_array($block['data'] ?? null)) {
                 continue;
             }
-            $data = $block['data'];
-            $id = clean_param((string) ($block['id'] ?? ''), PARAM_ALPHANUMEXT);
-            switch ($block['type']) {
-                case 'paragraph':
-                    $text = (string) ($data['text'] ?? '');
-                    if (trim($text) === '') {
-                        continue 2;
-                    }
-                    $blocks[] = ['id' => $id, 'type' => 'paragraph', 'data' => ['text' => $text]];
-                    break;
-                case 'header':
-                    $blocks[] = [
-                        'id' => $id,
-                        'type' => 'header',
-                        'data' => [
-                            'text' => (string) ($data['text'] ?? ''),
-                            'level' => self::clamp_level((int) ($data['level'] ?? 2)),
-                        ],
-                    ];
-                    break;
-                case 'image':
-                    $url = (string) ($data['file']['url'] ?? '');
-                    if (!self::is_own_file($url, $contextid, $itemid)) {
-                        continue 2;
-                    }
-                    $blocks[] = [
-                        'id' => $id,
-                        'type' => 'image',
-                        'data' => [
-                            'file' => ['url' => $url],
-                            'caption' => (string) ($data['caption'] ?? ''),
-                            'withBorder' => !empty($data['withBorder']),
-                            'withBackground' => !empty($data['withBackground']),
-                            'stretched' => !empty($data['stretched']),
-                        ],
-                    ];
-                    break;
+            $data = self::normalise_data($block['type'], $block['data'], $contextid, $itemid);
+            if ($data === null) {
+                continue;
             }
+            $blocks[] = [
+                'id' => clean_param((string) ($block['id'] ?? ''), PARAM_ALPHANUMEXT),
+                'type' => $block['type'],
+                'data' => $data,
+            ];
         }
         return [
             'time' => (int) ($document['time'] ?? 0),
@@ -135,8 +133,137 @@ class document {
     }
 
     /**
-     * The template context for a document, every value safe for the template's double stashes
-     * except the cleaned inline HTML, which the template prints raw.
+     * The stored data of one block, or null to drop it.
+     *
+     * @param string $type The block type.
+     * @param array $data The block data as submitted.
+     * @param int $contextid The module context id, or 0 to skip the file check.
+     * @param int $itemid The interaction id, or 0 to skip the file check.
+     * @return array|null
+     */
+    private static function normalise_data(string $type, array $data, int $contextid, int $itemid): ?array {
+        switch ($type) {
+            case 'paragraph':
+                $text = self::text($data['text'] ?? '');
+                return trim($text) === '' ? null : ['text' => $text];
+            case 'header':
+                return [
+                    'text' => self::text($data['text'] ?? ''),
+                    'level' => max(min(self::HEADER_LEVELS), min(max(self::HEADER_LEVELS), (int) ($data['level'] ?? 2))),
+                ];
+            case 'list':
+                $items = self::normalise_list_items($data['items'] ?? [], 1);
+                if (!$items) {
+                    return null;
+                }
+                $ordered = ($data['style'] ?? '') === 'ordered';
+                $meta = [];
+                if ($ordered) {
+                    $meta['start'] = max(1, (int) ($data['meta']['start'] ?? 1));
+                    $counter = (string) ($data['meta']['counterType'] ?? 'numeric');
+                    $meta['counterType'] = isset(self::COUNTER_TYPES[$counter]) ? $counter : 'numeric';
+                }
+                // A checklist is learner state the plugin does not store; it is kept as a plain list.
+                return ['style' => $ordered ? 'ordered' : 'unordered', 'meta' => $meta, 'items' => $items];
+            case 'image':
+                $url = self::text($data['file']['url'] ?? '');
+                if (!self::is_own_image($url, $contextid, $itemid)) {
+                    return null;
+                }
+                return [
+                    'file' => ['url' => $url],
+                    'caption' => self::text($data['caption'] ?? ''),
+                    'withBorder' => !empty($data['withBorder']),
+                    'withBackground' => !empty($data['withBackground']),
+                    'stretched' => !empty($data['stretched']),
+                ];
+            case 'quote':
+                $text = self::text($data['text'] ?? '');
+                if (trim($text) === '') {
+                    return null;
+                }
+                return [
+                    'text' => $text,
+                    'caption' => self::text($data['caption'] ?? ''),
+                    'alignment' => ($data['alignment'] ?? '') === 'center' ? 'center' : 'left',
+                ];
+            case 'delimiter':
+                return [];
+            case 'table':
+                $rows = [];
+                $content = is_array($data['content'] ?? null) ? $data['content'] : [];
+                foreach (array_slice($content, 0, self::TABLE_MAX_ROWS) as $row) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+                    $rows[] = array_map([self::class, 'text'], array_values(array_slice($row, 0, self::TABLE_MAX_COLS)));
+                }
+                if (!$rows) {
+                    return null;
+                }
+                return [
+                    'withHeadings' => !empty($data['withHeadings']),
+                    'stretched' => !empty($data['stretched']),
+                    'content' => $rows,
+                ];
+            case 'warning':
+                $title = self::text($data['title'] ?? '');
+                $message = self::text($data['message'] ?? '');
+                if (trim($title) === '' && trim($message) === '') {
+                    return null;
+                }
+                return ['title' => $title, 'message' => $message];
+            case 'embed':
+                $service = self::text($data['service'] ?? '');
+                $source = self::text($data['source'] ?? '');
+                $id = in_array($service, embed::SERVICES, true) ? embed::video_id($service, $source) : null;
+                if ($id === null) {
+                    return null;
+                }
+                // The editor shows its preview from `embed`, and the render frames it: always rebuilt here from
+                // the parsed id, never taken from the editor, and export_for_template() normalises before it renders.
+                return [
+                    'service' => $service,
+                    'source' => $source,
+                    'embed' => embed::player_url($service, $id),
+                    'width' => max(1, min(4096, (int) ($data['width'] ?? 580))),
+                    'height' => max(1, min(4096, (int) ($data['height'] ?? 320))),
+                    'caption' => self::text($data['caption'] ?? ''),
+                ];
+        }
+        return null;
+    }
+
+    /**
+     * The items of a list, nested no deeper than LIST_MAX_DEPTH.
+     *
+     * Accepts the list tool's item objects and, for documents saved by its 1.x line, bare strings.
+     *
+     * @param mixed $items The submitted items.
+     * @param int $depth The depth of these items, 1 for the top level.
+     * @return array Items as ['content' => string, 'items' => array].
+     */
+    private static function normalise_list_items($items, int $depth): array {
+        if (!is_array($items)) {
+            return [];
+        }
+        $result = [];
+        foreach ($items as $item) {
+            $content = is_array($item) ? self::text($item['content'] ?? '') : self::text($item);
+            $children = (is_array($item) && $depth < self::LIST_MAX_DEPTH)
+                ? self::normalise_list_items($item['items'] ?? [], $depth + 1)
+                : [];
+            if (trim($content) === '' && !$children) {
+                continue;
+            }
+            $result[] = ['content' => $content, 'items' => $children];
+        }
+        return $result;
+    }
+
+    /**
+     * The template context for a document, every value safe for the template's double stashes except
+     * the fields named *html, which hold inline markup passed through clean_inline() and are printed raw.
      *
      * @param array $document A decoded document.
      * @param int $contextid The module context id, for pluginfile URLs.
@@ -155,16 +282,25 @@ class document {
                     $blocks[] = ['isparagraph' => true, 'html' => self::clean_inline($data['text'])];
                     break;
                 case 'header':
+                    $blocks[] = ['isheader' => true, 'h' . $data['level'] => true, 'html' => self::clean_inline($data['text'])];
+                    break;
+                case 'list':
+                    $ordered = $data['style'] === 'ordered';
                     $blocks[] = [
-                        'isheader' => true,
-                        'h' . $data['level'] => true,
-                        'html' => self::clean_inline($data['text']),
+                        'islist' => true,
+                        'list' => [
+                            'ordered' => $ordered,
+                            'start' => $ordered && $data['meta']['start'] > 1 ? $data['meta']['start'] : false,
+                            'type' => $ordered ? self::COUNTER_TYPES[$data['meta']['counterType']] : false,
+                            'items' => self::export_list_items(
+                                $data['items'],
+                                $ordered,
+                                $ordered ? self::COUNTER_TYPES[$data['meta']['counterType']] : false
+                            ),
+                        ],
                     ];
                     break;
                 case 'image':
-                    if (strpos($data['file']['url'], self::PLUGINFILE_PREFIX) !== 0) {
-                        break;
-                    }
                     $caption = self::clean_inline($data['caption']);
                     $blocks[] = [
                         'isimage' => true,
@@ -176,12 +312,59 @@ class document {
                             self::FILEAREA,
                             $itemid
                         ),
-                        'alt' => trim(html_entity_decode(strip_tags($caption), ENT_QUOTES, 'UTF-8')),
+                        'alt' => self::plain($caption),
                         'captionhtml' => $caption,
-                        'hascaption' => trim(strip_tags($caption)) !== '',
+                        'hascaption' => self::plain($caption) !== '',
                         'withborder' => $data['withBorder'],
                         'withbackground' => $data['withBackground'],
                         'stretched' => $data['stretched'],
+                    ];
+                    break;
+                case 'quote':
+                    $caption = self::clean_inline($data['caption']);
+                    $blocks[] = [
+                        'isquote' => true,
+                        'html' => self::clean_inline($data['text']),
+                        'captionhtml' => $caption,
+                        'hascaption' => self::plain($caption) !== '',
+                        'centered' => $data['alignment'] === 'center',
+                    ];
+                    break;
+                case 'delimiter':
+                    $blocks[] = ['isdelimiter' => true];
+                    break;
+                case 'table':
+                    $rows = array_map(function (array $row): array {
+                        return ['cells' => array_map(fn(string $cell): array => ['html' => self::clean_inline($cell)], $row)];
+                    }, $data['content']);
+                    $head = $data['withHeadings'] ? array_shift($rows) : null;
+                    $blocks[] = [
+                        'istable' => true,
+                        'hashead' => $head !== null,
+                        'head' => $head,
+                        'rows' => $rows,
+                        'stretched' => $data['stretched'],
+                    ];
+                    break;
+                case 'warning':
+                    $title = self::clean_inline($data['title']);
+                    $blocks[] = [
+                        'iswarning' => true,
+                        'titlehtml' => $title,
+                        'hastitle' => self::plain($title) !== '',
+                        'html' => self::clean_inline($data['message']),
+                    ];
+                    break;
+                case 'embed':
+                    // The normalise() above dropped any link it could not parse and rebuilt `embed` from it.
+                    $caption = self::clean_inline($data['caption']);
+                    $plaincaption = self::plain($caption);
+                    $blocks[] = [
+                        'isembed' => true,
+                        'src' => $data['embed'],
+                        'title' => $plaincaption !== '' ? $plaincaption : embed::service_name($data['service']),
+                        'captionhtml' => $caption,
+                        'hascaption' => $plaincaption !== '',
                     ];
                     break;
             }
@@ -190,29 +373,134 @@ class document {
     }
 
     /**
+     * The template context of list items, recursively.
+     *
+     * Nested lists take their parent's style and counter type, as the list tool draws them, and never
+     * a start. start and type are always present, false when unused: the partial is recursive, and
+     * Mustache looks a missing key up in the enclosing list.
+     *
+     * @param array $items Normalised list items.
+     * @param bool $ordered Whether the list is ordered.
+     * @param string|false $type The `ol` type attribute, or false.
+     * @return array Items as ['html' => string, 'haschildren' => bool, 'sublist' => array].
+     */
+    private static function export_list_items(array $items, bool $ordered, $type): array {
+        return array_map(function (array $item) use ($ordered, $type): array {
+            $exported = ['html' => self::clean_inline($item['content']), 'haschildren' => !empty($item['items'])];
+            if ($exported['haschildren']) {
+                $exported['sublist'] = [
+                    'ordered' => $ordered,
+                    'start' => false,
+                    'type' => $type,
+                    'items' => self::export_list_items($item['items'], $ordered, $type),
+                ];
+            }
+            return $exported;
+        }, $items);
+    }
+
+    /**
+     * The files of the item's area that the document's image blocks name.
+     *
+     * @param array $document A normalised document.
+     * @return string[] Paths as filepath . filename, e.g. "/image.png".
+     */
+    public static function referenced_files(array $document): array {
+        $paths = [];
+        foreach ($document['blocks'] as $block) {
+            if ($block['type'] === 'image') {
+                $path = self::file_path($block['data']['file']['url']);
+                if ($path !== null) {
+                    $paths[] = $path[0] . $path[1];
+                }
+            }
+        }
+        return array_values(array_unique($paths));
+    }
+
+    /**
+     * Delete the files of the item's area that the document no longer names.
+     *
+     * file_save_draft_area_files() keeps every file of the draft area, so an image removed from the
+     * document would stay in the area for good: backed up, copied and served. The area is keyed by the
+     * item id and only this item writes it, so anything it does not name is an orphan.
+     *
+     * @param array $document The normalised document as stored.
+     * @param int $contextid The module context id.
+     * @param int $itemid The interaction id.
+     * @return int The number of files deleted.
+     */
+    public static function prune_files(array $document, int $contextid, int $itemid): int {
+        $keep = array_flip(self::referenced_files($document));
+        $deleted = 0;
+        $fs = get_file_storage();
+        foreach ($fs->get_area_files($contextid, self::COMPONENT, self::FILEAREA, $itemid, 'id', false) as $file) {
+            if (!isset($keep[$file->get_filepath() . $file->get_filename()])) {
+                $file->delete();
+                $deleted++;
+            }
+        }
+        return $deleted;
+    }
+
+    /**
      * Clean the inline markup Editor.js stores in a text field.
      *
-     * The editor's own sanitizer runs only in the author's browser, so this is the boundary.
+     * The editor's own sanitizer runs only in the author's browser, so this is the boundary. Moodle's
+     * purifier drops `mark`, which is what the Marker tool writes, so it becomes a span with a class
+     * first; `span` keeps its class through clean_text().
      *
      * @param string $html Inline HTML from a block.
      * @return string Cleaned HTML.
      */
     public static function clean_inline(string $html): string {
+        $html = preg_replace('~<mark\b[^>]*>~i', '<span class="local-ivblocks-mark">', $html);
+        $html = preg_replace('~</mark\s*>~i', '</span>', $html);
         return clean_text($html, FORMAT_HTML);
     }
 
     /**
-     * Clamp a heading level into the offered range.
+     * The plain text of cleaned inline markup, decoded, for attributes and emptiness checks.
      *
-     * @param int $level The submitted level.
-     * @return int A level from HEADER_LEVELS.
+     * @param string $html Cleaned inline HTML.
+     * @return string
      */
-    private static function clamp_level(int $level): int {
-        return max(min(self::HEADER_LEVELS), min(max(self::HEADER_LEVELS), $level));
+    private static function plain(string $html): string {
+        return trim(html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8'));
     }
 
     /**
-     * Whether an image URL names a file in this interaction's area.
+     * A submitted scalar as a string; anything else as the empty string.
+     *
+     * @param mixed $value The submitted value.
+     * @return string
+     */
+    private static function text($value): string {
+        return is_string($value) ? $value : (is_int($value) || is_float($value) ? (string) $value : '');
+    }
+
+    /**
+     * The file path and name an @@PLUGINFILE@@ URL names.
+     *
+     * @param string $url The URL from an image block.
+     * @return array|null [filepath, filename], or null when the URL is not a pluginfile URL.
+     */
+    private static function file_path(string $url): ?array {
+        if (strpos($url, self::PLUGINFILE_PREFIX) !== 0) {
+            return null;
+        }
+        $relative = rawurldecode(substr($url, strlen(self::PLUGINFILE_PREFIX)));
+        if ($relative === '' || strpos($relative, '..') !== false) {
+            return null;
+        }
+        $slash = strrpos($relative, '/');
+        $filepath = $slash === false ? '/' : '/' . substr($relative, 0, $slash) . '/';
+        $filename = $slash === false ? $relative : substr($relative, $slash + 1);
+        return $filename === '' ? null : [$filepath, $filename];
+    }
+
+    /**
+     * Whether an image URL names an image file in this interaction's area.
      *
      * With no context or item the check is structural only, which is what render() needs: by then the
      * row was normalised on save, and a missing file simply fails to load.
@@ -222,17 +510,15 @@ class document {
      * @param int $itemid The interaction id, or 0.
      * @return bool
      */
-    private static function is_own_file(string $url, int $contextid, int $itemid): bool {
-        if (strpos($url, self::PLUGINFILE_PREFIX) !== 0) {
+    private static function is_own_image(string $url, int $contextid, int $itemid): bool {
+        $path = self::file_path($url);
+        if ($path === null) {
             return false;
         }
         if ($contextid <= 0 || $itemid <= 0) {
             return true;
         }
-        $relative = rawurldecode(substr($url, strlen(self::PLUGINFILE_PREFIX)));
-        $slash = strrpos($relative, '/');
-        $filepath = $slash === false ? '/' : '/' . substr($relative, 0, $slash) . '/';
-        $filename = $slash === false ? $relative : substr($relative, $slash + 1);
-        return get_file_storage()->file_exists($contextid, self::COMPONENT, self::FILEAREA, $itemid, $filepath, $filename);
+        $file = get_file_storage()->get_file($contextid, self::COMPONENT, self::FILEAREA, $itemid, $path[0], $path[1]);
+        return $file !== false && in_array($file->get_mimetype(), self::IMAGE_MIMETYPES, true);
     }
 }

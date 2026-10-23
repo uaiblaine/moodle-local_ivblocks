@@ -106,22 +106,43 @@ export default class Blocks extends Base {
         const draftInput = formElement.querySelector('input[name="blocksdraftitemid"]');
         const contextInput = formElement.querySelector('input[name="contextid"]');
 
-        const [EditorJS, Header, ImageTool, placeholder] = await Promise.all([
+        const [EditorJS, Header, List, ImageTool, Quote, Delimiter, Table, Warning, Embed, Marker, InlineCode, Underline,
+            placeholder] = await Promise.all([
             import('local_ivblocks/libraries/editorjs'),
             import('local_ivblocks/libraries/header'),
+            import('local_ivblocks/libraries/list'),
             import('local_ivblocks/libraries/image'),
+            import('local_ivblocks/libraries/quote'),
+            import('local_ivblocks/libraries/delimiter'),
+            import('local_ivblocks/libraries/table'),
+            import('local_ivblocks/libraries/warning'),
+            import('local_ivblocks/libraries/embed'),
+            import('local_ivblocks/libraries/marker'),
+            import('local_ivblocks/libraries/inlinecode'),
+            import('local_ivblocks/libraries/underline'),
             getString('placeholder', 'local_ivblocks'),
         ]);
+        const ListTool = classOf(List);
 
+        // The block types must match \local_ivblocks\local\document::normalise(): a tool registered here
+        // without a case there offers a block that every save drops.
         const editor = new (classOf(EditorJS))({
             holder,
             placeholder,
             data: parseDocument(contentInput.value),
             minHeight: 120,
+            inlineToolbar: ['bold', 'italic', 'underline', 'marker', 'inlineCode', 'link'],
             tools: {
                 header: {
                     'class': classOf(Header),
                     config: {levels: [2, 3, 4], defaultLevel: 2},
+                },
+                list: {
+                    'class': ListTool,
+                    config: {defaultStyle: 'unordered', maxLevel: 3},
+                    // A checklist is learner state the plugin does not store, so it is not offered.
+                    toolbox: (Array.isArray(ListTool.toolbox) ? ListTool.toolbox : [ListTool.toolbox])
+                        .filter((entry) => !entry.data || entry.data.style !== 'checklist'),
                 },
                 image: {
                     'class': classOf(ImageTool),
@@ -129,11 +150,26 @@ export default class Blocks extends Base {
                         types: 'image/png, image/jpeg, image/gif, image/webp',
                         uploader: {
                             uploadByFile: (file) => this.uploadImage(file, draftInput.value, contextInput.value),
-                            // Fetching a pasted URL would be a server-side fetch: out of the spike's scope.
+                            // Fetching a pasted URL is a server-side request that needs the SSRF rules: not offered.
                             uploadByUrl: () => Promise.resolve({success: 0}),
                         },
                     },
                 },
+                quote: {'class': classOf(Quote)},
+                delimiter: {'class': classOf(Delimiter)},
+                table: {
+                    'class': classOf(Table),
+                    config: {rows: 2, cols: 3, withHeadings: false},
+                },
+                warning: {'class': classOf(Warning)},
+                // Keep the services in step with \local_ivblocks\local\embed::SERVICES.
+                embed: {
+                    'class': classOf(Embed),
+                    config: {services: {youtube: true, vimeo: true}},
+                },
+                marker: {'class': classOf(Marker)},
+                inlineCode: {'class': classOf(InlineCode)},
+                underline: {'class': classOf(Underline)},
             },
         });
 
