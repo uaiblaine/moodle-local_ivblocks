@@ -4,10 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.2.0 (2026-10-23), BETA
 
-Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and file picker
-(docs/PLAN-v2.md). Nothing has been released yet.
+The first release: the v1 content type and the v2 blocks (accordion, reveal, flip card) with Moodle's
+file picker, after a review against the plugins directory guidelines and Moodle's coding, security,
+privacy and accessibility checklists.
 
 ### Changed
 

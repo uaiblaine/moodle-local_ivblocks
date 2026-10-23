@@ -5,27 +5,48 @@ moodle-local_ivblocks
 
 A block editor content type for Flexbook: interactions written with Editor.js, rendered by Moodle.
 
-Authors write an interaction as a sequence of blocks (paragraphs, headings and images in this early
-version) in the Flexbook interaction editor. The document is stored as JSON with the interaction,
-its images in Moodle's file storage beside the interaction, and the learner sees HTML rendered on
-the server, so Moodle filters, the mobile app embed and backups work as they do for the rich text
-type. The editor runs only for authors; learners load no editor code.
+Authors write an interaction as a sequence of blocks in the Flexbook interaction editor. The document
+is stored as JSON with the interaction, its images in Moodle's file storage beside the interaction. The
+learner sees HTML rendered on the server, so Moodle filters, the mobile app embed and backups work as
+they do for the rich text type. The editor runs only for authors; learners load no editor code, and the
+interactive blocks work without any script.
 
-**Status: early development (ALPHA).** The plan to version 1 is `docs/PLAN-v1.md`.
+**Status: BETA.**
+
+
+Blocks
+------
+
+- **Text**: paragraph and heading (levels 2 to 4), with bold, italic, underline, highlight, inline code
+  and links inside the text.
+- **List**: ordered or unordered, nested up to three levels.
+- **Image**: uploaded, pasted, dropped, or chosen with "Image from Moodle files", which opens Moodle's
+  file picker with every repository the site enables, filtered to images and copied into the
+  interaction. Caption, border, background, stretch, and an alternative text in the block's menu.
+- **Quote**, **delimiter**, **table** (up to 50 rows by 12 columns, optional heading row) and
+  **warning**.
+- **Embed**: YouTube and Vimeo videos only, framed from the video's link.
+- **Accordion**: titled panels that open and close; consecutive panels form one accordion (up to 30),
+  optionally with one panel open at a time.
+- **Reveal**: a question and a button that shows a hidden answer.
+- **Flip card**: a card with a front and a back; consecutive cards form a grid (up to 24).
+
+Images can be PNG, JPEG, GIF or WebP, never SVG. Moodle 4.5 has no WebP file type, so the editor
+refuses WebP there, with a message, unless the site adds that file type.
 
 
 Requirements
 ------------
 
 - Moodle 4.5 or later (tested up to Moodle 5.3)
-- `mod_flexbook` 2026102100 or later
+- `mod_flexbook` 2026102300 or later (https://github.com/uaiblaine/moodle-mod_flexbook)
 - `mod_interactivevideo` 2026100100 or later, which also provides `ivplugin_richtext`
 
 
 Installation
 ------------
 
-Install the plugin like any other plugin to folder `/local/ivblocks`.
+Install `mod_interactivevideo` and `mod_flexbook` first, then this plugin to folder `/local/ivblocks`.
 
 See http://docs.moodle.org/en/Installing_plugins for details on installing
 Moodle plugins.
@@ -38,22 +59,46 @@ Usage
 -----
 
 In a Flexbook activity, open the interactions editor, add an interaction and choose
-"Block editor". Type text, press Tab or the plus button for the block menu, and paste or pick an
-image to upload it. Saving moves the images from your draft area into the interaction.
+"Block editor". Type text, press Tab or the plus button for the block menu, and paste, drop or pick an
+image. Saving moves the images from your draft area into the interaction, and deletes those the
+document no longer uses.
 
 
-Privacy
--------
+Data stored
+-----------
 
-The plugin stores no personal data. Documents and their images belong to the Flexbook interaction
-and are covered by `mod_flexbook`'s own privacy provider, backup and deletion.
+The plugin has no database tables, capabilities or settings of its own; it relies on `mod_flexbook`'s.
+
+- The document is stored as JSON in the interaction's row, `flexbook_items.content`, cleaned on save
+  and again when it is rendered.
+- Its images are stored in the `mod_flexbook` file area `content`, under the interaction's id. Like any
+  uploaded file, each records the user who uploaded it. Their backup, restore, deletion and privacy
+  handling are `mod_flexbook`'s.
+
+The plugin itself stores no personal data. Embedded YouTube and Vimeo videos load from those services,
+which then receive the learner's IP address and browser details.
 
 
 Third-party libraries
 ---------------------
 
-Editor.js and its official tools are bundled as their published UMD builds, listed in
-`thirdpartylibs.xml` with their versions and licences (Apache-2.0 for the core, MIT for the tools).
+Editor.js and its official tools are bundled as their published UMD builds in `amd/src/libraries`,
+and listed in `thirdpartylibs.xml`:
+
+| Library | Version | Licence |
+|---|---|---|
+| @editorjs/editorjs | 2.31.7 | Apache-2.0 |
+| @editorjs/header | 2.8.9 | MIT |
+| @editorjs/list | 2.0.9 | MIT |
+| @editorjs/image | 2.10.3 | MIT |
+| @editorjs/quote | 2.7.6 | MIT |
+| @editorjs/delimiter | 1.4.2 | MIT |
+| @editorjs/table | 2.4.6 | MIT |
+| @editorjs/warning | 1.4.1 | MIT |
+| @editorjs/embed | 2.8.0 | MIT |
+| @editorjs/marker | 1.4.0 | MIT |
+| @editorjs/inline-code | 1.5.2 | MIT |
+| @editorjs/underline | 1.2.1 | MIT |
 
 
 License

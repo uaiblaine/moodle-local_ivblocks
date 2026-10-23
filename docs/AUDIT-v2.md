@@ -7,8 +7,12 @@ Written 2026-10-23 on `main` b20ec40 (version 2026102306, `0.2.0-dev`). There we
 - `moodle-dev:moodle-string-check`, `moodle-mustache-lint` and `moodle-accessibility`;
 - the fleet comment audit (`moodle-dev/ci/comment-audit`).
 
-The one blocking finding went to a refuter. None of this has been fixed yet. The comment audit changed
-comments only, and its diff is proved comment-only by `check.py`.
+The one blocking finding went to a refuter. The comment audit changed comments only, and its diff is
+proved comment-only by `check.py`.
+
+**Status (2026-10-23):** fixed in this repository: S1 (6745e51); A1–A3, C1–C4 and S2 (2ef94ac); the
+README and P4 (release commit). P3 is mod_flexbook's (uaiblaine/moodle-mod_flexbook#34). P1 and P2
+are the owner's decisions.
 
 ## Comment audit
 
