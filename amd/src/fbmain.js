@@ -1,0 +1,203 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Editor.js content type for mod_flexbook.
+ *
+ * @module     local_ivblocks/fbmain
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import Base from 'mod_flexbook/type/base';
+import {notifyFilterContentUpdated as notifyFilter} from 'core_filters/events';
+import {getString} from 'core/str';
+import Notification from 'core/notification';
+
+/**
+ * The editor of each open modal form, so a re-render after a validation error replaces the editor
+ * without registering a second submit handler.
+ * @type {WeakMap<Object, Object>}
+ */
+const states = new WeakMap();
+
+/**
+ * Parse the hidden field into editor data.
+ *
+ * @param {string} value The JSON in the hidden "content" field.
+ * @returns {Object|undefined} Editor data, or undefined for an empty editor.
+ */
+const parseDocument = (value) => {
+    try {
+        const parsed = JSON.parse(value);
+        return parsed && Array.isArray(parsed.blocks) ? parsed : undefined;
+    } catch (e) {
+        return undefined;
+    }
+};
+
+/**
+ * A file name that cannot collide in the draft area.
+ *
+ * The flexbook draft endpoint deletes a file of the same name before storing the new one, and pasted
+ * screenshots are all called image.png, so the second paste would empty the first image block.
+ *
+ * @param {string} name The browser's file name.
+ * @returns {string}
+ */
+const uniqueName = (name) => {
+    const dot = name.lastIndexOf('.');
+    const stem = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : '';
+    return `${stem}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}${ext}`;
+};
+
+/**
+ * The class a vendored UMD library exports.
+ *
+ * Moodle's lazy AMD transform hands import() the factory's return value itself, not a namespace
+ * object, so there is no "default" to read on that path.
+ *
+ * @param {Object|Function} module The imported module.
+ * @returns {Function}
+ */
+const classOf = (module) => module.default || module;
+
+export default class Blocks extends Base {
+    /**
+     * Mount the editor when the modal form arrives, and again after a validation error re-renders it.
+     *
+     * @param {Object} form The core_form/modalform instance.
+     * @param {Event} event The event that loaded the form.
+     * @returns {jQuery} The modal body.
+     */
+    onEditFormLoaded(form, event) {
+        const $body = super.onEditFormLoaded(form, event);
+        this.mountEditor(form, $body[0]).catch(Notification.exception);
+        return $body;
+    }
+
+    /**
+     * Create the editor in the form's holder.
+     *
+     * @param {Object} form The core_form/modalform instance.
+     * @param {HTMLElement} body The modal body.
+     * @returns {Promise<void>}
+     */
+    async mountEditor(form, body) {
+        const holder = body.querySelector('[data-region="local_ivblocks-holder"]');
+        if (!holder || holder.dataset.mounted) {
+            return;
+        }
+        holder.dataset.mounted = '1';
+        const formElement = holder.closest('form');
+        const contentInput = formElement.querySelector('input[name="content"]');
+        const draftInput = formElement.querySelector('input[name="blocksdraftitemid"]');
+        const contextInput = formElement.querySelector('input[name="contextid"]');
+
+        const [EditorJS, Header, ImageTool, placeholder] = await Promise.all([
+            import('local_ivblocks/libraries/editorjs'),
+            import('local_ivblocks/libraries/header'),
+            import('local_ivblocks/libraries/image'),
+            getString('placeholder', 'local_ivblocks'),
+        ]);
+
+        const editor = new (classOf(EditorJS))({
+            holder,
+            placeholder,
+            data: parseDocument(contentInput.value),
+            minHeight: 120,
+            tools: {
+                header: {
+                    'class': classOf(Header),
+                    config: {levels: [2, 3, 4], defaultLevel: 2},
+                },
+                image: {
+                    'class': classOf(ImageTool),
+                    config: {
+                        types: 'image/png, image/jpeg, image/gif, image/webp',
+                        uploader: {
+                            uploadByFile: (file) => this.uploadImage(file, draftInput.value, contextInput.value),
+                            // Fetching a pasted URL would be a server-side fetch: out of the spike's scope.
+                            uploadByUrl: () => Promise.resolve({success: 0}),
+                        },
+                    },
+                },
+            },
+        });
+
+        const known = states.get(form);
+        states.set(form, {editor, contentInput});
+        if (known) {
+            return;
+        }
+        // The modal serialises the form synchronously, and editor.save() is a promise: hold the submit,
+        // write the document into the hidden field, then submit by hand.
+        form.addEventListener(form.events.SUBMIT_BUTTON_PRESSED, (e) => {
+            const state = states.get(form);
+            if (!state || state.saving) {
+                return;
+            }
+            e.preventDefault();
+            state.saving = true;
+            state.editor.save()
+                .then((output) => {
+                    state.contentInput.value = JSON.stringify(output);
+                    return form.submitFormAjax();
+                })
+                .catch(Notification.exception)
+                .finally(() => {
+                    state.saving = false;
+                });
+        });
+    }
+
+    /**
+     * Store a file in the form's draft area through mod_flexbook's draft upload endpoint.
+     *
+     * @param {File} file The image.
+     * @param {string} draftitemid The form's draft item id.
+     * @param {string} contextid The module context id the form was opened in.
+     * @returns {Promise<Object>} The Image tool's upload response.
+     */
+    async uploadImage(file, draftitemid, contextid) {
+        const body = new FormData();
+        body.append('file', file, uniqueName(file.name || 'image.png'));
+        body.append('sesskey', M.cfg.sesskey);
+        body.append('contextid', contextid);
+        body.append('draftitemid', draftitemid);
+        const response = await fetch(`${M.cfg.wwwroot}/mod/flexbook/draftupload.php`, {method: 'POST', body});
+        const result = await response.json();
+        if (!response.ok || result.error) {
+            Notification.addNotification({
+                message: await getString('imageuploadfailed', 'local_ivblocks', result.error || response.status),
+                type: 'error',
+            });
+            return {success: 0};
+        }
+        return {success: 1, file: {url: result.url}};
+    }
+
+    /**
+     * Run the filters over the rendered document.
+     *
+     * @param {Object} annotation The interaction.
+     * @param {jQuery} $message The interaction's container.
+     */
+    postContentRender(annotation, $message) {
+        if ($message) {
+            notifyFilter($message.find('.modal-body'));
+        }
+    }
+}

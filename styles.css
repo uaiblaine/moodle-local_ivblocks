@@ -1,0 +1,25 @@
+.local-ivblocks-editor {
+    width: 100%;
+    min-width: 20rem;
+    min-height: 12rem;
+    background-color: var(--bs-body-bg, #fff);
+}
+
+.local-ivblocks-content .local-ivblocks-figure {
+    margin: 1rem auto;
+    max-width: 40rem;
+    text-align: center;
+}
+
+.local-ivblocks-content .local-ivblocks-figure.local-ivblocks-stretched {
+    max-width: none;
+}
+
+.local-ivblocks-content .local-ivblocks-border img {
+    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+}
+
+.local-ivblocks-content .local-ivblocks-background {
+    padding: 1rem;
+    background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
+}
