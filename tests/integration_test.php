@@ -20,7 +20,7 @@ use local_ivblocks\local\document;
 
 /**
  * Tests for the content type inside mod_flexbook: the learner render through the module's own fragment
- * callback, and the image file following the interaction through a duplicate and a backup and restore.
+ * callback, and the image file following the interaction when the activity is duplicated.
  *
  * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
  * stays in this docblock.

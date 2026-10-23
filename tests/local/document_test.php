@@ -87,7 +87,7 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * Every v1 block type survives normalisation; unknown and raw blocks do not.
+     * Every block type of the vendored Editor.js tools survives normalisation; unknown and raw blocks do not.
      */
     public function test_known_blocks_survive_and_others_drop(): void {
         $doc = document::normalise($this->doc([
@@ -357,9 +357,9 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * The v2 blocks keep their fields; an empty title, answer, front or back drops the block, and the reveal
-     * label is text: its tags dropped, trimmed to REVEAL_LABEL_MAX characters and stored escaped, so a second
-     * normalisation (the one export_for_template() runs) keeps it as it is.
+     * The accordion, reveal and flip card blocks keep their fields; an empty title, answer, front or back
+     * drops the block, and the reveal label is text: its tags dropped, trimmed to REVEAL_LABEL_MAX characters
+     * and stored escaped, so a second normalisation (the one export_for_template() runs) keeps it as it is.
      */
     public function test_v2_block_rules(): void {
         $panel = $this->one('accordion', ['title' => 'T', 'open' => 1, 'exclusive' => true, 'extra' => 'x']);

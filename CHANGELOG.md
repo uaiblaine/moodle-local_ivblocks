@@ -11,6 +11,8 @@ Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and f
 
 ### Changed
 
+- Code comments reviewed against Moodle's guidance and the code they describe; six that contradicted
+  the code were corrected.
 - The release package carries `LICENSE` beside `COPYING.txt` and English strings only: `lang/pt_br`
   stays in git and reaches sites through AMOS.
 - Requires mod_flexbook 2026102300, which stores a repeated file name in the draft area under a unique

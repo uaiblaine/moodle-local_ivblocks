@@ -203,7 +203,7 @@ export default class Blocks extends Base {
             return {'class': ToolClass, toolbox: translatedToolbox(config, ToolClass.toolbox), config};
         };
 
-        // The block types must match \local_ivblocks\local\document::normalise(): a tool registered here
+        // The block types must match \local_ivblocks\local\document::normalise_data(): a tool registered here
         // without a case there offers a block that every save drops.
         const editor = new (classOf(EditorJS))({
             holder,
@@ -317,7 +317,8 @@ export default class Blocks extends Base {
             return {success: 0};
         }
         const body = new FormData();
-        // Mod_flexbook 2026102300 stores a repeated name under a unique one and says which in `filename`.
+        // A pasted image may have no name, so the fallback repeats: mod_flexbook's draft upload (2026102300,
+        // the version.php dependency) stores a repeated name under an unused one.
         body.append('file', file, file.name || 'image.png');
         body.append('sesskey', M.cfg.sesskey);
         body.append('contextid', contextid);

@@ -85,7 +85,7 @@ class document {
      * The image types this site can store as images: the IMAGE_MIMETYPES that core's file types know.
      *
      * A stored file's mimetype comes from its extension through core's file types, and a type core does not
-     * know is stored as `document/unknown`, which is_own_image() refuses. Moodle 4.5 has no webp type (5.1
+     * know is stored as `document/unknown`, which is_own_image() refuses. Moodle 4.5 has no webp type (5.0
      * added it), so a webp there would be dropped from the document at save; the editor and the file picker
      * offer only these types, and the editor refuses any other upload with a message. A webp type an
      * administrator adds on 4.5 counts like a core one.
@@ -630,8 +630,8 @@ class document {
     /**
      * Whether an image URL names an image file in this interaction's area.
      *
-     * With no context or item the check is structural only, which is what render() needs: by then the
-     * row was normalised on save, and a missing file simply fails to load.
+     * With no context or item the check is structural only, which is what export_for_template() needs: by
+     * then the row was normalised on save, and a missing file simply fails to load.
      *
      * @param string $url The URL from the image block.
      * @param int $contextid The module context id, or 0.

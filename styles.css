@@ -6,8 +6,8 @@
     background-color: var(--bs-body-bg, #fff);
 }
 
-/* Moodle 4.5 lays a static form element out as a flex item that shrinks to its content, so the editor
-   stayed at its minimum width there; the element holding it takes the whole row, as on 5.x. */
+/* Moodle 4.5 lays a static form element out as a flex item that shrinks to its content, which leaves the
+   editor at its minimum width; the element holding it takes the whole row, as on 5.x. */
 .felement > .form-control-static:has(> .local-ivblocks-editor) {
     flex: 1 1 100%;
 }
