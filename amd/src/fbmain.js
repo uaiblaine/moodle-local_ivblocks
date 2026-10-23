@@ -82,11 +82,16 @@ const classOf = (module) => module.default || module;
  * file into the draft item it is given, the form's own, so the file is saved like an uploaded one. A
  * picker closed without a choice never resolves; the launcher block then keeps its button.
  *
+ * The picker is created once per client id and keeps the focus target of its first show; on close it
+ * focuses that element. The launcher button focused then is replaced by the image, so the target given
+ * is the editor's holder, which outlives every block; the launcher then moves the caret itself.
+ *
  * @param {Object} options The options fbform::filepicker_options() built.
  * @param {HTMLInputElement} draftInput The form's draft item id field.
+ * @param {HTMLElement} holder The editor's holder.
  * @returns {Promise<Object|null>} The picked file ({url, file, ...}), or null when there is no picker.
  */
-const pickImage = (options, draftInput) => new Promise((resolve) => {
+const pickImage = (options, draftInput, holder) => new Promise((resolve) => {
     if (!window.Y || !window.M || !options.client_id) {
         resolve(null);
         return;
@@ -99,7 +104,7 @@ const pickImage = (options, draftInput) => new Promise((resolve) => {
             ...pickeroptions,
             itemid: draftInput.value,
             formcallback: resolve,
-            previousActiveElement: document.activeElement,
+            previousActiveElement: holder,
         });
     });
 });
@@ -232,7 +237,7 @@ export default class Blocks extends Base {
                     },
                     config: {
                         choose: moodleImageConfig.choose,
-                        pick: () => pickImage(filePicker, draftInput),
+                        pick: () => pickImage(filePicker, draftInput, holder),
                     },
                 },
             },

@@ -17,8 +17,10 @@
  * Editor.js tool "Image from Moodle files": opens core's file picker and becomes an image block.
  *
  * The block is a launcher and never stores itself: validate() refuses it, so a cancelled pick leaves
- * nothing in the saved document. The picked file is copied into the form's draft area by the picker,
- * and the image block that replaces this one holds its draft URL, exactly as an uploaded image does.
+ * nothing in the saved document. It has no text input, so Editor.js adds an empty paragraph after it when
+ * it comes from the toolbox; that paragraph stays after the image and an empty one is never saved. The
+ * picked file is copied into the form's draft area by the picker, and the image block that replaces this
+ * one holds its draft URL, exactly as an uploaded image does.
  *
  * @module     local_ivblocks/tools/moodleimage
  * @copyright  2026 Anderson Blaine
@@ -30,6 +32,30 @@ const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" vie
     + 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
     + '<path d="m7 16 3-3 2 2 3-3 2 2"/></svg>';
+
+/**
+ * Move focus to a new block's first editable field once the page lets it.
+ *
+ * The picker hands focus back to its own target as it closes (fbmain.js pickImage()), and core's focus lock
+ * (core/local/aria/focuslock) still keeps focus inside the picker when the image block replaces this one:
+ * a focus() then does nothing, and so did caret.setToBlock(). The attempt repeats on the next frames until
+ * the field holds the focus, for about a second.
+ *
+ * @param {HTMLElement} holder The new block's holder.
+ * @param {number} frames Attempts left.
+ */
+const focusFirstInput = (holder, frames = 60) => {
+    const input = holder.querySelector('[contenteditable="true"]');
+    if (input) {
+        input.focus();
+        if (document.activeElement === input) {
+            return;
+        }
+    }
+    if (frames > 0) {
+        window.requestAnimationFrame(() => focusFirstInput(holder, frames - 1));
+    }
+};
 
 export default class MoodleImage {
     /**
@@ -99,7 +125,8 @@ export default class MoodleImage {
         }
         const index = this.api.blocks.getBlockIndex(this.block.id);
         // Arguments: type, data, config, index, needToFocus, replace.
-        this.api.blocks.insert('image', {file: {url: file.url}, caption: ''}, {}, index, true, true);
+        const image = this.api.blocks.insert('image', {file: {url: file.url}, caption: ''}, {}, index, false, true);
+        focusFirstInput(image.holder);
     }
 
     /**

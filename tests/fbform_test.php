@@ -205,6 +205,39 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
+     * The file picker offers only copies of the image types the image block accepts, from repositories that
+     * can return a copy, in the module's context, and carries its own templates (the copy initialise_filepicker()
+     * queues on the page is lost in the modal, see fbform::filepicker_options()).
+     */
+    public function test_file_picker_options(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => '', 'blocksdraftitemid' => file_get_unused_draft_itemid()])
+        ));
+        $method = new \ReflectionMethod($form, 'filepicker_options');
+        $method->setAccessible(true);
+        $options = $method->invoke($form);
+
+        $this->assertSame(FILE_INTERNAL, $options['return_types'], 'Only a copy into the draft area: no reference, no link.');
+        $types = $options['accepted_types'];
+        sort($types);
+        // Moodle 4.5 has no webp file type, so the picker cannot filter by it there.
+        $expected = isset(\core_filetypes::get_types()['webp'])
+            ? ['.gif', '.jpeg', '.jpg', '.png', '.webp']
+            : ['.gif', '.jpeg', '.jpg', '.png'];
+        $this->assertSame($expected, $types);
+        $this->assertSame(['id' => (int) $context->id], $options['context']);
+        $this->assertSame('editor', $options['env']);
+        $this->assertNotEmpty($options['client_id']);
+        $this->assertArrayHasKey('generallayout', $options['templates']);
+        $this->assertNotEmpty($options['repositories']);
+        foreach ($options['repositories'] as $repository) {
+            $this->assertNotSame(0, $repository->return_types & FILE_INTERNAL, $repository->type);
+        }
+    }
+
+    /**
      * A document with no blocks is refused by validation.
      */
     public function test_empty_document_is_refused(): void {

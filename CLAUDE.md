@@ -119,6 +119,9 @@ its consequences for upgrade steps and cherry-picks are in the fleet file (`~/de
   `strip_tags()`; it is stored escaped now). Render tests render `document::normalise()` output.
 - **Editor.js runs every saved field through its HTML sanitizer**, plain-text ones included: a tool with a
   plain-text field escapes it before saving, or anything shaped like a tag is dropped.
+- **Core's file picker keeps the focus target of its first show** (one instance per client id) and its
+  focus lock still holds when the pick callback runs: give it the holder as target and retry focusing on
+  the next frames (`tools/moodleimage.js`). Details: `docs/PLAN-v2.md`, S3.
 - **Our own tools take their text from `editor_strings::tool_config()`**, not from the i18n dictionary,
   whose source strings must exist in the vendored builds.
 - **Mustache example contexts must not contain `}}`**: the template comment ends at the first one, the

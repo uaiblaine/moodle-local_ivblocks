@@ -25,7 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the options "Open when the page loads" and "One panel open at a time", the latter written to the
   whole accordion), "Reveal" and "Flip card". A reveal's button label is plain text, stored escaped.
 - "Image from Moodle files" in the block menu: it opens Moodle's file picker (every repository the site
-  enables, images only) and inserts the chosen file as an ordinary image block.
+  enables, images only) and inserts the chosen file as an ordinary image block, with the focus on its
+  caption.
 - A Flexbook content type written with Editor.js: paragraph, heading and image blocks, images in
   Moodle's draft area and then in the interaction's file area, rendered on the server. Carried over
   from the `local_iveditorjs` spike (`docs/SPIKE.md`) under the component name `local_ivblocks`.

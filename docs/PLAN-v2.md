@@ -54,6 +54,24 @@ gets a mutation.
   - Editor.js truncates long tune titles in its popover (pt_br shows "Aberto ao carregar a ...").
   - Enter in the label input does nothing (it would submit the modal form); Tab moves between a
     block's fields.
+- **S3 (file picker tool)**: done. `fbform_test::test_file_picker_options` pins `FILE_INTERNAL`, the five
+  image extensions (no SVG), the module context, the templates and that every offered repository can
+  return a copy; four mutations (AO-AR). Checked on m502: a recent file picked, the focus on the new
+  image's caption, the file in the item's area after the save. The focus problem had three causes:
+  - **The picker is created once per client id** and keeps the focus target of its first show; on close it
+    focuses that element, the launcher's button, which the image has replaced. The target is now the
+    editor's holder.
+  - **Core's focus lock** (`core/local/aria/focuslock`) still holds focus inside the picker when the
+    callback runs, so `focus()` and `caret.setToBlock()` on the new caption do nothing. The launcher retries
+    on the next frames until the caption holds the focus (about a second at most).
+  - **Editor.js adds an empty paragraph after a toolbox block without inputs**, and the launcher is one;
+    that paragraph stays after the image and was where focus landed. It is never saved (an empty
+    paragraph is dropped), so it is left alone.
+  - A picked file whose name is already in the draft area opens core's "overwrite or rename" dialog, which
+    works unchanged.
+  - **Moodle 4.5 has no webp file type** (5.1 added it): the picker leaves webp out there, and a webp
+    uploaded through the Image tool is stored as `document/unknown`, so the save drops its block without a
+    word. Open: on 4.5, refuse webp in the Image tool's `types` or tell the author.
 
 ## Scope
 
