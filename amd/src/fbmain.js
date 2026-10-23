@@ -73,6 +73,36 @@ const parseJson = (value) => {
  */
 const classOf = (module) => module.default || module;
 
+/**
+ * Open core's file picker and resolve with the file it returns.
+ *
+ * As editor_tiny/utils displayFilepicker() does: the picker is a YUI module core declares on every page; its
+ * templates come in the options, because the call that would register them runs before the module loads. The picker copies the
+ * file into the draft item it is given, the form's own, so the file is saved like an uploaded one. A
+ * picker closed without a choice never resolves; the launcher block then keeps its button.
+ *
+ * @param {Object} options The options fbform::filepicker_options() built.
+ * @param {HTMLInputElement} draftInput The form's draft item id field.
+ * @returns {Promise<Object|null>} The picked file ({url, file, ...}), or null when there is no picker.
+ */
+const pickImage = (options, draftInput) => new Promise((resolve) => {
+    if (!window.Y || !window.M || !options.client_id) {
+        resolve(null);
+        return;
+    }
+    const {templates, ...pickeroptions} = options;
+    window.Y.use('core_filepicker', () => {
+        // Registered here, once the module exists; see fbform::filepicker_options().
+        window.M.core_filepicker.set_templates(window.Y, templates || {});
+        window.M.core_filepicker.show(window.Y, {
+            ...pickeroptions,
+            itemid: draftInput.value,
+            formcallback: resolve,
+            previousActiveElement: document.activeElement,
+        });
+    });
+});
+
 export default class Blocks extends Base {
     /**
      * Mount the editor when the modal form arrives, and again after a validation error re-renders it.
@@ -106,7 +136,7 @@ export default class Blocks extends Base {
         const contextInput = formElement.querySelector('input[name="contextid"]');
 
         const [EditorJS, Header, List, ImageTool, Quote, Delimiter, Table, Warning, Embed, Marker, InlineCode, Underline,
-            placeholder] = await Promise.all([
+            MoodleImage, placeholder] = await Promise.all([
             import('local_ivblocks/libraries/editorjs'),
             import('local_ivblocks/libraries/header'),
             import('local_ivblocks/libraries/list'),
@@ -119,11 +149,15 @@ export default class Blocks extends Base {
             import('local_ivblocks/libraries/marker'),
             import('local_ivblocks/libraries/inlinecode'),
             import('local_ivblocks/libraries/underline'),
+            import('local_ivblocks/tools/moodleimage'),
             getString('placeholder', 'local_ivblocks'),
         ]);
         const ListTool = classOf(List);
         const messages = parseJson(holder.dataset.messages);
         const toolConfig = parseJson(holder.dataset.toolconfig);
+        const filePicker = parseJson(holder.dataset.filepicker);
+        const MoodleImageTool = classOf(MoodleImage);
+        const moodleImageConfig = toolConfig.moodleimage || {};
 
         // The block types must match \local_ivblocks\local\document::normalise(): a tool registered here
         // without a case there offers a block that every save drops.
@@ -175,6 +209,18 @@ export default class Blocks extends Base {
                 marker: {'class': classOf(Marker)},
                 inlineCode: {'class': classOf(InlineCode)},
                 underline: {'class': classOf(Underline)},
+                // A launcher, not a block type: it replaces itself with an image block and is never saved.
+                moodleimage: {
+                    'class': MoodleImageTool,
+                    toolbox: {
+                        title: moodleImageConfig.title || MoodleImageTool.toolbox.title,
+                        icon: MoodleImageTool.toolbox.icon,
+                    },
+                    config: {
+                        choose: moodleImageConfig.choose,
+                        pick: () => pickImage(filePicker, draftInput),
+                    },
+                },
             },
         });
 

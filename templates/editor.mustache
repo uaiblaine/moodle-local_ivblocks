@@ -19,13 +19,15 @@
 
     The holder local_ivblocks/fbmain mounts Editor.js into, inside the flexbook edit form. messages is
     the Editor.js i18n dictionary and toolconfig the tool settings that carry text, both JSON built by
-    \local_ivblocks\local\editor_strings in the current language.
+    \local_ivblocks\local\editor_strings in the current language; filepicker the options of core's file
+    picker, JSON built by \local_ivblocks\fbform::filepicker_options().
 
     Example context (json):
     {
         "messages": "{\"toolNames\": {\"Text\": \"Texto\"} }",
-        "toolconfig": "{\"warning\": {\"titlePlaceholder\": \"Título\"} }"
+        "toolconfig": "{\"warning\": {\"titlePlaceholder\": \"Título\"} }",
+        "filepicker": "{\"client_id\": \"abc\", \"env\": \"editor\"}"
     }
 }}
 <div class="local-ivblocks-editor border rounded p-2" data-region="local_ivblocks-holder"
-    data-messages="{{messages}}" data-toolconfig="{{toolconfig}}"></div>
+    data-messages="{{messages}}" data-toolconfig="{{toolconfig}}" data-filepicker="{{filepicker}}"></div>

@@ -7,6 +7,24 @@ is normalised on save and cleaned again on render, a tool exists in three places
 (`fbmain.js`, `document::normalise_data()`, `export_for_template()` plus the template), and every guard
 gets a mutation.
 
+## Status
+
+- **Pre (fleet catch-up)**: done, 11258ce. The readiness template did not skip declared third-party code;
+  our copy does, and the template fix is proposed as its own task in moodle-dev.
+- **S0 (file picker spike)**: done on m502 (5.2). The launcher tool opens core's picker over the flexbook
+  modal (seven repositories, images only, `FILE_INTERNAL`); a picked file lands in the form's draft area,
+  the launcher becomes an image block, and the save stores `@@PLUGINFILE@@/<name>` with the file in the
+  item's area. Findings:
+  - **The picker's templates were lost.** `initialise_filepicker()` queues `M.core_filepicker.set_templates()`
+    through `$PAGE->requires`, and that call runs when the form arrives, before `core_filepicker` is loaded,
+    so `show()` failed in `render()`. The templates now travel in the options and `fbmain.js` registers
+    them after `Y.use('core_filepicker')`.
+  - **Focus after the pick lands on a neighbouring block**, not the new image. Cosmetic; S3 moves it.
+  - The 404 in the console is Tiny's `help/js/i18n/keynav/pt.js` (the flexbook form carries a Tiny editor),
+    not ours.
+  - Not run on 4.5 or 5.3: the plugin is mounted on m502 only. `editor_tiny/utils.js` opens the picker the
+    same way on 4.5 and 5.3, so the risk left is styling, which S6 checks.
+
 ## Scope
 
 In v2:

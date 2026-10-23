@@ -79,7 +79,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ptbr = $this->lang_file('pt_br');
         $this->assertSame(array_keys($en), array_keys($ptbr), 'lang/en and lang/pt_br stay in lockstep.');
 
-        $ids = ['ed_warningtitle', 'ed_warningmessage'];
+        $ids = ['ed_warningtitle', 'ed_warningmessage', 'ed_toolmoodleimage', 'ed_moodleimagechoose'];
         foreach (editor_strings::MESSAGES as $strings) {
             $ids = array_merge($ids, array_values($strings));
         }

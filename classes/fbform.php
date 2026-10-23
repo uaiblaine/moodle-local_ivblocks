@@ -149,6 +149,7 @@ class fbform extends \mod_flexbook\form\base_form {
             $OUTPUT->render_from_template('local_ivblocks/editor', [
                 'messages' => json_encode(editor_strings::messages(), JSON_UNESCAPED_UNICODE),
                 'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
+                'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
             ])
         );
 
@@ -166,6 +167,40 @@ class fbform extends \mod_flexbook\form\base_form {
 
         $this->jump_section_fields(true);
         $this->close_form();
+    }
+
+    /**
+     * The options of core's file picker for the "Image from Moodle files" tool.
+     *
+     * The same call lib/form/editor.php makes for Tiny's image dialogue: every repository the site
+     * enables, offered only the image types the image block accepts (SVG excluded, as in
+     * document::IMAGE_MIMETYPES) and only as a copy into the draft area, so the picked file is an
+     * ordinary draft file that the save moves, checks and prunes like an uploaded one. The draft item id is
+     * added by the browser, which knows it only once the form is filled.
+     *
+     * @return array Options for M.core_filepicker.show().
+     */
+    protected function filepicker_options(): array {
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/repository/lib.php');
+
+        $context = $this->get_context_for_dynamic_submission();
+        $args = new \stdClass();
+        $args->accepted_types = ['.png', '.jpg', '.jpeg', '.gif', '.webp'];
+        $args->return_types = FILE_INTERNAL;
+        $args->context = $context;
+        $args->env = 'filepicker';
+        $options = initialise_filepicker($args);
+        // The picker reads only context.id, and a context object encodes to an empty JSON object.
+        $options->context = ['id' => (int) $context->id];
+        $options->client_id = uniqid();
+        $options->env = 'editor';
+        $options->maxbytes = $this->editor_options()['maxbytes'];
+        $options->areamaxbytes = FILE_AREA_MAX_BYTES_UNLIMITED;
+        // The templates travel with the options: the set_templates() call initialise_filepicker() queues runs
+        // when the form arrives, before the picker's YUI module is loaded, and is lost. fbmain.js registers them.
+        $options->templates = $PAGE->get_renderer('core', 'files')->filepicker_js_templates();
+        return (array) $options;
     }
 
     /**

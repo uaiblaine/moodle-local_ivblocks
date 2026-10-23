@@ -154,7 +154,8 @@ class editor_strings {
     }
 
     /**
-     * The tool settings that take their text as configuration rather than through Editor.js i18n.
+     * The tool settings that take their text as configuration rather than through Editor.js i18n: the
+     * warning tool's placeholders, and every text of this plugin's own tools.
      *
      * @return array Tool name => config keys and their text, in the current language.
      */
@@ -163,6 +164,10 @@ class editor_strings {
             'warning' => [
                 'titlePlaceholder' => get_string('ed_warningtitle', 'local_ivblocks'),
                 'messagePlaceholder' => get_string('ed_warningmessage', 'local_ivblocks'),
+            ],
+            'moodleimage' => [
+                'title' => get_string('ed_toolmoodleimage', 'local_ivblocks'),
+                'choose' => get_string('ed_moodleimagechoose', 'local_ivblocks'),
             ],
         ];
     }
