@@ -90,6 +90,9 @@ class fbform extends \mod_flexbook\form\base_form {
         $draftitemid = (int) $fromform->blocksdraftitemid;
         unset($fromform->blocksdraftitemid);
 
+        // One transaction from the row to the pruning: a failure between them would otherwise leave a row whose
+        // content is empty, or an area pruned against a document that was never stored.
+        $transaction = $DB->start_delegated_transaction();
         $fromform->content = '';
         $fromform->timemodified = time();
         if ($fromform->id > 0) {
@@ -115,6 +118,7 @@ class fbform extends \mod_flexbook\form\base_form {
         );
         $DB->set_field('flexbook_items', 'content', document::encode($document), ['id' => $fromform->id]);
         document::prune_files($document, (int) $fromform->contextid, (int) $fromform->id);
+        $transaction->allow_commit();
 
         return $this->data_post_processing($fromform);
     }

@@ -147,6 +147,17 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * A document keeps at most MAX_BLOCKS blocks, and a list level at most LIST_MAX_ITEMS items.
+     */
+    public function test_block_and_list_item_caps(): void {
+        $blocks = array_fill(0, document::MAX_BLOCKS + 10, ['paragraph', ['text' => 'p']]);
+        $this->assertCount(document::MAX_BLOCKS, document::normalise($this->doc($blocks))['blocks']);
+
+        $items = array_fill(0, document::LIST_MAX_ITEMS + 50, ['content' => 'i', 'items' => []]);
+        $this->assertCount(document::LIST_MAX_ITEMS, $this->one('list', ['style' => 'unordered', 'items' => $items])['items']);
+    }
+
+    /**
      * A table is capped at TABLE_MAX_ROWS by TABLE_MAX_COLS, and rows that are not lists are skipped.
      */
     public function test_table_is_capped(): void {
@@ -193,6 +204,7 @@ final class document_test extends \advanced_testcase {
         $this->resetAfterTest();
         $contextid = (int) \context_system::instance()->id;
         $this->store($contextid, 'a b.png');
+        $this->store($contextid, 'v1..final.png');
         $this->store($contextid, 'icon.svg');
         $this->store($contextid, 'other.png', 8);
 
@@ -200,6 +212,7 @@ final class document_test extends \advanced_testcase {
         $kept = fn(string $url): bool => !empty(document::normalise($image($url), $contextid, 7)['blocks']);
 
         $this->assertTrue($kept('@@PLUGINFILE@@/a%20b.png'));
+        $this->assertTrue($kept('@@PLUGINFILE@@/v1..final.png'), 'Dots inside a name are not a path segment.');
         $this->assertFalse($kept('@@PLUGINFILE@@/icon.svg'), 'An SVG is not an allowed image type.');
         $this->assertFalse($kept('@@PLUGINFILE@@/other.png'), 'A file of another item is not this item\'s.');
         $this->assertFalse($kept('@@PLUGINFILE@@/missing.png'));

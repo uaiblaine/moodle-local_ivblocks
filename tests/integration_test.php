@@ -92,7 +92,15 @@ final class integration_test extends \advanced_testcase {
         $this->setAdminUser();
         [$course, $cm] = $this->setup_interaction();
 
-        $newcm = duplicate_module($course, get_fast_modinfo($course)->get_cm($cm->id));
+        // Core 5.2 moved duplication to cmactions and deprecated duplicate_module() (MDL-86858); 4.5 and 5.1
+        // have only the function.
+        if (method_exists(\core_courseformat\local\cmactions::class, 'duplicate')) {
+            $newcm = \core_courseformat\formatactions::cm($course)->duplicate((int) $cm->id);
+        } else {
+            $newcm = duplicate_module($course, get_fast_modinfo($course)->get_cm($cm->id));
+        }
+        // 5.x PHPUnit reports an unexpected debugging() as a notice that fails nothing; only 4.5 would fail.
+        $this->assertDebuggingNotCalled();
 
         $this->assertNotEquals((int) $cm->id, (int) $newcm->id);
         $copy = $DB->get_record('flexbook_items', ['cmid' => $newcm->id, 'type' => 'blocks'], '*', MUST_EXIST);

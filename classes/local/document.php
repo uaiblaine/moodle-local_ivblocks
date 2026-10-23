@@ -42,6 +42,12 @@ class document {
     /** @var int Deepest list nesting kept; the editor's list tool is configured with the same maxLevel. */
     public const LIST_MAX_DEPTH = 3;
 
+    /** @var int Blocks kept in a document; the editor has no limit, and every block costs a render. */
+    public const MAX_BLOCKS = 500;
+
+    /** @var int Items kept at each level of a list, for the same reason. */
+    public const LIST_MAX_ITEMS = 200;
+
     /** @var int Rows kept in a table; the table tool has no limit of its own, so this is the only one. */
     public const TABLE_MAX_ROWS = 50;
 
@@ -111,7 +117,7 @@ class document {
      */
     public static function normalise(array $document, int $contextid = 0, int $itemid = 0): array {
         $blocks = [];
-        foreach ($document['blocks'] as $block) {
+        foreach (array_slice($document['blocks'], 0, self::MAX_BLOCKS) as $block) {
             if (!is_array($block) || !is_string($block['type'] ?? null) || !is_array($block['data'] ?? null)) {
                 continue;
             }
@@ -248,7 +254,7 @@ class document {
             return [];
         }
         $result = [];
-        foreach ($items as $item) {
+        foreach (array_slice($items, 0, self::LIST_MAX_ITEMS) as $item) {
             $content = is_array($item) ? self::text($item['content'] ?? '') : self::text($item);
             $children = (is_array($item) && $depth < self::LIST_MAX_DEPTH)
                 ? self::normalise_list_items($item['items'] ?? [], $depth + 1)
@@ -490,7 +496,8 @@ class document {
             return null;
         }
         $relative = rawurldecode(substr($url, strlen(self::PLUGINFILE_PREFIX)));
-        if ($relative === '' || strpos($relative, '..') !== false) {
+        // A segment of `.` or `..` would step out of the item's path; a name merely containing dots is fine.
+        if ($relative === '' || array_intersect(explode('/', $relative), ['.', '..'])) {
             return null;
         }
         $slash = strrpos($relative, '/');

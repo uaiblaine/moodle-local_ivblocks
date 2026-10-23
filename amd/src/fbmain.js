@@ -63,22 +63,6 @@ const parseJson = (value) => {
 };
 
 /**
- * A file name that cannot collide in the draft area.
- *
- * The flexbook draft endpoint deletes a file of the same name before storing the new one, and pasted
- * screenshots are all called image.png, so the second paste would empty the first image block.
- *
- * @param {string} name The browser's file name.
- * @returns {string}
- */
-const uniqueName = (name) => {
-    const dot = name.lastIndexOf('.');
-    const stem = dot > 0 ? name.slice(0, dot) : name;
-    const ext = dot > 0 ? name.slice(dot) : '';
-    return `${stem}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}${ext}`;
-};
-
-/**
  * The class a vendored UMD library exports.
  *
  * Moodle's lazy AMD transform hands import() the factory's return value itself, not a namespace
@@ -230,7 +214,8 @@ export default class Blocks extends Base {
      */
     async uploadImage(file, draftitemid, contextid) {
         const body = new FormData();
-        body.append('file', file, uniqueName(file.name || 'image.png'));
+        // Mod_flexbook 2026102300 stores a repeated name under a unique one and says which in `filename`.
+        body.append('file', file, file.name || 'image.png');
         body.append('sesskey', M.cfg.sesskey);
         body.append('contextid', contextid);
         body.append('draftitemid', draftitemid);

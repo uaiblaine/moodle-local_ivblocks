@@ -26,10 +26,9 @@ repository). S7, the manual pass, is partly done; what remains needs another sta
 
 Departures from the plan, each decided while building:
 
-- **The `mod_flexbook` floor stays at 2026102100** and `fbmain.js` keeps renaming pasted files. The
-  draft_upload fix is merged (2026102300), but the mounted flexbook checkout and the one `mdl ci`
-  resolves are still at 2026102100, so raising the floor would fail every local install. Raise it, and
-  drop `uniqueName()`, when that checkout moves to master.
+- **The `mod_flexbook` floor waited for the mounted checkout**: raising it to 2026102300 while that
+  checkout was on another branch would have failed every local install. Done in v1.1 once it reached
+  master; `fbmain.js` no longer renames pasted files.
 - **Behat is one render scenario**, not the add-type-paragraph-save flow: Editor.js is a contenteditable
   that Behat cannot type into reliably, and flexbook has no steps for its interaction editor. The modal
   flow (mount, toolbox, paste an image, paste a link, save, reopen) was verified by hand on m502.
@@ -42,8 +41,9 @@ Departures from the plan, each decided while building:
 
 Open, recorded rather than done:
 
-- One PHPUnit notice on 5.3 in `integration_test::test_duplicated_activity_keeps_the_document_and_its_image`,
-  raised inside `duplicate_module()`; it fails nothing on 5.x and does not occur on 4.5.
+- ~~One PHPUnit notice on 5.3 in the duplicate test~~: it was core's deprecation of `duplicate_module()`
+  (MDL-86858, 5.2). Fixed in v1.1: the test uses `cmactions::duplicate()` where core has it and asserts
+  that no `debugging()` was raised.
 - S7 on m502 (5.2), done: a document with all nine blocks rendered in the player, light and dark
   (`data-bs-theme`). It found two defects, both fixed: the theme's own `blockquote` bar doubled the
   quote's, and in dark mode the table head, the highlight and the captions took the page's light text
@@ -51,8 +51,9 @@ Open, recorded rather than done:
   The white frame itself is the player's (flexbook), not this plugin's.
 - S7 on 4.5 and 5.3 in a browser, and the Moodle App embed: the plugin is mounted on m502 only, and the
   other stacks are shared. The matrix runs the render scenario on 4.5, 5.0, 5.1, 5.2 and 5.3.
-- Hardening the security read suggested and v1 leaves out: a cap on the number of blocks, a delegated
-  transaction around the save, and the false refusal of a file name containing `..`.
+- ~~Hardening the security read suggested~~: done in v1.1 (500 blocks, 200 items per list level, a
+  delegated transaction around the save, `..` refused only as a path segment), with mutations Q to T.
+  The transaction has no mutation: no test can make the save fail between the row and the pruning.
 - MDL Shield: not asked (credits exhausted until the owner says otherwise).
 
 ## Scope

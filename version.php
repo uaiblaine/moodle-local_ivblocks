@@ -26,12 +26,12 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'local_ivblocks';
 $plugin->release      = '0.1.0-dev';
-$plugin->version      = 2026102300;
+$plugin->version      = 2026102301;
 $plugin->requires     = 2024100700;
 $plugin->supported    = [405, 503];
 $plugin->maturity     = MATURITY_ALPHA;
 $plugin->dependencies = [
-    'mod_flexbook' => 2026102100,
+    'mod_flexbook' => 2026102300,
     'mod_interactivevideo' => 2026100100,
     'ivplugin_richtext' => 2024071500,
 ];

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Changed
+
+- Requires mod_flexbook 2026102300, which stores a repeated file name in the draft area under a unique
+  one; the editor no longer renames pasted files itself.
+- A document keeps at most 500 blocks and a list level at most 200 items.
+- The save runs in one transaction, from the interaction's row to the pruning of its files.
+- A file name that merely contains two dots (`v1..final.png`) is accepted; only a `.` or `..` path
+  segment is refused.
+
 ### Added
 
 - A Flexbook content type written with Editor.js: paragraph, heading and image blocks, images in
