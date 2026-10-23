@@ -48,6 +48,21 @@ const parseDocument = (value) => {
 };
 
 /**
+ * Parse a JSON data attribute, empty when it is missing or broken.
+ *
+ * @param {string|undefined} value The attribute value.
+ * @returns {Object}
+ */
+const parseJson = (value) => {
+    try {
+        const parsed = JSON.parse(value || '{}');
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+        return {};
+    }
+};
+
+/**
  * A file name that cannot collide in the draft area.
  *
  * The flexbook draft endpoint deletes a file of the same name before storing the new one, and pasted
@@ -123,6 +138,8 @@ export default class Blocks extends Base {
             getString('placeholder', 'local_ivblocks'),
         ]);
         const ListTool = classOf(List);
+        const messages = parseJson(holder.dataset.messages);
+        const toolConfig = parseJson(holder.dataset.toolconfig);
 
         // The block types must match \local_ivblocks\local\document::normalise(): a tool registered here
         // without a case there offers a block that every save drops.
@@ -132,6 +149,7 @@ export default class Blocks extends Base {
             data: parseDocument(contentInput.value),
             minHeight: 120,
             inlineToolbar: ['bold', 'italic', 'underline', 'marker', 'inlineCode', 'link'],
+            i18n: {messages},
             tools: {
                 header: {
                     'class': classOf(Header),
@@ -161,7 +179,10 @@ export default class Blocks extends Base {
                     'class': classOf(Table),
                     config: {rows: 2, cols: 3, withHeadings: false},
                 },
-                warning: {'class': classOf(Warning)},
+                warning: {
+                    'class': classOf(Warning),
+                    config: toolConfig.warning || {},
+                },
                 // Keep the services in step with \local_ivblocks\local\embed::SERVICES.
                 embed: {
                     'class': classOf(Embed),

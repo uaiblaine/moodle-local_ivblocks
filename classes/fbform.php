@@ -17,6 +17,7 @@
 namespace local_ivblocks;
 
 use local_ivblocks\local\document;
+use local_ivblocks\local\editor_strings;
 
 /**
  * The flexbook edit form of the Editor.js content type.
@@ -141,7 +142,10 @@ class fbform extends \mod_flexbook\form\base_form {
             'static',
             'blocksholder',
             get_string('content', 'local_ivblocks'),
-            $OUTPUT->render_from_template('local_ivblocks/editor', [])
+            $OUTPUT->render_from_template('local_ivblocks/editor', [
+                'messages' => json_encode(editor_strings::messages(), JSON_UNESCAPED_UNICODE),
+                'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
+            ])
         );
 
         $this->completion_tracking_field('none', [

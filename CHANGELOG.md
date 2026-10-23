@@ -21,3 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and cleaned again when it is rendered; a checklist becomes a plain list. Images must be PNG, JPEG, GIF
   or WebP files in the interaction's own area, and a save deletes the files the document no longer
   uses.
+- The editor's interface in the site's language: every string Editor.js and its tools show is a lang
+  string of this plugin (English and Brazilian Portuguese), passed to the editor as its i18n dictionary.
+  A test fails when a library upgrade renames one of them.
+- Colours that follow the theme: the editor's surfaces declare their text colour with their background,
+  and the warning callout keeps Bootstrap's own pair in dark mode.

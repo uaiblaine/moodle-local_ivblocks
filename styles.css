@@ -2,7 +2,19 @@
     width: 100%;
     min-width: 20rem;
     min-height: 12rem;
+    color: var(--bs-body-color, #1d2125);
     background-color: var(--bs-body-bg, #fff);
+}
+
+/* Editor.js draws its menus white with dark text, a pair of its own; only the surfaces that inherit the
+   page colours need the theme's pair, so a dark page does not put dark text on them. */
+.local-ivblocks-editor .ce-block--selected .ce-block__content {
+    background-color: var(--bs-secondary-bg, #e9ecef);
+}
+
+.local-ivblocks-editor .cdx-input,
+.local-ivblocks-editor .tc-cell {
+    color: var(--bs-body-color, #1d2125);
 }
 
 .local-ivblocks-content .local-ivblocks-figure {
