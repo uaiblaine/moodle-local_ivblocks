@@ -59,7 +59,7 @@ class embed {
                         $id = $m[1];
                     }
                 }
-                return ($id !== null && preg_match('/^[A-Za-z0-9_-]{11}$/', $id)) ? $id : null;
+                return ($id !== null && preg_match('/^[A-Za-z0-9_-]{11}$/D', $id)) ? $id : null;
             case 'vimeo':
                 if ($host === 'vimeo.com' && preg_match('#^/(\d{1,12})/?$#', $path, $m)) {
                     return $m[1];

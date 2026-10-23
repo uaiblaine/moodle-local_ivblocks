@@ -42,6 +42,7 @@ final class embed_test extends \basic_testcase {
             'youtube embed' => ['youtube', 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
             'youtube id too short' => ['youtube', 'https://www.youtube.com/watch?v=abc', null],
             'youtube id with quote' => ['youtube', 'https://www.youtube.com/watch?v=dQw4w9WgX"Q', null],
+            'youtube id with trailing newline' => ['youtube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ%0A', null],
             'youtube lookalike host' => ['youtube', 'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ', null],
             'youtube javascript scheme' => ['youtube', 'javascript://youtube.com/watch?v=dQw4w9WgXcQ', null],
             'youtube id from another service host' => ['youtube', 'https://vimeo.com/dQw4w9WgXcQ', null],

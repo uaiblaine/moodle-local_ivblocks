@@ -8,6 +8,48 @@ modal, image upload to the draft area, the `@@PLUGINFILE@@` round trip and a ser
 blocks on m502. This plan turns it into a releasable content type. Written 2026-10-22; nothing in it
 is implemented yet.
 
+## Status (2026-10-23)
+
+S0 to S6 are done and committed on the local `main` (no remote yet: the owner creates the GitHub
+repository). S7, the manual pass, is partly done; what remains needs another stack or the Moodle App.
+
+| Stage | Commit | Evidence |
+|---|---|---|
+| S0 repository, spike renamed | 642bfa8 | gates on 4.5 and 5.3 |
+| S1 flexbook `draft_upload` fix | flexbook #30, d147e1e | flexbook matrix 15/15, mutation checked |
+| S2 twelve vendored libraries, cap 12 | 642bfa8 | grunt exactly 12 warnings on 4.5 and 5.3 |
+| S3 document model, nine blocks, pruning | ba86598 | 27 tests; sweep 12/12 on pgsql and MariaDB |
+| S4 editor strings, colours, Bootstrap scan | 2fa9097 | toolbox in Portuguese on m502 |
+| S5 form, fragment, duplicate, privacy, Behat | cafdcf9 | sweep 15/15 on both families |
+| S6 release gate | this commit | matrix 15/15 legs, 40 tests / 416 assertions and Behat 1/1 each; security read |
+| S7 manual pass | partial | m502 only, see below |
+
+Departures from the plan, each decided while building:
+
+- **The `mod_flexbook` floor stays at 2026102100** and `fbmain.js` keeps renaming pasted files. The
+  draft_upload fix is merged (2026102300), but the mounted flexbook checkout and the one `mdl ci`
+  resolves are still at 2026102100, so raising the floor would fail every local install. Raise it, and
+  drop `uniqueName()`, when that checkout moves to master.
+- **Behat is one render scenario**, not the add-type-paragraph-save flow: Editor.js is a contenteditable
+  that Behat cannot type into reliably, and flexbook has no steps for its interaction editor. The modal
+  flow (mount, toolbox, paste an image, paste a link, save, reopen) was verified by hand on m502.
+- **Embed's guard lives in `normalise()` only**: the first sweep proved a second rebuild at render held
+  nothing.
+- **The security read** (`security-diff-read`, a fleet-reader) found no vulnerability that held: the
+  posted `id` it suspected is resolved to its owning activity by `base_form::get_target_cm()`, which
+  flexbook's own `test_editing_resolves_the_owning_activity` pins. Its one real point, a YouTube id
+  accepted with a trailing newline, is fixed with a test and a mutation (P).
+
+Open, recorded rather than done:
+
+- One PHPUnit notice on 5.3 in `integration_test::test_duplicated_activity_keeps_the_document_and_its_image`,
+  raised inside `duplicate_module()`; it fails nothing on 5.x and does not occur on 4.5.
+- S7 on 4.5 and 5.3 in a browser, and the Moodle App embed: the plugin is mounted on m502 only, and the
+  other stacks are shared. The matrix runs the render scenario on 4.5, 5.0, 5.1, 5.2 and 5.3.
+- Hardening the security read suggested and v1 leaves out: a cap on the number of blocks, a delegated
+  transaction around the save, and the false refusal of a file name containing `..`.
+- MDL Shield: not asked (credits exhausted until the owner says otherwise).
+
 ## Scope
 
 v1 is a **stateless** content type: teacher-authored blocks, rendered on the server, completion
