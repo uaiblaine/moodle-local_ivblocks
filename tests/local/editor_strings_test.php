@@ -68,7 +68,12 @@ final class editor_strings_test extends \advanced_testcase {
             $leaves++;
         });
         $this->assertSame(array_sum(array_map('count', editor_strings::MESSAGES)), $leaves);
-        $this->assertNotSame('', editor_strings::tool_config()['warning']['titlePlaceholder']);
+        $config = editor_strings::tool_config();
+        $this->assertSame(['warning', 'moodleimage', 'accordion', 'reveal', 'flipcard'], array_keys($config));
+        array_walk_recursive($config, function ($value) {
+            $this->assertNotSame('', trim($value));
+        });
+        $this->assertSame(get_string('revealdefaultlabel', 'local_ivblocks'), $config['reveal']['defaultLabel']);
     }
 
     /**
@@ -79,7 +84,12 @@ final class editor_strings_test extends \advanced_testcase {
         $ptbr = $this->lang_file('pt_br');
         $this->assertSame(array_keys($en), array_keys($ptbr), 'lang/en and lang/pt_br stay in lockstep.');
 
-        $ids = ['ed_warningtitle', 'ed_warningmessage', 'ed_toolmoodleimage', 'ed_moodleimagechoose'];
+        $ids = [
+            'ed_warningtitle', 'ed_warningmessage', 'ed_toolmoodleimage', 'ed_moodleimagechoose', 'ed_toolaccordion',
+            'ed_accordiontitle', 'ed_accordionbody', 'ed_accordionopen', 'ed_accordionexclusive', 'ed_toolreveal',
+            'ed_revealprompt', 'ed_reveallabel', 'ed_revealbody', 'revealdefaultlabel', 'ed_toolflipcard',
+            'ed_flipcardfront', 'ed_flipcardback',
+        ];
         foreach (editor_strings::MESSAGES as $strings) {
             $ids = array_merge($ids, array_values($strings));
         }

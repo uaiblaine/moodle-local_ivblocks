@@ -24,6 +24,7 @@ import Base from 'mod_flexbook/type/base';
 import {notifyFilterContentUpdated as notifyFilter} from 'core_filters/events';
 import {getString} from 'core/str';
 import Notification from 'core/notification';
+import {translatedToolbox} from 'local_ivblocks/tools/fields';
 
 /**
  * The editor of each open modal form, so a re-render after a validation error replaces the editor
@@ -136,7 +137,7 @@ export default class Blocks extends Base {
         const contextInput = formElement.querySelector('input[name="contextid"]');
 
         const [EditorJS, Header, List, ImageTool, Quote, Delimiter, Table, Warning, Embed, Marker, InlineCode, Underline,
-            MoodleImage, placeholder] = await Promise.all([
+            MoodleImage, Accordion, Reveal, FlipCard, placeholder] = await Promise.all([
             import('local_ivblocks/libraries/editorjs'),
             import('local_ivblocks/libraries/header'),
             import('local_ivblocks/libraries/list'),
@@ -150,6 +151,9 @@ export default class Blocks extends Base {
             import('local_ivblocks/libraries/inlinecode'),
             import('local_ivblocks/libraries/underline'),
             import('local_ivblocks/tools/moodleimage'),
+            import('local_ivblocks/tools/accordion'),
+            import('local_ivblocks/tools/reveal'),
+            import('local_ivblocks/tools/flipcard'),
             getString('placeholder', 'local_ivblocks'),
         ]);
         const ListTool = classOf(List);
@@ -158,6 +162,13 @@ export default class Blocks extends Base {
         const filePicker = parseJson(holder.dataset.filepicker);
         const MoodleImageTool = classOf(MoodleImage);
         const moodleImageConfig = toolConfig.moodleimage || {};
+        // This plugin's own tools take their text from their config, not from the i18n dictionary, whose
+        // source strings must exist in the vendored builds (editor_strings_test).
+        const ownTool = (name, Tool) => {
+            const ToolClass = classOf(Tool);
+            const config = toolConfig[name] || {};
+            return {'class': ToolClass, toolbox: translatedToolbox(config, ToolClass.toolbox), config};
+        };
 
         // The block types must match \local_ivblocks\local\document::normalise(): a tool registered here
         // without a case there offers a block that every save drops.
@@ -209,6 +220,9 @@ export default class Blocks extends Base {
                 marker: {'class': classOf(Marker)},
                 inlineCode: {'class': classOf(InlineCode)},
                 underline: {'class': classOf(Underline)},
+                accordion: ownTool('accordion', Accordion),
+                reveal: ownTool('reveal', Reveal),
+                flipcard: ownTool('flipcard', FlipCard),
                 // A launcher, not a block type: it replaces itself with an image block and is never saved.
                 moodleimage: {
                     'class': MoodleImageTool,

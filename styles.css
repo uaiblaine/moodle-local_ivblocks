@@ -17,6 +17,69 @@
     color: var(--bs-body-color, #1d2125);
 }
 
+/* The editor-side look of this plugin's own blocks (accordion, reveal, flip card): the structure without
+   the interaction, on the same tokens as the learner render. */
+.local-ivblocks-editor .local-ivblocks-ed-field {
+    min-height: 1.6em;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-accordion {
+    position: relative;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+    border-left-width: 0.25rem;
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-accordion.local-ivblocks-ed-exclusive {
+    padding-top: 1.5rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-accordion.local-ivblocks-ed-open {
+    border-left-color: var(--bs-primary, var(--primary, #0f6cbf));
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-accordion.local-ivblocks-ed-exclusive::after {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.75rem;
+    font-size: 0.75rem;
+    color: var(--bs-secondary-color, var(--secondary, #6a737b));
+    content: attr(data-exclusive-label);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-accordion-title {
+    font-weight: 600;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-reveal {
+    padding: 0.5rem 0.75rem;
+    border: 1px dashed var(--bs-border-color, var(--border-color, #dee2e6));
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-reveal-label {
+    max-width: 20rem;
+    margin: 0.5rem 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-reveal-body,
+.local-ivblocks-editor .local-ivblocks-ed-flipcard-back {
+    background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-flipcard {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-flipcard .local-ivblocks-ed-field {
+    flex: 1 1 45%;
+    min-width: 10rem;
+    min-height: 5rem;
+}
+
 /* The flexbook player frames interactions in a white box whatever the page's mode, while tables, the
    highlight and muted text follow the page's tokens; the document declares its own pair so they agree. */
 .local-ivblocks-content {

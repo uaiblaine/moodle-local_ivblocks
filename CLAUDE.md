@@ -76,6 +76,7 @@ classes/fbform.php          flexbook modal form: draft area, save, normalise
 classes/local/document.php  the document model: decode, normalise, encode, template context, pruning
 classes/local/embed.php     the embed allow-list (YouTube, Vimeo) and the player URL rebuilt from an id
 amd/src/fbmain.js           mounts Editor.js in the modal; image upload; submit hold
+amd/src/tools/              this plugin's own tools: accordion, reveal, flip card, the file picker launcher
 amd/src/libraries/          vendored Editor.js UMD builds (thirdpartylibs.xml, docs/VENDOR.md)
 templates/content.mustache  learner render (list.mustache: nested lists, recursive); editor.mustache the holder
 mutations/                  mdl mutate spec of the document guards (export-ignored)
@@ -113,6 +114,13 @@ its consequences for upgrade steps and cherry-picks are in the fleet file (`~/de
 - **The embed's player URL is rebuilt in `normalise()` only**, and the render frames the normalised
   `embed`; `export_for_template()` normalises first, so a second rebuild at render was redundant and the
   mutation sweep proved it held nothing.
+- **`normalise()` must be idempotent**: `export_for_template()` normalises the stored row again, so a
+  rule that changes an already-normalised value breaks the page (the reveal label lost `<ok>` to a second
+  `strip_tags()`; it is stored escaped now). Render tests render `document::normalise()` output.
+- **Editor.js runs every saved field through its HTML sanitizer**, plain-text ones included: a tool with a
+  plain-text field escapes it before saving, or anything shaped like a tag is dropped.
+- **Our own tools take their text from `editor_strings::tool_config()`**, not from the i18n dictionary,
+  whose source strings must exist in the vendored builds.
 - **Mustache example contexts must not contain `}}`**: the template comment ends at the first one, the
   lint reports unparsable JSON and the rest of the comment leaks into the render.
 

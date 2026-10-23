@@ -287,7 +287,8 @@ final class document_test extends \advanced_testcase {
 
     /**
      * The v2 blocks keep their fields; an empty title, answer, front or back drops the block, and the reveal
-     * label is plain text trimmed to REVEAL_LABEL_MAX characters.
+     * label is text: its tags dropped, trimmed to REVEAL_LABEL_MAX characters and stored escaped, so a second
+     * normalisation (the one export_for_template() runs) keeps it as it is.
      */
     public function test_v2_block_rules(): void {
         $panel = $this->one('accordion', ['title' => 'T', 'open' => 1, 'exclusive' => true, 'extra' => 'x']);
@@ -297,7 +298,10 @@ final class document_test extends \advanced_testcase {
 
         $reveal = $this->one('reveal', ['prompt' => 'Q', 'label' => '  ' . str_repeat('é', 150) . ' ', 'body' => 'A']);
         $this->assertSame(str_repeat('é', document::REVEAL_LABEL_MAX), $reveal['label']);
-        $this->assertSame('<b>Go</b>', $this->one('reveal', ['label' => '<b>Go</b>', 'body' => 'A'])['label']);
+        $this->assertSame('Go', $this->one('reveal', ['label' => '<b>Go</b>', 'body' => 'A'])['label']);
+        $escaped = $this->one('reveal', ['label' => 'Q&amp;A &quot;x&quot; &lt;ok&gt; &#039;', 'body' => 'A']);
+        $this->assertSame('Q&amp;A &quot;x&quot; &lt;ok&gt; &#039;', $escaped['label'], 'The editor sends the label escaped.');
+        $this->assertSame($escaped, $this->one('reveal', $escaped), 'Normalising a stored label changes nothing.');
         $this->assertSame('', $this->one('reveal', ['label' => ['x'], 'body' => 'A'])['label']);
         $this->assertNull($this->one('reveal', ['prompt' => 'Q', 'body' => ' ']));
 
@@ -362,21 +366,28 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * A reveal prints its label escaped and falls back to the default label; its prompt shows only when
-     * it has text, and its answer is cleaned.
+     * A reveal prints its label as escaped text and falls back to the default label; its prompt shows only when
+     * it has text, and its answer is cleaned. The document is rendered as it is stored, already normalised once,
+     * because the label must survive the second normalisation export_for_template() runs.
      */
     public function test_render_reveals(): void {
-        $html = $this->render($this->doc([
-            ['reveal', ['prompt' => 'Why?', 'label' => '<b>Go</b> & "see"', 'body' => 'Because<img src=x onerror=alert(1)>']],
+        $html = $this->render(document::normalise($this->doc([
+            ['reveal', [
+                'prompt' => 'Why?',
+                'label' => '<b>Go</b> &amp; "see" &lt;3',
+                'body' => 'Because<img src=x onerror=alert(1)>',
+            ]],
             ['reveal', ['prompt' => '<br>', 'label' => '   ', 'body' => 'Answer two']],
-        ]));
+            ['reveal', ['label' => 'Check &lt;ok&gt;', 'body' => 'Answer three']],
+        ])));
         $this->assertStringContainsString('<p class="local-ivblocks-reveal-prompt">Why?</p>', $html);
         $this->assertSame(1, substr_count($html, 'local-ivblocks-reveal-prompt'));
-        $this->assertStringContainsString('btn btn-secondary">&lt;b&gt;Go&lt;/b&gt; &amp; &quot;see&quot;</summary>', $html);
+        $this->assertStringContainsString('btn btn-secondary">Go &amp; &quot;see&quot; &lt;3</summary>', $html);
         $this->assertStringContainsString(
             'btn btn-secondary">' . get_string('revealdefaultlabel', 'local_ivblocks') . '</summary>',
             $html
         );
+        $this->assertStringContainsString('btn btn-secondary">Check &lt;ok&gt;</summary>', $html);
         $this->assertStringContainsString('Because', $html);
         $this->assertStringNotContainsString('onerror', $html);
     }

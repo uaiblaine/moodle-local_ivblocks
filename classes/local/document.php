@@ -273,10 +273,14 @@ class document {
                 if (trim($body) === '') {
                     return null;
                 }
-                // The label is plain text printed escaped, never markup: it becomes the button.
+                // The label is text, never markup: it becomes the button. The editor sends it escaped (`Q&amp;A
+                // &lt;ok&gt;`, see amd/src/tools/reveal.js) and it is stored escaped, which keeps this idempotent:
+                // export_for_template() normalises the stored row again, and strip_tags() would eat a `<ok>` of
+                // plain text on that second pass.
+                $label = html_entity_decode(strip_tags(self::text($data['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 return [
                     'prompt' => self::text($data['prompt'] ?? ''),
-                    'label' => \core_text::substr(trim(self::text($data['label'] ?? '')), 0, self::REVEAL_LABEL_MAX),
+                    'label' => htmlspecialchars(\core_text::substr(trim($label), 0, self::REVEAL_LABEL_MAX), ENT_QUOTES, 'UTF-8'),
                     'body' => $body,
                 ];
             case 'flipcard':
@@ -447,11 +451,13 @@ class document {
                     break;
                 case 'reveal':
                     $prompt = self::clean_inline($data['prompt']);
+                    // Stored escaped; the template escapes the plain text once.
+                    $label = html_entity_decode($data['label'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
                     $blocks[] = [
                         'isreveal' => true,
                         'prompthtml' => $prompt,
                         'hasprompt' => self::plain($prompt) !== '',
-                        'label' => $data['label'] !== '' ? $data['label'] : get_string('revealdefaultlabel', 'local_ivblocks'),
+                        'label' => $label !== '' ? $label : get_string('revealdefaultlabel', 'local_ivblocks'),
                         'html' => self::clean_inline($data['body']),
                     ];
                     break;

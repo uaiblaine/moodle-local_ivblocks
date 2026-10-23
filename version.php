@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'local_ivblocks';
 $plugin->release      = '0.1.0-dev';
-$plugin->version      = 2026102302;
+$plugin->version      = 2026102303;
 $plugin->requires     = 2024100700;
 $plugin->supported    = [405, 503];
 $plugin->maturity     = MATURITY_ALPHA;

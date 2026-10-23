@@ -36,7 +36,24 @@ gets a mutation.
   - Several open panels stored in an exclusive group need no rule of ours: the browser keeps the first
     and closes the others as it inserts them (measured in Chrome 152).
   - The reveal label is capped at 100 characters (`REVEAL_LABEL_MAX`).
-  No editor tool yet (S2), so the blocks reach a document only through a crafted row or a test.
+- **S2 (editor tools)**: done, checked in the browser on m502 (5.2). `amd/src/tools/accordion.js`,
+  `reveal.js` and `flipcard.js` share `fields.js` (an inline-text field where Enter inserts a `<br>`, and
+  a one-line input). Panels, a reveal and a card were created, edited and saved; the stored row and the
+  learner's page were read back. Departures and findings:
+  - **Toolbox titles come from the tool config**, not from the `toolNames` dictionary (D7):
+    `editor_strings_test` requires every dictionary source string to exist in the vendored builds, and
+    our tools' titles do not.
+  - **The reveal label is sent and stored escaped.** Editor.js runs every saved field through its HTML
+    sanitizer, which dropped `<ok>` from a typed label, so the tool escapes the text before saving. The
+    server first stored it as plain text, and the page then lost the `<ok>`: `export_for_template()`
+    normalises the stored row again, and `strip_tags()` ate it on that second pass. Stored escaped, the
+    normalisation is idempotent; the template escapes the decoded text once. The render test now renders
+    the stored (normalised) form, which is what reddens that mutation.
+  - The "one panel open at a time" tune writes the run of consecutive panels, and a panel added right
+    after another copies its value, so the tune shows the group's state on every panel.
+  - Editor.js truncates long tune titles in its popover (pt_br shows "Aberto ao carregar a ...").
+  - Enter in the label input does nothing (it would submit the modal form); Tab moves between a
+    block's fields.
 
 ## Scope
 

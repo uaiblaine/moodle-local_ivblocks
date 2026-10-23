@@ -169,6 +169,25 @@ class editor_strings {
                 'title' => get_string('ed_toolmoodleimage', 'local_ivblocks'),
                 'choose' => get_string('ed_moodleimagechoose', 'local_ivblocks'),
             ],
+            'accordion' => [
+                'title' => get_string('ed_toolaccordion', 'local_ivblocks'),
+                'titlePlaceholder' => get_string('ed_accordiontitle', 'local_ivblocks'),
+                'bodyPlaceholder' => get_string('ed_accordionbody', 'local_ivblocks'),
+                'open' => get_string('ed_accordionopen', 'local_ivblocks'),
+                'exclusive' => get_string('ed_accordionexclusive', 'local_ivblocks'),
+            ],
+            'reveal' => [
+                'title' => get_string('ed_toolreveal', 'local_ivblocks'),
+                'promptPlaceholder' => get_string('ed_revealprompt', 'local_ivblocks'),
+                'labelPlaceholder' => get_string('ed_reveallabel', 'local_ivblocks'),
+                'bodyPlaceholder' => get_string('ed_revealbody', 'local_ivblocks'),
+                'defaultLabel' => get_string('revealdefaultlabel', 'local_ivblocks'),
+            ],
+            'flipcard' => [
+                'title' => get_string('ed_toolflipcard', 'local_ivblocks'),
+                'frontPlaceholder' => get_string('ed_flipcardfront', 'local_ivblocks'),
+                'backPlaceholder' => get_string('ed_flipcardback', 'local_ivblocks'),
+            ],
         ];
     }
 }
