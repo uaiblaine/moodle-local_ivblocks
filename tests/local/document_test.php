@@ -286,6 +286,123 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * The v2 blocks keep their fields; an empty title, answer, front or back drops the block, and the reveal
+     * label is plain text trimmed to REVEAL_LABEL_MAX characters.
+     */
+    public function test_v2_block_rules(): void {
+        $panel = $this->one('accordion', ['title' => 'T', 'open' => 1, 'exclusive' => true, 'extra' => 'x']);
+        $this->assertSame(['title' => 'T', 'body' => '', 'open' => true, 'exclusive' => true], $panel);
+        $this->assertFalse($this->one('accordion', ['title' => 'T', 'body' => 'B'])['open']);
+        $this->assertNull($this->one('accordion', ['title' => ' ', 'body' => 'B']));
+
+        $reveal = $this->one('reveal', ['prompt' => 'Q', 'label' => '  ' . str_repeat('é', 150) . ' ', 'body' => 'A']);
+        $this->assertSame(str_repeat('é', document::REVEAL_LABEL_MAX), $reveal['label']);
+        $this->assertSame('<b>Go</b>', $this->one('reveal', ['label' => '<b>Go</b>', 'body' => 'A'])['label']);
+        $this->assertSame('', $this->one('reveal', ['label' => ['x'], 'body' => 'A'])['label']);
+        $this->assertNull($this->one('reveal', ['prompt' => 'Q', 'body' => ' ']));
+
+        $this->assertSame(['front' => 'F', 'back' => 'B'], $this->one('flipcard', ['front' => 'F', 'back' => 'B']));
+        $this->assertNull($this->one('flipcard', ['front' => 'F', 'back' => '']));
+        $this->assertNull($this->one('flipcard', ['front' => '', 'back' => 'B']));
+    }
+
+    /**
+     * A run of accordion panels or flip cards keeps GROUP_LIMITS blocks; another block between two runs
+     * starts the count again.
+     */
+    public function test_group_limits(): void {
+        $panel = ['accordion', ['title' => 'T', 'body' => 'B']];
+        $card = ['flipcard', ['front' => 'F', 'back' => 'B']];
+        $limit = document::GROUP_LIMITS;
+        $types = function (array $blocks): array {
+            return array_count_values(array_column(document::normalise($this->doc($blocks))['blocks'], 'type'));
+        };
+
+        $this->assertSame(['accordion' => $limit['accordion']], $types(array_fill(0, $limit['accordion'] + 5, $panel)));
+        $this->assertSame(['flipcard' => $limit['flipcard']], $types(array_fill(0, $limit['flipcard'] + 5, $card)));
+
+        $split = array_merge(array_fill(0, $limit['accordion'], $panel), [['delimiter', []]], array_fill(0, 5, $panel));
+        $this->assertSame(['accordion' => $limit['accordion'] + 5, 'delimiter' => 1], $types($split));
+        $mixed = array_merge(array_fill(0, $limit['flipcard'], $card), array_fill(0, 5, $panel), [$card]);
+        $this->assertSame(['flipcard' => $limit['flipcard'] + 1, 'accordion' => 5], $types($mixed));
+    }
+
+    /**
+     * Consecutive panels render as one accordion; the group's name, set only when its first panel is
+     * exclusive, is shared by its panels and unique per group and per item; `open` only where stored.
+     */
+    public function test_render_accordions(): void {
+        $panel = function (string $title, bool $exclusive = false, bool $open = false): array {
+            $body = "<p>{$title} body</p><script>x()</script>";
+            return ['accordion', ['title' => $title, 'body' => $body, 'open' => $open, 'exclusive' => $exclusive]];
+        };
+        $doc = $this->doc([
+            $panel('A1', true, true),
+            $panel('A2', false, true),
+            ['delimiter', []],
+            $panel('B1'),
+            $panel('B2', true),
+            ['paragraph', ['text' => 'between']],
+            $panel('C1', true),
+        ]);
+        $html = $this->render($doc);
+
+        $this->assertSame(3, substr_count($html, '<div class="local-ivblocks-accordion">'));
+        preg_match_all('~<details class="local-ivblocks-panel"([^>]*)>\s*<summary[^>]*>([^<]*)</summary>~', $html, $panels);
+        $this->assertSame(['A1', 'A2', 'B1', 'B2', 'C1'], $panels[2]);
+        $this->assertSame(
+            [' name="local-ivblocks-7-1" open', ' name="local-ivblocks-7-1" open', '', '', ' name="local-ivblocks-7-3"'],
+            $panels[1]
+        );
+        $this->assertStringContainsString('<p>A1 body</p>', $html);
+        $this->assertStringNotContainsString('<script', $html);
+
+        $other = document::export_for_template($doc, 1, 8);
+        $this->assertSame('local-ivblocks-8-1', $other['blocks'][0]['name']);
+    }
+
+    /**
+     * A reveal prints its label escaped and falls back to the default label; its prompt shows only when
+     * it has text, and its answer is cleaned.
+     */
+    public function test_render_reveals(): void {
+        $html = $this->render($this->doc([
+            ['reveal', ['prompt' => 'Why?', 'label' => '<b>Go</b> & "see"', 'body' => 'Because<img src=x onerror=alert(1)>']],
+            ['reveal', ['prompt' => '<br>', 'label' => '   ', 'body' => 'Answer two']],
+        ]));
+        $this->assertStringContainsString('<p class="local-ivblocks-reveal-prompt">Why?</p>', $html);
+        $this->assertSame(1, substr_count($html, 'local-ivblocks-reveal-prompt'));
+        $this->assertStringContainsString('btn btn-secondary">&lt;b&gt;Go&lt;/b&gt; &amp; &quot;see&quot;</summary>', $html);
+        $this->assertStringContainsString(
+            'btn btn-secondary">' . get_string('revealdefaultlabel', 'local_ivblocks') . '</summary>',
+            $html
+        );
+        $this->assertStringContainsString('Because', $html);
+        $this->assertStringNotContainsString('onerror', $html);
+    }
+
+    /**
+     * Consecutive flip cards render as one grid, any other block starts a new one, and both faces are cleaned.
+     */
+    public function test_render_flipcards(): void {
+        $card = fn(string $front): array => ['flipcard', ['front' => $front, 'back' => "Back of {$front}<script>x()</script>"]];
+        $html = $this->render($this->doc([$card('One'), $card('Two'), ['paragraph', ['text' => 'p']], $card('Three')]));
+        $html = preg_replace('/>\s+</', '><', $html);
+
+        $this->assertSame(2, substr_count($html, '<div class="local-ivblocks-flipcards">'));
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-flipcards"><details class="local-ivblocks-flipcard">'
+                . '<summary class="local-ivblocks-flipcard-card">'
+                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front"><span>One</span></span>'
+                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back"><span>Back of One</span></span>'
+                . '</summary></details><details class="local-ivblocks-flipcard">',
+            $html
+        );
+        $this->assertSame(3, substr_count($html, '<details class="local-ivblocks-flipcard">'));
+        $this->assertStringNotContainsString('<script', $html);
+    }
+
+    /**
      * Pruning deletes the files of the item's area the document does not name, and nothing else.
      */
     public function test_prune_files(): void {

@@ -96,3 +96,4 @@ $string['imageuploadfailed'] = 'Não foi possível enviar a imagem: {$a}';
 $string['placeholder'] = 'Digite um texto ou pressione Tab para inserir blocos';
 $string['pluginname'] = 'Tipo de conteúdo editor de blocos';
 $string['privacy:metadata'] = 'O tipo de conteúdo editor de blocos não armazena dados pessoais; os documentos ficam com a interação do Flexbook.';
+$string['revealdefaultlabel'] = 'Mostrar resposta';

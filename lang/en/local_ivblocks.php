@@ -96,3 +96,4 @@ $string['imageuploadfailed'] = 'The image could not be uploaded: {$a}';
 $string['placeholder'] = 'Type text, or press Tab for blocks';
 $string['pluginname'] = 'Block editor content type';
 $string['privacy:metadata'] = 'The block editor content type stores no personal data; documents are kept with the Flexbook interaction.';
+$string['revealdefaultlabel'] = 'Show answer';

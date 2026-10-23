@@ -55,6 +55,15 @@ class document {
     public const TABLE_MAX_COLS = 12;
 
     /**
+     * @var int[] Block type => consecutive blocks kept in one group. Each panel and each card is a block of
+     * its own, and export_for_template() groups a run of them; blocks beyond the limit drop.
+     */
+    public const GROUP_LIMITS = ['accordion' => 30, 'flipcard' => 24];
+
+    /** @var int Characters kept in a reveal's button label. */
+    public const REVEAL_LABEL_MAX = 100;
+
+    /**
      * @var string[] Image types an image block may show, read from the stored file's mimetype, which core
      * assigns from the extension; it keeps SVG and other types out, not a renamed file's content.
      */
@@ -117,6 +126,8 @@ class document {
      */
     public static function normalise(array $document, int $contextid = 0, int $itemid = 0): array {
         $blocks = [];
+        $lasttype = null;
+        $run = 0;
         foreach (array_slice($document['blocks'], 0, self::MAX_BLOCKS) as $block) {
             if (!is_array($block) || !is_string($block['type'] ?? null) || !is_array($block['data'] ?? null)) {
                 continue;
@@ -125,6 +136,15 @@ class document {
             if ($data === null) {
                 continue;
             }
+            // A run is counted over the kept blocks, which are the ones export_for_template() groups.
+            $limit = self::GROUP_LIMITS[$block['type']] ?? 0;
+            if ($limit > 0) {
+                $run = $lasttype === $block['type'] ? $run + 1 : 1;
+                if ($run > $limit) {
+                    continue;
+                }
+            }
+            $lasttype = $block['type'];
             $blocks[] = [
                 'id' => clean_param((string) ($block['id'] ?? ''), PARAM_ALPHANUMEXT),
                 'type' => $block['type'],
@@ -236,6 +256,36 @@ class document {
                     'height' => max(1, min(4096, (int) ($data['height'] ?? 320))),
                     'caption' => self::text($data['caption'] ?? ''),
                 ];
+            case 'accordion':
+                $title = self::text($data['title'] ?? '');
+                if (trim($title) === '') {
+                    return null;
+                }
+                // The group reads `exclusive` from its first panel only; the editor writes it to every panel.
+                return [
+                    'title' => $title,
+                    'body' => self::text($data['body'] ?? ''),
+                    'open' => !empty($data['open']),
+                    'exclusive' => !empty($data['exclusive']),
+                ];
+            case 'reveal':
+                $body = self::text($data['body'] ?? '');
+                if (trim($body) === '') {
+                    return null;
+                }
+                // The label is plain text printed escaped, never markup: it becomes the button.
+                return [
+                    'prompt' => self::text($data['prompt'] ?? ''),
+                    'label' => \core_text::substr(trim(self::text($data['label'] ?? '')), 0, self::REVEAL_LABEL_MAX),
+                    'body' => $body,
+                ];
+            case 'flipcard':
+                $front = self::text($data['front'] ?? '');
+                $back = self::text($data['back'] ?? '');
+                if (trim($front) === '' || trim($back) === '') {
+                    return null;
+                }
+                return ['front' => $front, 'back' => $back];
         }
         return null;
     }
@@ -271,9 +321,14 @@ class document {
      * The template context for a document, every value safe for the template's double stashes except
      * the fields named *html, which hold inline markup passed through clean_inline() and are printed raw.
      *
+     * Consecutive accordion panels become one accordion and consecutive flip cards one grid; any other
+     * block between two of them starts a new group. An exclusive accordion's `name` joins its `<details>`
+     * elements into one group, so it is unique per group and carries the item id, because several
+     * interactions can share a page.
+     *
      * @param array $document A decoded document.
      * @param int $contextid The module context id, for pluginfile URLs.
-     * @param int $itemid The interaction id, for pluginfile URLs.
+     * @param int $itemid The interaction id, for pluginfile URLs and accordion group names.
      * @return array Template context.
      */
     public static function export_for_template(array $document, int $contextid, int $itemid): array {
@@ -281,8 +336,10 @@ class document {
         require_once($CFG->libdir . '/filelib.php');
 
         $blocks = [];
+        $groups = 0;
         foreach (self::normalise($document)['blocks'] as $block) {
             $data = $block['data'];
+            $previous = $blocks ? count($blocks) - 1 : null;
             switch ($block['type']) {
                 case 'paragraph':
                     $blocks[] = ['isparagraph' => true, 'html' => self::clean_inline($data['text'])];
@@ -371,6 +428,41 @@ class document {
                         'title' => $plaincaption !== '' ? $plaincaption : embed::service_name($data['service']),
                         'captionhtml' => $caption,
                         'hascaption' => $plaincaption !== '',
+                    ];
+                    break;
+                case 'accordion':
+                    if ($previous === null || empty($blocks[$previous]['isaccordion'])) {
+                        // A new group: its first panel decides whether one open panel closes the others.
+                        $groups++;
+                        $name = $data['exclusive'] ? 'local-ivblocks-' . $itemid . '-' . $groups : false;
+                        $blocks[] = ['isaccordion' => true, 'name' => $name, 'panels' => []];
+                        $previous = count($blocks) - 1;
+                    }
+                    $blocks[$previous]['panels'][] = [
+                        'titlehtml' => self::clean_inline($data['title']),
+                        'html' => self::clean_inline($data['body']),
+                        'open' => $data['open'],
+                        'name' => $blocks[$previous]['name'],
+                    ];
+                    break;
+                case 'reveal':
+                    $prompt = self::clean_inline($data['prompt']);
+                    $blocks[] = [
+                        'isreveal' => true,
+                        'prompthtml' => $prompt,
+                        'hasprompt' => self::plain($prompt) !== '',
+                        'label' => $data['label'] !== '' ? $data['label'] : get_string('revealdefaultlabel', 'local_ivblocks'),
+                        'html' => self::clean_inline($data['body']),
+                    ];
+                    break;
+                case 'flipcard':
+                    if ($previous === null || empty($blocks[$previous]['isflipcards'])) {
+                        $blocks[] = ['isflipcards' => true, 'cards' => []];
+                        $previous = count($blocks) - 1;
+                    }
+                    $blocks[$previous]['cards'][] = [
+                        'fronthtml' => self::clean_inline($data['front']),
+                        'backhtml' => self::clean_inline($data['back']),
                     ];
                     break;
             }

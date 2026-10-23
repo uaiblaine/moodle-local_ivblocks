@@ -24,6 +24,19 @@ gets a mutation.
     not ours.
   - Not run on 4.5 or 5.3: the plugin is mounted on m502 only. `editor_tiny/utils.js` opens the picker the
     same way on 4.5 and 5.3, so the risk left is styling, which S6 checks.
+- **S1 (document model, render, learner CSS)**: done. `accordion`, `reveal` and `flipcard` are normalised
+  in `document::normalise_data()`, run-limited in `normalise()` (`GROUP_LIMITS`, counted over the kept
+  blocks) and grouped in `export_for_template()`. Departures from the plan:
+  - **A flip card keeps both faces inside its `<summary>`**, not the back after it: the summary is the only
+    part of a `<details>` that toggles it, so with the back outside it a learner could not turn the card
+    back by clicking it. The face turned away is `visibility: hidden`, which also keeps it out of the
+    button's accessible name.
+  - The exclusive group name is `local-ivblocks-<item id>-<group number>`: unique per group within a
+    document and across the interactions of one page.
+  - Several open panels stored in an exclusive group need no rule of ours: the browser keeps the first
+    and closes the others as it inserts them (measured in Chrome 152).
+  - The reveal label is capped at 100 characters (`REVEAL_LABEL_MAX`).
+  No editor tool yet (S2), so the blocks reach a document only through a crafted row or a test.
 
 ## Scope
 

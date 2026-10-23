@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Accordion, reveal and flip card blocks in the learner render: native `<details>` elements that need
+  no JavaScript, consecutive panels grouped into one accordion (at most 30, optionally one panel open at
+  a time) and consecutive cards into one grid (at most 24). The editor tools follow.
 - "Image from Moodle files" in the block menu: it opens Moodle's file picker (every repository the site
   enables, images only) and inserts the chosen file as an ordinary image block.
 - A Flexbook content type written with Editor.js: paragraph, heading and image blocks, images in

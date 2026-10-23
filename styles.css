@@ -103,3 +103,122 @@
 .local-ivblocks-content .local-ivblocks-warning-title {
     font-weight: 700;
 }
+
+.local-ivblocks-content .local-ivblocks-accordion {
+    margin: 1rem 0;
+    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-content .local-ivblocks-panel + .local-ivblocks-panel {
+    border-top: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+}
+
+.local-ivblocks-content .local-ivblocks-panel-title {
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.local-ivblocks-content .local-ivblocks-panel-body {
+    padding: 0 1rem 0.75rem;
+}
+
+.local-ivblocks-content .local-ivblocks-reveal {
+    margin: 1rem 0;
+}
+
+/* The summary is styled as a button, so the disclosure marker goes; Safari draws it with its own
+   pseudo-element. */
+.local-ivblocks-content .local-ivblocks-reveal-button {
+    display: inline-block;
+    list-style: none;
+}
+
+.local-ivblocks-content .local-ivblocks-reveal-button::-webkit-details-marker {
+    display: none;
+}
+
+.local-ivblocks-content .local-ivblocks-reveal-body {
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    color: var(--bs-body-color, #1d2125);
+    background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 1rem 0;
+}
+
+/* Two columns at most, one on a narrow screen. */
+.local-ivblocks-content .local-ivblocks-flipcard {
+    flex: 1 1 45%;
+    min-width: 14rem;
+    perspective: 60rem;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard-card {
+    display: grid;
+    min-height: 8rem;
+    list-style: none;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 400ms ease-in-out;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard-card::-webkit-details-marker {
+    display: none;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard[open] .local-ivblocks-flipcard-card {
+    transform: rotateY(180deg);
+}
+
+/* Both faces share one grid cell, each centring one inner span: as flex items, the runs of inline
+   markup would each become an item of their own and lose the spaces between them. visibility switches
+   at the end of its transition when hiding and at the start when showing, so the face turning away
+   stays drawn for the first half of the turn. */
+.local-ivblocks-content .local-ivblocks-flipcard-face {
+    display: flex;
+    grid-area: 1 / 1;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    text-align: center;
+    color: var(--bs-body-color, #1d2125);
+    background-color: var(--bs-body-bg, #fff);
+    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+    border-radius: 0.375rem;
+    backface-visibility: hidden;
+    transition: visibility 200ms;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard-back {
+    background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
+    transform: rotateY(180deg);
+    visibility: hidden;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard[open] .local-ivblocks-flipcard-front {
+    visibility: hidden;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard[open] .local-ivblocks-flipcard-back {
+    visibility: visible;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard-card:focus-visible {
+    outline: 0.2rem solid var(--bs-primary, var(--primary, #0f6cbf));
+    outline-offset: 0.2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .local-ivblocks-content .local-ivblocks-flipcard-card,
+    .local-ivblocks-content .local-ivblocks-flipcard-face {
+        transition: none;
+    }
+}

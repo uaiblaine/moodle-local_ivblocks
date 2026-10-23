@@ -21,6 +21,13 @@
     through clean_inline() by \local_ivblocks\local\document and is printed raw; every other value is
     escaped here. An embed's src is built on the server from an allow-listed service.
 
+    Accordions, reveals and flip cards are native <details> elements and need no JavaScript. A panel
+    carries its group's name itself (false when the group is not exclusive) instead of reading it from
+    the enclosing accordion. The example shows a group that is not exclusive because the validator the
+    template lint runs predates `name` on <details> (WHATWG, 2023) and rejects it. A flip card keeps
+    both faces in its <summary>, so the whole card turns it either way; the hidden face is
+    visibility:hidden, out of the button's accessible name.
+
     Example context (json):
     {
         "hasblocks": true,
@@ -40,7 +47,16 @@
              "rows": [{"cells": [{"html": "a"}, {"html": "1"}]}], "stretched": false},
             {"iswarning": true, "titlehtml": "Note", "hastitle": true, "html": "Read this first."},
             {"isembed": true, "src": "https://www.youtube-nocookie.com/embed/abcdefghijk", "title": "A video",
-             "captionhtml": "A video", "hascaption": true}
+             "captionhtml": "A video", "hascaption": true},
+            {"isaccordion": true, "name": false, "panels": [
+                {"titlehtml": "First panel", "html": "Its body.", "open": true, "name": false},
+                {"titlehtml": "Second panel", "html": "Another body.", "open": false, "name": false}
+            ]},
+            {"isreveal": true, "prompthtml": "What is 2 + 2?", "hasprompt": true, "label": "Show answer", "html": "4"},
+            {"isflipcards": true, "cards": [
+                {"fronthtml": "Term", "backhtml": "Definition"},
+                {"fronthtml": "Another term", "backhtml": "Another definition"}
+            ]}
         ]
     }
 }}
@@ -96,5 +112,40 @@
                 {{#hascaption}}<figcaption class="text-muted small mt-1">{{{captionhtml}}}</figcaption>{{/hascaption}}
             </figure>
         {{/isembed}}
+        {{#isaccordion}}
+            <div class="local-ivblocks-accordion">
+                {{#panels}}
+                    <details class="local-ivblocks-panel"{{#name}} name="{{name}}"{{/name}}{{#open}} open{{/open}}>
+                        <summary class="local-ivblocks-panel-title">{{{titlehtml}}}</summary>
+                        <div class="local-ivblocks-panel-body">{{{html}}}</div>
+                    </details>
+                {{/panels}}
+            </div>
+        {{/isaccordion}}
+        {{#isreveal}}
+            <div class="local-ivblocks-reveal">
+                {{#hasprompt}}<p class="local-ivblocks-reveal-prompt">{{{prompthtml}}}</p>{{/hasprompt}}
+                <details class="local-ivblocks-reveal-answer">
+                    <summary class="local-ivblocks-reveal-button btn btn-secondary">{{label}}</summary>
+                    <div class="local-ivblocks-reveal-body">{{{html}}}</div>
+                </details>
+            </div>
+        {{/isreveal}}
+        {{#isflipcards}}
+            <div class="local-ivblocks-flipcards">
+                {{#cards}}
+                    <details class="local-ivblocks-flipcard">
+                        <summary class="local-ivblocks-flipcard-card">
+                            <span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front">
+                                <span>{{{fronthtml}}}</span>
+                            </span>
+                            <span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back">
+                                <span>{{{backhtml}}}</span>
+                            </span>
+                        </summary>
+                    </details>
+                {{/cards}}
+            </div>
+        {{/isflipcards}}
     {{/blocks}}
 </div>
