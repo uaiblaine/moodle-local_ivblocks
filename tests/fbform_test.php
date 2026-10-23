@@ -221,12 +221,11 @@ final class fbform_test extends \advanced_testcase {
 
         $this->assertSame(FILE_INTERNAL, $options['return_types'], 'Only a copy into the draft area: no reference, no link.');
         $types = $options['accepted_types'];
+        $expected = array_merge(...array_values(document::image_types()));
         sort($types);
-        // Moodle 4.5 has no webp file type, so the picker cannot filter by it there.
-        $expected = isset(\core_filetypes::get_types()['webp'])
-            ? ['.gif', '.jpeg', '.jpg', '.png', '.webp']
-            : ['.gif', '.jpeg', '.jpg', '.png'];
-        $this->assertSame($expected, $types);
+        sort($expected);
+        $this->assertSame($expected, $types, 'The image types this site can store (no webp on Moodle 4.5).');
+        $this->assertNotContains('.svg', $types);
         $this->assertSame(['id' => (int) $context->id], $options['context']);
         $this->assertSame('editor', $options['env']);
         $this->assertNotEmpty($options['client_id']);
@@ -235,6 +234,24 @@ final class fbform_test extends \advanced_testcase {
         foreach ($options['repositories'] as $repository) {
             $this->assertNotSame(0, $repository->return_types & FILE_INTERNAL, $repository->type);
         }
+    }
+
+    /**
+     * The editor is handed the image mimetypes this site can store, which its Image tool offers and checks
+     * every upload against.
+     */
+    public function test_editor_gets_the_image_types(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => '', 'blocksdraftitemid' => file_get_unused_draft_itemid()])
+        ));
+        $property = new \ReflectionProperty($form, '_form');
+        $property->setAccessible(true);
+        $html = $property->getValue($form)->getElement('blocksholder')->toHtml();
+
+        $this->assertSame(1, preg_match('~data-imagetypes="([^"]*)"~', $html, $match));
+        $this->assertSame(array_keys(document::image_types()), json_decode(html_entity_decode($match[1]), true));
     }
 
     /**

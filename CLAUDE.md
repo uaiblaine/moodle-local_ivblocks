@@ -122,6 +122,10 @@ its consequences for upgrade steps and cherry-picks are in the fleet file (`~/de
 - **Core's file picker keeps the focus target of its first show** (one instance per client id) and its
   focus lock still holds when the pick callback runs: give it the holder as target and retry focusing on
   the next frames (`tools/moodleimage.js`). Details: `docs/PLAN-v2.md`, S3.
+- **Image types come from `document::image_types()`**, never a literal list: Moodle 4.5 has no webp file type,
+  and a file of a type core does not know is stored as `document/unknown` and dropped at save.
+- **Errors shown while the modal form is open go through `core/toast`**: the page's notification area is
+  behind the modal.
 - **Our own tools take their text from `editor_strings::tool_config()`**, not from the i18n dictionary,
   whose source strings must exist in the vendored builds.
 - **Mustache example contexts must not contain `}}`**: the template comment ends at the first one, the

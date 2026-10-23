@@ -104,6 +104,7 @@ $string['ed_toolwarning'] = 'Aviso';
 $string['ed_warningmessage'] = 'Mensagem';
 $string['ed_warningtitle'] = 'Título';
 $string['emptydocument'] = 'Adicione pelo menos um bloco.';
+$string['imagetypeunsupported'] = 'Este site não guarda imagens {$a->type}. Use um destes tipos: {$a->allowed}.';
 $string['imageuploadfailed'] = 'Não foi possível enviar a imagem: {$a}';
 $string['placeholder'] = 'Digite um texto ou pressione Tab para inserir blocos';
 $string['pluginname'] = 'Tipo de conteúdo editor de blocos';

@@ -70,8 +70,12 @@ gets a mutation.
   - A picked file whose name is already in the draft area opens core's "overwrite or rename" dialog, which
     works unchanged.
   - **Moodle 4.5 has no webp file type** (5.1 added it): the picker leaves webp out there, and a webp
-    uploaded through the Image tool is stored as `document/unknown`, so the save drops its block without a
-    word. Open: on 4.5, refuse webp in the Image tool's `types` or tell the author.
+    uploaded through the Image tool was stored as `document/unknown`, so the save dropped its block without
+    a word. Fixed after S3: `document::image_types()` keeps the `IMAGE_MIMETYPES` core's file types know (a
+    webp type an administrator adds on 4.5 counts); the Image tool offers only those, the picker filters by
+    them, and an upload of any other type (a paste or a drop brings any image) is refused with a toast
+    naming the types the site keeps. Upload errors now show as core toasts, which sit above the modal; the
+    page's notification area is behind it. Checked on m502 with a pasted BMP (no request was sent).
 
 ## Scope
 

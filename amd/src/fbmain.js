@@ -24,6 +24,7 @@ import Base from 'mod_flexbook/type/base';
 import {notifyFilterContentUpdated as notifyFilter} from 'core_filters/events';
 import {getString} from 'core/str';
 import Notification from 'core/notification';
+import {add as addToast} from 'core/toast';
 import {translatedToolbox} from 'local_ivblocks/tools/fields';
 
 /**
@@ -73,6 +74,30 @@ const parseJson = (value) => {
  * @returns {Function}
  */
 const classOf = (module) => module.default || module;
+
+/**
+ * The short name of an image mimetype for a message: image/png is PNG.
+ *
+ * @param {string} mimetype The mimetype.
+ * @returns {string}
+ */
+const typeName = (mimetype) => mimetype.replace(/^image\//, '').toUpperCase();
+
+/**
+ * Text made safe for a message rendered as HTML.
+ *
+ * @param {string} text Plain text, such as a file name.
+ * @returns {string}
+ */
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * Show an error to the author over the modal form: the page's notification area sits behind the modal.
+ *
+ * @param {Promise<string>} message The message.
+ * @returns {Promise<void>}
+ */
+const showError = (message) => addToast(message, {type: 'danger', autohide: false, closeButton: true});
 
 /**
  * Open core's file picker and resolve with the file it returns.
@@ -165,6 +190,9 @@ export default class Blocks extends Base {
         const messages = parseJson(holder.dataset.messages);
         const toolConfig = parseJson(holder.dataset.toolconfig);
         const filePicker = parseJson(holder.dataset.filepicker);
+        // The image types this site can store (document::image_types()): Moodle 4.5 has no webp type.
+        const imageTypes = parseJson(holder.dataset.imagetypes);
+        const acceptedTypes = Array.isArray(imageTypes) ? imageTypes : [];
         const MoodleImageTool = classOf(MoodleImage);
         const moodleImageConfig = toolConfig.moodleimage || {};
         // This plugin's own tools take their text from their config, not from the i18n dictionary, whose
@@ -199,9 +227,9 @@ export default class Blocks extends Base {
                 image: {
                     'class': classOf(ImageTool),
                     config: {
-                        types: 'image/png, image/jpeg, image/gif, image/webp',
+                        types: acceptedTypes.join(', '),
                         uploader: {
-                            uploadByFile: (file) => this.uploadImage(file, draftInput.value, contextInput.value),
+                            uploadByFile: (file) => this.uploadImage(file, draftInput.value, contextInput.value, acceptedTypes),
                             // Fetching a pasted URL is a server-side request that needs the SSRF rules: not offered.
                             uploadByUrl: () => Promise.resolve({success: 0}),
                         },
@@ -275,9 +303,19 @@ export default class Blocks extends Base {
      * @param {File} file The image.
      * @param {string} draftitemid The form's draft item id.
      * @param {string} contextid The module context id the form was opened in.
+     * @param {string[]} acceptedTypes The image mimetypes this site can store.
      * @returns {Promise<Object>} The Image tool's upload response.
      */
-    async uploadImage(file, draftitemid, contextid) {
+    async uploadImage(file, draftitemid, contextid, acceptedTypes) {
+        // The tool's file dialogue offers only these types, but a paste or a drop brings any image: one the
+        // site cannot store would be dropped from the document at save without a word.
+        if (!acceptedTypes.includes(file.type)) {
+            await showError(getString('imagetypeunsupported', 'local_ivblocks', {
+                type: escapeHtml(file.type ? typeName(file.type) : file.name),
+                allowed: acceptedTypes.map(typeName).join(', '),
+            }));
+            return {success: 0};
+        }
         const body = new FormData();
         // Mod_flexbook 2026102300 stores a repeated name under a unique one and says which in `filename`.
         body.append('file', file, file.name || 'image.png');
@@ -287,10 +325,7 @@ export default class Blocks extends Base {
         const response = await fetch(`${M.cfg.wwwroot}/mod/flexbook/draftupload.php`, {method: 'POST', body});
         const result = await response.json();
         if (!response.ok || result.error) {
-            Notification.addNotification({
-                message: await getString('imageuploadfailed', 'local_ivblocks', result.error || response.status),
-                type: 'error',
-            });
+            await showError(getString('imageuploadfailed', 'local_ivblocks', escapeHtml(String(result.error || response.status))));
             return {success: 0};
         }
         return {success: 1, file: {url: result.url}};

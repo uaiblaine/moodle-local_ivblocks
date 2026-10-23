@@ -198,6 +198,33 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * The image types are the IMAGE_MIMETYPES core's file types know, with every extension core maps to them,
+     * and nothing else: no SVG, and no webp on a site whose file types lack it (Moodle 4.5).
+     */
+    public function test_image_types(): void {
+        $filetypes = [
+            'png' => ['type' => 'image/png'],
+            'jpe' => ['type' => 'image/jpeg'],
+            'jpg' => ['type' => 'image/jpeg'],
+            'gif' => ['type' => 'image/gif'],
+            'svg' => ['type' => 'image/svg+xml'],
+            'txt' => ['type' => 'text/plain'],
+            'xxx' => [],
+        ];
+        $this->assertSame(
+            ['image/png' => ['.png'], 'image/jpeg' => ['.jpe', '.jpg'], 'image/gif' => ['.gif']],
+            document::image_types($filetypes)
+        );
+        $filetypes['webp'] = ['type' => 'image/webp'];
+        $this->assertSame(['.webp'], document::image_types($filetypes)['image/webp']);
+
+        $site = document::image_types();
+        $this->assertSame(['.png'], $site['image/png']);
+        $this->assertArrayNotHasKey('image/svg+xml', $site);
+        $this->assertSame(isset(\core_filetypes::get_types()['webp']), isset($site['image/webp']));
+    }
+
+    /**
      * An image survives only when its file exists in the item's own area and is an image type.
      */
     public function test_image_must_be_an_own_image_file(): void {

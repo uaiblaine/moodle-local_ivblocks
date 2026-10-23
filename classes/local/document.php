@@ -82,6 +82,29 @@ class document {
     private const PLUGINFILE_PREFIX = '@@PLUGINFILE@@/';
 
     /**
+     * The image types this site can store as images: the IMAGE_MIMETYPES that core's file types know.
+     *
+     * A stored file's mimetype comes from its extension through core's file types, and a type core does not
+     * know is stored as `document/unknown`, which is_own_image() refuses. Moodle 4.5 has no webp type (5.1
+     * added it), so a webp there would be dropped from the document at save; the editor and the file picker
+     * offer only these types, and the editor refuses any other upload with a message. A webp type an
+     * administrator adds on 4.5 counts like a core one.
+     *
+     * @param array|null $filetypes Core's file types as \core_filetypes::get_types() returns them; null reads them.
+     * @return array Mimetype => its extensions with the leading dot, e.g. 'image/png' => ['.png'].
+     */
+    public static function image_types(?array $filetypes = null): array {
+        $types = [];
+        foreach ($filetypes ?? \core_filetypes::get_types() as $extension => $info) {
+            $mimetype = $info['type'] ?? '';
+            if (in_array($mimetype, self::IMAGE_MIMETYPES, true)) {
+                $types[$mimetype][] = '.' . $extension;
+            }
+        }
+        return $types;
+    }
+
+    /**
      * Encode a document for storage.
      *
      * Slashes stay unescaped on purpose: file_save_draft_area_files() and file_rewrite_pluginfile_urls()

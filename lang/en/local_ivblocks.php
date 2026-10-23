@@ -104,6 +104,7 @@ $string['ed_toolwarning'] = 'Callout';
 $string['ed_warningmessage'] = 'Message';
 $string['ed_warningtitle'] = 'Title';
 $string['emptydocument'] = 'Add at least one block.';
+$string['imagetypeunsupported'] = 'This site cannot keep {$a->type} images. Use one of these types: {$a->allowed}.';
 $string['imageuploadfailed'] = 'The image could not be uploaded: {$a}';
 $string['placeholder'] = 'Type text, or press Tab for blocks';
 $string['pluginname'] = 'Block editor content type';

@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   one; the editor no longer renames pasted files itself.
 - A document keeps at most 500 blocks and a list level at most 200 items.
 - The save runs in one transaction, from the interaction's row to the pruning of its files.
+- The editor offers and accepts only the image types the site can store: on Moodle 4.5, which has no webp
+  file type, a webp image is refused with a message instead of being dropped at save. Upload errors show
+  above the edit form.
 - A file name that merely contains two dots (`v1..final.png`) is accepted; only a `.` or `..` path
   segment is refused.
 
