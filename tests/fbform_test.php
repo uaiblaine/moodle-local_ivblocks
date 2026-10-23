@@ -175,6 +175,30 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
+     * A save whose every block is dropped is refused, and the rolled-back transaction leaves no row behind.
+     */
+    public function test_save_with_nothing_kept_is_refused(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        [$flexbook, , $context] = $this->activity();
+        $json = json_encode(['blocks' => [
+            ['type' => 'image', 'data' => ['file' => ['url' => '@@PLUGINFILE@@/never-uploaded.png']]],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => file_get_unused_draft_itemid()])
+        ));
+
+        try {
+            $form->process_dynamic_submission();
+            $this->fail('A save that kept no block was accepted.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('nokeptblocks', $e->errorcode);
+        }
+        $this->assertSame(0, $DB->count_records('flexbook_items', ['annotationid' => $flexbook->id]));
+    }
+
+    /**
      * Opening an existing interaction prepares the document stored in its row, whatever content the
      * modal's arguments carry.
      */

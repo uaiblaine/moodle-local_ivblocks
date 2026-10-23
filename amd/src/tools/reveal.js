@@ -24,15 +24,7 @@
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {createField, createInput, fieldHtml} from 'local_ivblocks/tools/fields';
-
-/**
- * Plain text as HTML text, so the sanitizer finds no tag in it.
- *
- * @param {string} text Plain text.
- * @returns {string}
- */
-const escapeText = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+import {createField, createInput, fieldHtml, escapeText, unescapeText} from 'local_ivblocks/tools/fields';
 
 /** @type {string} Toolbox icon: an eye. */
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" '
@@ -94,23 +86,11 @@ export default class Reveal {
         const wrapper = document.createElement('div');
         wrapper.className = 'local-ivblocks-ed-reveal';
         this.promptField = createField(this.data.prompt, this.config.promptPlaceholder, 'local-ivblocks-ed-reveal-prompt');
-        this.labelInput = createInput(this.labelText(this.data.label), this.config.labelPlaceholder,
+        this.labelInput = createInput(unescapeText(this.data.label), this.config.labelPlaceholder,
             'local-ivblocks-ed-reveal-label');
         this.bodyField = createField(this.data.body, this.config.bodyPlaceholder, 'local-ivblocks-ed-reveal-body');
         wrapper.append(this.promptField, this.labelInput, this.bodyField);
         return wrapper;
-    }
-
-    /**
-     * The text of a stored label, which is escaped both in the row and in what save() produced.
-     *
-     * @param {string} label The stored label.
-     * @returns {string}
-     */
-    labelText(label) {
-        const decoder = document.createElement('textarea');
-        decoder.innerHTML = label;
-        return decoder.value;
     }
 
     /**

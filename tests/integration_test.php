@@ -20,7 +20,8 @@ use local_ivblocks\local\document;
 
 /**
  * Tests for the content type inside mod_flexbook: the learner render through the module's own fragment
- * callback, and the image file following the interaction when the activity is duplicated.
+ * callback, and the image file following the interaction when the activity is duplicated and when the
+ * course is backed up and restored.
  *
  * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
  * stays in this docblock.
@@ -111,5 +112,55 @@ final class integration_test extends \advanced_testcase {
             'The image moved with the interaction, under the copy\'s own item id and context.'
         );
         $this->assertSame((int) $newcontext->id, (int) $copy->contextid);
+    }
+
+    /**
+     * A course backup restored into a new course carries the interaction, its document and its image, under
+     * the restored item's id and context: mod_flexbook annotates the `content` area per item.
+     */
+    public function test_course_backup_and_restore_keeps_the_document_and_its_image(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$course, $cm] = $this->setup_interaction();
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id
+        );
+        $backupid = $bc->get_backupid();
+        $bc->execute_plan();
+        $bc->destroy();
+
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'restored', $course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $rc->execute_precheck();
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $newflexbookid = (int) $DB->get_field('flexbook', 'id', ['course' => $newcourseid], MUST_EXIST);
+        $newcm = get_coursemodule_from_instance('flexbook', $newflexbookid, $newcourseid, false, MUST_EXIST);
+        $this->assertNotEquals((int) $cm->id, (int) $newcm->id);
+        $copy = $DB->get_record('flexbook_items', ['cmid' => $newcm->id, 'type' => 'blocks'], '*', MUST_EXIST);
+        $this->assertStringContainsString('@@PLUGINFILE@@/pic.png', $copy->content);
+        $newcontext = \context_module::instance($newcm->id);
+        $this->assertSame((int) $newcontext->id, (int) $copy->contextid);
+        $this->assertTrue(
+            get_file_storage()->file_exists($newcontext->id, document::COMPONENT, document::FILEAREA, $copy->id, '/', 'pic.png'),
+            'The image was restored with the interaction, under the restored item id and context.'
+        );
     }
 }

@@ -121,6 +121,11 @@ class fbform extends \mod_flexbook\form\base_form {
             (int) $fromform->contextid,
             (int) $fromform->id
         );
+        if (!$document['blocks']) {
+            // Validation saw blocks, but none survived (an image whose file never reached the area, or blocks
+            // with nothing to show): roll the row back and tell the author, rather than keep an empty document.
+            $transaction->rollback(new \moodle_exception('nokeptblocks', 'local_ivblocks'));
+        }
         $DB->set_field('flexbook_items', 'content', document::encode($document), ['id' => $fromform->id]);
         document::prune_files($document, (int) $fromform->contextid, (int) $fromform->id);
         $transaction->allow_commit();

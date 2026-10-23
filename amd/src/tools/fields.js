@@ -38,6 +38,9 @@ export const createField = (html, placeholder, className) => {
     const element = document.createElement('div');
     element.className = `cdx-input local-ivblocks-ed-field ${className}`;
     element.contentEditable = 'true';
+    // A generic element's aria-label is not reliably announced; as a text box its name is.
+    element.setAttribute('role', 'textbox');
+    element.setAttribute('aria-multiline', 'true');
     element.innerHTML = html || '';
     if (placeholder) {
         element.dataset.placeholder = placeholder;
@@ -97,3 +100,25 @@ export const fieldHtml = (element) => (element.textContent.trim() === '' ? '' : 
  * @returns {Object}
  */
 export const translatedToolbox = (config, toolbox) => ({...toolbox, title: (config && config.title) || toolbox.title});
+
+/**
+ * Plain text as HTML text. Editor.js runs every saved value through its HTML sanitizer, which drops
+ * anything shaped like a tag, so a plain-text field is saved escaped; the server stores it in that form.
+ *
+ * @param {string} text Plain text.
+ * @returns {string}
+ */
+export const escapeText = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * The plain text of a stored escaped value. A textarea parses what it is given as text, so nothing in
+ * the value runs.
+ *
+ * @param {string} value The stored value.
+ * @returns {string}
+ */
+export const unescapeText = (value) => {
+    const decoder = document.createElement('textarea');
+    decoder.innerHTML = value || '';
+    return decoder.value;
+};

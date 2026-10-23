@@ -139,6 +139,32 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * An image keeps its alternative text from the tune as escaped plain text, capped, and only an image
+     * keeps a tune; the page uses it as the alt and falls back to the caption without one.
+     */
+    public function test_image_alternative_text(): void {
+        $image = fn(array $tunes, string $caption = ''): array => [
+            'id' => 'i', 'type' => 'image', 'tunes' => $tunes,
+            'data' => ['file' => ['url' => '@@PLUGINFILE@@/a.png'], 'caption' => $caption],
+        ];
+        $doc = document::normalise(['blocks' => [
+            $image(['imageAlt' => ['text' => '<b>Logo</b> &amp; "x"']]),
+            $image(['imageAlt' => ['text' => str_repeat('é', 300)]]),
+            $image([], 'The caption'),
+            ['type' => 'paragraph', 'tunes' => ['imageAlt' => ['text' => 'no']], 'data' => ['text' => 'p']],
+        ]]);
+        $this->assertSame(['imageAlt' => ['text' => 'Logo &amp; &quot;x&quot;']], $doc['blocks'][0]['tunes']);
+        $this->assertSame(str_repeat('é', document::IMAGE_ALT_MAX), $doc['blocks'][1]['tunes']['imageAlt']['text']);
+        $this->assertArrayNotHasKey('tunes', $doc['blocks'][2]);
+        $this->assertArrayNotHasKey('tunes', $doc['blocks'][3]);
+        $this->assertSame($doc, document::normalise($doc), 'Normalising a stored alternative text changes nothing.');
+
+        $html = $this->render($doc);
+        $this->assertStringContainsString('alt="Logo &amp; &quot;x&quot;"', $html);
+        $this->assertStringContainsString('alt="The caption"', $html);
+    }
+
+    /**
      * Heading levels are clamped into the offered range.
      */
     public function test_header_level_is_clamped(): void {
@@ -498,12 +524,16 @@ final class document_test extends \advanced_testcase {
         $html = $this->render($this->doc([$card('One'), $card('Two'), ['paragraph', ['text' => 'p']], $card('Three')]));
         $html = preg_replace('/>\s+</', '><', $html);
 
+        // Each face names its side to a screen reader, since the button's name changes when the card turns.
+        $front = '<span class="local-ivblocks-sr">' . get_string('ed_flipcardfront', 'local_ivblocks') . ': </span>';
+        $back = '<span class="local-ivblocks-sr">' . get_string('ed_flipcardback', 'local_ivblocks') . ': </span>';
         $this->assertSame(2, substr_count($html, '<div class="local-ivblocks-flipcards">'));
         $this->assertStringContainsString(
             '<div class="local-ivblocks-flipcards"><details class="local-ivblocks-flipcard">'
                 . '<summary class="local-ivblocks-flipcard-card">'
-                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front"><span>One</span></span>'
-                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back"><span>Back of One</span></span>'
+                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front"><span>' . $front . 'One</span></span>'
+                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back"><span>' . $back
+                . 'Back of One</span></span>'
                 . '</summary></details><details class="local-ivblocks-flipcard">',
             $html
         );

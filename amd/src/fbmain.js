@@ -167,7 +167,7 @@ export default class Blocks extends Base {
         const contextInput = formElement.querySelector('input[name="contextid"]');
 
         const [EditorJS, Header, List, ImageTool, Quote, Delimiter, Table, Warning, Embed, Marker, InlineCode, Underline,
-            MoodleImage, Accordion, Reveal, FlipCard, placeholder] = await Promise.all([
+            MoodleImage, Accordion, Reveal, FlipCard, ImageAlt, placeholder] = await Promise.all([
             import('local_ivblocks/libraries/editorjs'),
             import('local_ivblocks/libraries/header'),
             import('local_ivblocks/libraries/list'),
@@ -184,6 +184,7 @@ export default class Blocks extends Base {
             import('local_ivblocks/tools/accordion'),
             import('local_ivblocks/tools/reveal'),
             import('local_ivblocks/tools/flipcard'),
+            import('local_ivblocks/tools/imagealt'),
             getString('placeholder', 'local_ivblocks'),
         ]);
         const ListTool = classOf(List);
@@ -226,6 +227,7 @@ export default class Blocks extends Base {
                 },
                 image: {
                     'class': classOf(ImageTool),
+                    tunes: ['imageAlt'],
                     config: {
                         types: acceptedTypes.join(', '),
                         uploader: {
@@ -256,6 +258,7 @@ export default class Blocks extends Base {
                 accordion: ownTool('accordion', Accordion),
                 reveal: ownTool('reveal', Reveal),
                 flipcard: ownTool('flipcard', FlipCard),
+                imageAlt: {'class': classOf(ImageAlt), config: toolConfig.imageAlt || {}},
                 // A launcher, not a block type: it replaces itself with an image block and is never saved.
                 moodleimage: {
                     'class': MoodleImageTool,
@@ -324,8 +327,9 @@ export default class Blocks extends Base {
         body.append('contextid', contextid);
         body.append('draftitemid', draftitemid);
         const response = await fetch(`${M.cfg.wwwroot}/mod/flexbook/draftupload.php`, {method: 'POST', body});
-        const result = await response.json();
-        if (!response.ok || result.error) {
+        // A server or proxy error page (a 413 for a large file, a login redirect) is not JSON.
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.error || !result.url) {
             await showError(getString('imageuploadfailed', 'local_ivblocks', escapeHtml(String(result.error || response.status))));
             return {success: 0};
         }

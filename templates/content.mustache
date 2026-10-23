@@ -106,6 +106,7 @@
             <figure class="local-ivblocks-embed">
                 <div class="local-ivblocks-embed-frame">
                     <iframe src="{{src}}" title="{{title}}" loading="lazy" allowfullscreen
+                        sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
                         allow="fullscreen; picture-in-picture; encrypted-media"
                         referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 </div>
@@ -137,10 +138,12 @@
                     <details class="local-ivblocks-flipcard">
                         <summary class="local-ivblocks-flipcard-card">
                             <span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front">
-                                <span>{{{fronthtml}}}</span>
+                                <span><span class="local-ivblocks-sr">{{!
+                                }}{{#str}}ed_flipcardfront, local_ivblocks{{/str}}: </span>{{{fronthtml}}}</span>
                             </span>
                             <span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back">
-                                <span>{{{backhtml}}}</span>
+                                <span><span class="local-ivblocks-sr">{{!
+                                }}{{#str}}ed_flipcardback, local_ivblocks{{/str}}: </span>{{{backhtml}}}</span>
                             </span>
                         </summary>
                     </details>

@@ -60,6 +60,9 @@ class document {
      */
     public const GROUP_LIMITS = ['accordion' => 30, 'flipcard' => 24];
 
+    /** @var int Characters kept in an image's alternative text. */
+    public const IMAGE_ALT_MAX = 250;
+
     /** @var int Characters kept in a reveal's button label. */
     public const REVEAL_LABEL_MAX = 100;
 
@@ -176,11 +179,19 @@ class document {
                 }
             }
             $lasttype = $block['type'];
-            $blocks[] = [
+            $kept = [
                 'id' => clean_param((string) ($block['id'] ?? ''), PARAM_ALPHANUMEXT),
                 'type' => $block['type'],
                 'data' => $data,
             ];
+            // The image tool has no alternative text; our tune (amd/src/tools/imagealt.js) keeps it with the block.
+            $alt = $block['type'] === 'image'
+                ? self::plain_field($block['tunes']['imageAlt']['text'] ?? '', self::IMAGE_ALT_MAX)
+                : '';
+            if ($alt !== '') {
+                $kept['tunes'] = ['imageAlt' => ['text' => $alt]];
+            }
+            $blocks[] = $kept;
         }
         return [
             'time' => (int) ($document['time'] ?? 0),
@@ -285,6 +296,7 @@ class document {
                     'service' => $service,
                     'source' => $source,
                     'embed' => embed::player_url($service, $id),
+                    // The page frames every embed at 16:9; width and height only round-trip for the editor's preview.
                     'width' => max(1, min(4096, (int) ($data['width'] ?? 580))),
                     'height' => max(1, min(4096, (int) ($data['height'] ?? 320))),
                     'caption' => self::html($data['caption'] ?? '', $cleanhtml),
@@ -306,14 +318,10 @@ class document {
                 if (trim($body) === '') {
                     return null;
                 }
-                // The label is text, never markup: it becomes the button. The editor sends it escaped (`Q&amp;A
-                // &lt;ok&gt;`, see amd/src/tools/reveal.js) and it is stored escaped, which keeps this idempotent:
-                // export_for_template() normalises the stored row again, and strip_tags() would eat a `<ok>` of
-                // plain text on that second pass.
-                $label = html_entity_decode(strip_tags(self::text($data['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                // The label is text, never markup: it becomes the button (see plain_field()).
                 return [
                     'prompt' => self::html($data['prompt'] ?? '', $cleanhtml),
-                    'label' => htmlspecialchars(\core_text::substr(trim($label), 0, self::REVEAL_LABEL_MAX), ENT_QUOTES, 'UTF-8'),
+                    'label' => self::plain_field($data['label'] ?? '', self::REVEAL_LABEL_MAX),
                     'body' => $body,
                 ];
             case 'flipcard':
@@ -403,6 +411,8 @@ class document {
                     break;
                 case 'image':
                     $caption = self::clean_inline($data['caption']);
+                    // Stored escaped; the template escapes the plain text once. Without one, the caption stands in.
+                    $alt = html_entity_decode($block['tunes']['imageAlt']['text'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
                     $blocks[] = [
                         'isimage' => true,
                         'url' => file_rewrite_pluginfile_urls(
@@ -413,7 +423,7 @@ class document {
                             self::FILEAREA,
                             $itemid
                         ),
-                        'alt' => self::plain($caption),
+                        'alt' => $alt !== '' ? $alt : self::plain($caption),
                         'captionhtml' => $caption,
                         'hascaption' => self::plain($caption) !== '',
                         'withborder' => $data['withBorder'],
@@ -628,6 +638,23 @@ class document {
      */
     private static function plain(string $html): string {
         return trim(html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8'));
+    }
+
+    /**
+     * A plain-text field (a reveal label, an image's alternative text) in its stored form: tags dropped,
+     * trimmed to $max characters, escaped.
+     *
+     * The editor sends these escaped (Editor.js sanitises every saved value as HTML) and they are stored
+     * escaped, which keeps normalise() idempotent: export_for_template() normalises the stored row again, and
+     * strip_tags() would eat a `<ok>` of plain text on that second pass.
+     *
+     * @param mixed $value The submitted value.
+     * @param int $max Characters kept.
+     * @return string
+     */
+    private static function plain_field($value, int $max): string {
+        $text = html_entity_decode(strip_tags(self::text($value)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return htmlspecialchars(\core_text::substr(trim($text), 0, $max), ENT_QUOTES, 'UTF-8');
     }
 
     /**
