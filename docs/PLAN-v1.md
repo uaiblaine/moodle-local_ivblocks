@@ -22,7 +22,7 @@ repository). S7, the manual pass, is partly done; what remains needs another sta
 | S4 editor strings, colours, Bootstrap scan | 2fa9097 | toolbox in Portuguese on m502 |
 | S5 form, fragment, duplicate, privacy, Behat | cafdcf9 | sweep 15/15 on both families |
 | S6 release gate | this commit | matrix 15/15 legs, 40 tests / 416 assertions and Behat 1/1 each; security read |
-| S7 manual pass | partial | m502 only, see below |
+| S7 manual pass | the commit after this table | m502, light and dark; see below |
 
 Departures from the plan, each decided while building:
 
@@ -44,6 +44,11 @@ Open, recorded rather than done:
 
 - One PHPUnit notice on 5.3 in `integration_test::test_duplicated_activity_keeps_the_document_and_its_image`,
   raised inside `duplicate_module()`; it fails nothing on 5.x and does not occur on 4.5.
+- S7 on m502 (5.2), done: a document with all nine blocks rendered in the player, light and dark
+  (`data-bs-theme`). It found two defects, both fixed: the theme's own `blockquote` bar doubled the
+  quote's, and in dark mode the table head, the highlight and the captions took the page's light text
+  inside the player's white frame, so the document now declares its own background and text pair.
+  The white frame itself is the player's (flexbook), not this plugin's.
 - S7 on 4.5 and 5.3 in a browser, and the Moodle App embed: the plugin is mounted on m502 only, and the
   other stacks are shared. The matrix runs the render scenario on 4.5, 5.0, 5.1, 5.2 and 5.3.
 - Hardening the security read suggested and v1 leaves out: a cap on the number of blocks, a delegated

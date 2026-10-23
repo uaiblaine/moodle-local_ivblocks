@@ -17,6 +17,13 @@
     color: var(--bs-body-color, #1d2125);
 }
 
+/* The flexbook player frames interactions in a white box whatever the page's mode, while tables, the
+   highlight and muted text follow the page's tokens; the document declares its own pair so they agree. */
+.local-ivblocks-content {
+    color: var(--bs-body-color, #1d2125);
+    background-color: var(--bs-body-bg, #fff);
+}
+
 .local-ivblocks-content .local-ivblocks-figure {
     margin: 1rem auto;
     max-width: 40rem;
@@ -46,6 +53,12 @@
     margin: 1rem 0;
     padding-left: 1rem;
     border-left: 0.25rem solid var(--bs-border-color, var(--border-color, #dee2e6));
+}
+
+/* Themes often give blockquote a bar of their own; the figure carries the one bar. */
+.local-ivblocks-content .local-ivblocks-quote blockquote {
+    padding-left: 0;
+    border-left: 0;
 }
 
 .local-ivblocks-content .local-ivblocks-quote.text-center {

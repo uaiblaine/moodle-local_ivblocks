@@ -26,3 +26,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   A test fails when a library upgrade renames one of them.
 - Colours that follow the theme: the editor's surfaces declare their text colour with their background,
   and the warning callout keeps Bootstrap's own pair in dark mode.
+- The rendered document declares its own background and text colour, so tables, the highlight and
+  captions stay readable in dark mode inside the player's white frame, and a quote shows one bar
+  whatever the theme gives `blockquote`.
