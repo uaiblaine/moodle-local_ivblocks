@@ -76,6 +76,11 @@ gets a mutation.
     them, and an upload of any other type (a paste or a drop brings any image) is refused with a toast
     naming the types the site keeps. Upload errors now show as core toasts, which sit above the modal; the
     page's notification area is behind it. Checked on m502 with a pasted BMP (no request was sent).
+- **S4 (Behat)**: done. `render.feature` gains a scenario in which a student opens a panel, opens the
+  second panel of the same exclusive accordion (the first closes), reveals an answer through the default
+  button label and turns a card (its back shows, its front hides). Each "should not see" follows a step
+  where the same text was hidden or shown the other way, so it proves the change. `mdl ci --behat
+  --keep-logs` on 4.5 and 5.3: 2 scenarios, 32 steps, all passed, counted from the log.
 
 ## Scope
 

@@ -6,7 +6,8 @@ Feature: A block document renders for a learner
 
   # Thin on purpose: the document model, its cleaning and the form are PHPUnit's
   # (tests/local/document_test.php, tests/fbform_test.php). What only a browser shows is that the
-  # player asks flexbook's fragment for this content type and puts the server's HTML on the page.
+  # player asks flexbook's fragment for this content type and puts the server's HTML on the page, and
+  # that the accordion, reveal and flip card open and close with no script of ours (native <details>).
 
   Background:
     Given the following config values are set as admin:
@@ -26,6 +27,7 @@ Feature: A block document renders for a learner
     And the following "mod_flexbook > interactions" exist:
       | flexbook      | title           | type   | content |
       | Test flexbook | Block document  | blocks | {"blocks":[{"type":"header","data":{"text":"Block heading","level":2}},{"type":"paragraph","data":{"text":"A paragraph of <b>bold</b> text."}},{"type":"list","data":{"style":"unordered","items":[{"content":"First point","items":[]}]}},{"type":"paragraph","data":{"text":"<script>document.body.dataset.xss='1'</script>Safe"}}]} |
+      | Test flexbook | Interactive blocks | blocks | {"blocks":[{"type":"accordion","data":{"title":"Panel one","body":"Panel one body","exclusive":true}},{"type":"accordion","data":{"title":"Panel two","body":"Panel two body","exclusive":true}},{"type":"reveal","data":{"prompt":"What is two plus two?","label":"","body":"The answer is four"}},{"type":"flipcard","data":{"front":"Card front","back":"Card back"}}]} |
 
   @javascript
   Scenario: A student reads the rendered blocks
@@ -34,3 +36,23 @@ Feature: A block document renders for a learner
     And I should see "A paragraph of bold text." in the ".local-ivblocks-content" "css_element"
     And I should see "First point" in the ".local-ivblocks-content ul.local-ivblocks-list" "css_element"
     And "body[data-xss]" "css_element" should not exist
+
+  @javascript
+  Scenario: A student opens a panel, reveals an answer and turns a card
+    Given I am on the "Test flexbook > Interactive blocks" "mod_flexbook > Embed" page logged in as "student1"
+    And I should not see "Panel one body"
+    When I click on "Panel one" "text" in the ".local-ivblocks-accordion" "css_element"
+    Then I should see "Panel one body"
+    # One panel open at a time: opening the second closes the first.
+    And I click on "Panel two" "text" in the ".local-ivblocks-accordion" "css_element"
+    And I should see "Panel two body"
+    And I should not see "Panel one body"
+    And I should see "What is two plus two?"
+    And I should not see "The answer is four"
+    # The label was left empty, so the button carries the default.
+    And I click on "Show answer" "text" in the ".local-ivblocks-reveal" "css_element"
+    And I should see "The answer is four"
+    And I should not see "Card back"
+    And I click on "Card front" "text" in the ".local-ivblocks-flipcard" "css_element"
+    And I should see "Card back"
+    And I should not see "Card front"
