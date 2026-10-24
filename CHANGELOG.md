@@ -6,8 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+Version 0.3.0-dev: Markdown in the block editor (`docs/PLAN-markdown.md`) and moving blocks by
+dragging (`docs/PLAN-dragdrop.md`).
+
 ### Added
 
+- Markdown typing shortcuts at the start of a paragraph: `# ` to `#### ` make a heading, `- `, `* ` or
+  `1. ` a list, `> ` a quote, and `---` then Enter a delimiter. In text, `**bold**`, `*italic*`,
+  `_italic_` and `` `code` `` format as the closing mark is typed.
+- Markdown pasted as plain text, from a text or code editor, becomes blocks after the caret's block; inline
+  Markdown alone becomes formatting at the caret. Rich text (Word, Google Docs, web pages) and plain text
+  without Markdown paste as before.
+- "Markdown" in the block menu: a text area where Markdown is pasted, typed or read from a `.md` file
+  (read in the browser, never uploaded) and converted into paragraph, heading (levels 2 to 4), list,
+  quote, delimiter and table blocks, with bold, italic, inline code and links inside text. A code block
+  becomes a paragraph of inline code; HTML in Markdown stays text; each image becomes the "Image from
+  Moodle files" button with its Markdown beside it, because a document shows only files of its own item.
+  What does not fit (500 blocks, 200 items in a list level, tables of 50 rows by 12 columns) is left out
+  with a message.
+- `marked` 18.1.1 (MIT), a Markdown parser, vendored unchanged as `amd/src/libraries/marked.js` for the
+  Markdown paste and import of `docs/PLAN-markdown.md`; it loads only when a paste or an import needs it.
 - A block can be moved by dragging its handle (the "⋮⋮" beside it, whose tooltip now says so), with the
   mouse or a finger; a line shows where it will land, the editor scrolls near its edges, and Escape
   cancels. A click on the handle still opens the block's tunes, and "Move up" / "Move down" stay.

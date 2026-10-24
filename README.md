@@ -63,6 +63,12 @@ In a Flexbook activity, open the interactions editor, add an interaction and cho
 image. Saving moves the images from your draft area into the interaction, and deletes those the
 document no longer uses.
 
+Markdown works too. Typed at the start of a paragraph, `# ` makes a heading, `- ` or `1. ` a list,
+`> ` a quote and `---` then Enter a delimiter; `**bold**`, `*italic*` and `` `code` `` format text as
+you type the closing mark. Markdown pasted as plain text becomes blocks, and "Markdown" in the block
+menu converts a longer text or a `.md` file read in your browser. Images are not imported: each one
+becomes a button to choose its file from Moodle files, because an interaction shows only its own files.
+
 
 Data stored
 -----------
@@ -99,6 +105,7 @@ and listed in `thirdpartylibs.xml`:
 | @editorjs/marker | 1.4.0 | MIT |
 | @editorjs/inline-code | 1.5.2 | MIT |
 | @editorjs/underline | 1.2.1 | MIT |
+| marked | 18.1.1 | MIT |
 
 
 License

@@ -96,4 +96,12 @@
         <licenseversion></licenseversion>
         <repository>https://github.com/editor-js/underline</repository>
     </library>
+    <library>
+        <location>amd/src/libraries/marked.js</location>
+        <name>marked</name>
+        <version>18.1.1</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/markedjs/marked</repository>
+    </library>
 </libraries>

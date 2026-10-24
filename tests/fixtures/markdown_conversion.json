@@ -1,0 +1,129 @@
+{
+    "markdown": "# Title\n\n#### Fourth level\n\nA paragraph with **bold**, *italic*, `code <tag>`, [a link](https://moodle.org) and [a script](javascript:alert(1)).\n\n- one\n  - nested **item**\n    - third level\n      - fourth level joins the third\n- [x] a task\n\n3. three\n4. four\n\n> A quote\n>\n> with two paragraphs\n\n---\n\n| Name | Value |\n|---|---|\n| a & b | `1 < 2` |\n\n```php\nif ($x) {\n    echo  \"<b>\";\n}\n```\n\n<div onclick=\"x()\">raw html</div>\n\n![an image](https://example.test/p.png)\n",
+    "blocks": [
+        {
+            "type": "header",
+            "data": {
+                "text": "Title",
+                "level": 2
+            }
+        },
+        {
+            "type": "header",
+            "data": {
+                "text": "Fourth level",
+                "level": 4
+            }
+        },
+        {
+            "type": "paragraph",
+            "data": {
+                "text": "A paragraph with <b>bold</b>, <i>italic</i>, <code class=\"inline-code\">code &lt;tag&gt;</code>, <a href=\"https://moodle.org\">a link</a> and a script."
+            }
+        },
+        {
+            "type": "list",
+            "data": {
+                "style": "unordered",
+                "meta": {},
+                "items": [
+                    {
+                        "content": "one",
+                        "meta": {},
+                        "items": [
+                            {
+                                "content": "nested <b>item</b>",
+                                "meta": {},
+                                "items": [
+                                    {
+                                        "content": "third level",
+                                        "meta": {},
+                                        "items": []
+                                    },
+                                    {
+                                        "content": "fourth level joins the third",
+                                        "meta": {},
+                                        "items": []
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "content": "a task",
+                        "meta": {},
+                        "items": []
+                    }
+                ]
+            }
+        },
+        {
+            "type": "list",
+            "data": {
+                "style": "ordered",
+                "meta": {
+                    "start": 3,
+                    "counterType": "numeric"
+                },
+                "items": [
+                    {
+                        "content": "three",
+                        "meta": {},
+                        "items": []
+                    },
+                    {
+                        "content": "four",
+                        "meta": {},
+                        "items": []
+                    }
+                ]
+            }
+        },
+        {
+            "type": "quote",
+            "data": {
+                "text": "A quote<br>with two paragraphs",
+                "caption": "",
+                "alignment": "left"
+            }
+        },
+        {
+            "type": "delimiter",
+            "data": {}
+        },
+        {
+            "type": "table",
+            "data": {
+                "withHeadings": true,
+                "content": [
+                    [
+                        "Name",
+                        "Value"
+                    ],
+                    [
+                        "a &amp; b",
+                        "<code class=\"inline-code\">1 &lt; 2</code>"
+                    ]
+                ]
+            }
+        },
+        {
+            "type": "paragraph",
+            "data": {
+                "text": "<code class=\"inline-code\">if ($x) {</code><br><code class=\"inline-code\">&nbsp;&nbsp;&nbsp;&nbsp;echo&nbsp;&nbsp;&quot;&lt;b&gt;&quot;;</code><br><code class=\"inline-code\">}</code>"
+            }
+        },
+        {
+            "type": "paragraph",
+            "data": {
+                "text": "&lt;div onclick=&quot;x()&quot;&gt;raw html&lt;/div&gt;"
+            }
+        },
+        {
+            "type": "moodleimage",
+            "data": {
+                "markdown": "![an image](https://example.test/p.png)"
+            }
+        }
+    ]
+}
