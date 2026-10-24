@@ -6,8 +6,9 @@
 .idea/
 .claude/
 
-# Node.js / Composer (build tooling only — not part of the plugin)
+# Node.js / Composer (build tooling only — not part of the plugin). vendor/tiptap/ is tracked: its
+# package.json and lockfile are the bundle's recipe (docs/VENDOR.md); only what npm and esbuild write is not.
 node_modules/
-vendor/
-package.json
-package-lock.json
+/vendor/tiptap/build/
+/package.json
+/package-lock.json

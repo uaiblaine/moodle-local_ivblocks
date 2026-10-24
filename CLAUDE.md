@@ -77,7 +77,9 @@ classes/local/embed.php     the embed allow-list (YouTube, Vimeo) and the player
 amd/src/fbmain.js           mounts Editor.js in the modal; image upload; submit hold
 amd/src/markdown.js         Markdown paste and import (mdconvert.js: tokens to blocks; mdshortcuts.js: typing)
 amd/src/tools/              this plugin's own tools: accordion, reveal, flip card, the file picker launcher
-amd/src/libraries/          vendored Editor.js UMD builds (thirdpartylibs.xml, docs/VENDOR.md)
+amd/src/libraries/          vendored Editor.js UMD builds and the Tiptap bundles (thirdpartylibs.xml, docs/VENDOR.md)
+amd/src/editor/schema.js    v3: the editor's schema-bearing extensions; vendor/tiptap/schema.mjs dumps them
+vendor/tiptap/              v3: the Tiptap bundles' recipe (lockfile, build.mjs); export-ignored
 templates/content.mustache  learner render (list.mustache: nested lists, recursive); editor.mustache the holder
 mutations/                  mdl mutate spec of the document guards (export-ignored)
 ```

@@ -1,0 +1,202 @@
+{
+  "generator": "vendor/tiptap/schema.mjs, from amd/build/editor/schema.min.js",
+  "topNode": "doc",
+  "nodes": {
+    "paragraph": {
+      "content": "inline*",
+      "group": "block",
+      "attrs": {
+        "textAlign": {
+          "default": null
+        }
+      }
+    },
+    "blockquote": {
+      "content": "block+",
+      "group": "block",
+      "defining": true,
+      "attrs": {}
+    },
+    "bulletList": {
+      "content": "listItem+",
+      "group": "block list",
+      "attrs": {}
+    },
+    "doc": {
+      "content": "block+",
+      "attrs": {}
+    },
+    "hardBreak": {
+      "group": "inline",
+      "inline": true,
+      "attrs": {}
+    },
+    "heading": {
+      "content": "inline*",
+      "group": "block",
+      "defining": true,
+      "attrs": {
+        "level": {
+          "default": 1
+        },
+        "textAlign": {
+          "default": null
+        }
+      }
+    },
+    "horizontalRule": {
+      "group": "block",
+      "attrs": {}
+    },
+    "listItem": {
+      "content": "paragraph block*",
+      "defining": true,
+      "attrs": {}
+    },
+    "orderedList": {
+      "content": "listItem+",
+      "group": "block list",
+      "attrs": {
+        "start": {
+          "default": 1
+        },
+        "type": {
+          "default": null
+        }
+      }
+    },
+    "text": {
+      "group": "inline",
+      "attrs": {}
+    },
+    "image": {
+      "group": "block",
+      "inline": false,
+      "attrs": {
+        "alt": {
+          "default": null
+        },
+        "caption": {
+          "default": ""
+        },
+        "height": {
+          "default": null
+        },
+        "src": {
+          "default": null
+        },
+        "title": {
+          "default": null
+        },
+        "wide": {
+          "default": false
+        },
+        "width": {
+          "default": null
+        }
+      }
+    },
+    "table": {
+      "content": "tableRow+",
+      "group": "block",
+      "isolating": true,
+      "tableRole": "table",
+      "attrs": {}
+    },
+    "tableCell": {
+      "content": "block+",
+      "isolating": true,
+      "tableRole": "cell",
+      "attrs": {
+        "align": {
+          "default": null
+        },
+        "colspan": {
+          "default": 1
+        },
+        "colwidth": {
+          "default": null
+        },
+        "rowspan": {
+          "default": 1
+        }
+      }
+    },
+    "tableHeader": {
+      "content": "block+",
+      "isolating": true,
+      "tableRole": "header_cell",
+      "attrs": {
+        "align": {
+          "default": null
+        },
+        "colspan": {
+          "default": 1
+        },
+        "colwidth": {
+          "default": null
+        },
+        "rowspan": {
+          "default": 1
+        }
+      }
+    },
+    "tableRow": {
+      "content": "(tableCell | tableHeader)*",
+      "tableRole": "row",
+      "attrs": {}
+    }
+  },
+  "marks": {
+    "link": {
+      "inclusive": true,
+      "attrs": {
+        "class": {
+          "default": null
+        },
+        "href": {
+          "default": null
+        },
+        "rel": {
+          "default": "noopener noreferrer nofollow"
+        },
+        "target": {
+          "default": "_blank"
+        },
+        "title": {
+          "default": null
+        }
+      }
+    },
+    "bold": {
+      "attrs": {}
+    },
+    "code": {
+      "excludes": "_",
+      "code": true,
+      "attrs": {}
+    },
+    "italic": {
+      "attrs": {}
+    },
+    "strike": {
+      "attrs": {}
+    },
+    "underline": {
+      "attrs": {}
+    },
+    "highlight": {
+      "attrs": {
+        "color": {
+          "default": null
+        }
+      }
+    },
+    "subscript": {
+      "attrs": {}
+    },
+    "superscript": {
+      "attrs": {}
+    }
+  }
+}
