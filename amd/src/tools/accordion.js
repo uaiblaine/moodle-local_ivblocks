@@ -19,7 +19,7 @@
  *
  * The accordion's "one panel open at a time" option lives on every panel, since each panel is a block of
  * its own; the server reads it from the group's first panel. The tune therefore writes it to the whole run
- * of consecutive panels, and a panel added right after one copies it from there, so the tune shows the
+ * of consecutive panels, and a panel added or moved next to one copies it from there, so the tune shows the
  * group's state wherever the author opens it.
  *
  * @module     local_ivblocks/tools/accordion
@@ -111,18 +111,40 @@ export default class Accordion {
     }
 
     /**
-     * A new panel right after another one joins its accordion, so it takes the group's option.
+     * A new panel next to another one joins its accordion, so it takes the group's option.
      */
     rendered() {
         if (!this.isnew) {
             return;
         }
         this.isnew = false;
-        const previous = this.api.blocks.getBlockByIndex(this.api.blocks.getBlockIndex(this.block.id) - 1);
-        if (!previous || previous.name !== 'accordion') {
+        this.joinGroup();
+    }
+
+    /**
+     * A panel moved next to another one (dragged, or by the "Move up" and "Move down" tunes) joins that
+     * accordion. The accordion it left keeps its option, which every one of its panels carries.
+     */
+    moved() {
+        this.joinGroup();
+    }
+
+    /**
+     * Take the option of the accordion this panel now belongs to, from the panel before it, or from the
+     * panel after it when this one is first.
+     */
+    joinGroup() {
+        const blocks = this.api.blocks;
+        const index = blocks.getBlockIndex(this.block.id);
+        // Range-checked first: getBlockByIndex(-1) returns the last block, not nothing.
+        const panel = [index - 1, index + 1]
+            .filter((i) => i >= 0 && i < blocks.getBlocksCount())
+            .map((i) => blocks.getBlockByIndex(i))
+            .find((neighbour) => neighbour && neighbour.name === 'accordion');
+        if (!panel) {
             return;
         }
-        previous.save()
+        panel.save()
             .then((saved) => {
                 this.setExclusive(!!(saved && saved.data && saved.data.exclusive));
                 return saved;

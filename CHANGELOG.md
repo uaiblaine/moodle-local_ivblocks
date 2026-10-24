@@ -14,6 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The editor's modal has a full-screen switch beside its close button; the choice is remembered in the
   browser, and at full screen the editor's text column widens.
 
+### Fixed
+
+- An accordion panel moved next to another accordion's panel, by dragging or by "Move up" / "Move down",
+  takes that accordion's "one panel open at a time" option, as a panel added there does; a panel added
+  first in the editor no longer copies the option from the last block.
+
 ## 0.2.0 (2026-10-23), BETA
 
 The first release: the v1 content type and the v2 blocks (accordion, reveal, flip card) with Moodle's
