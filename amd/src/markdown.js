@@ -15,7 +15,7 @@
 
 /**
  * Markdown in the block editor (docs/PLAN-markdown.md): a text turned into blocks and inserted, from the
- * import launcher (tools/markdownimport.js) or a paste.
+ * import launcher (tools/markdownimport.js) or a paste, and the typing shortcuts (mdshortcuts.js) attached.
  *
  * The vendored marked is loaded once the editor is ready, for the paste, or on the first import. What a
  * conversion leaves out is said in a toast, because the modal form hides the page's notification area.
@@ -28,6 +28,7 @@ import {getString} from 'core/str';
 import {add as addToast} from 'core/toast';
 import Notification from 'core/notification';
 import {LIMITS, isMarkdown, tokensToBlocks} from 'local_ivblocks/mdconvert';
+import {attachShortcuts} from 'local_ivblocks/mdshortcuts';
 
 /** @type {Promise<Function>|null} marked's lexer, once loaded. */
 let lexerPromise = null;
@@ -176,11 +177,12 @@ const attachPaste = (editor, holder) => {
 };
 
 /**
- * Markdown in the editor: paste.
+ * Markdown in the editor: paste and typing shortcuts.
  *
  * @param {Object} editor The Editor.js instance, ready.
  * @param {HTMLElement} holder The editor's holder.
  */
 export const attachMarkdown = (editor, holder) => {
     attachPaste(editor, holder);
+    attachShortcuts(editor, holder);
 };

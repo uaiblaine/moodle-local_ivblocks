@@ -29,6 +29,9 @@ Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and f
 
 ### Added
 
+- Markdown typing shortcuts at the start of a paragraph: `# ` to `#### ` make a heading, `- `, `* ` or
+  `1. ` a list, `> ` a quote, and `---` then Enter a delimiter. In text, `**bold**`, `*italic*`,
+  `_italic_` and `` `code` `` format as the closing mark is typed.
 - Markdown pasted as plain text, from a text or code editor, becomes blocks after the caret's block; inline
   Markdown alone becomes formatting at the caret. Rich text (Word, Google Docs, web pages) and plain text
   without Markdown paste as before.

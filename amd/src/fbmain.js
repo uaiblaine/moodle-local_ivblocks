@@ -275,7 +275,7 @@ export default class Blocks extends Base {
             },
         });
 
-        // Markdown paste (docs/PLAN-markdown.md).
+        // Markdown shortcuts and paste (docs/PLAN-markdown.md).
         editor.isReady.then(() => attachMarkdown(editor, holder)).catch(Notification.exception);
 
         const known = states.get(form);
