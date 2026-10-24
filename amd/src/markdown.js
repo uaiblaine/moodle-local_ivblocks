@@ -15,10 +15,10 @@
 
 /**
  * Markdown in the block editor (docs/PLAN-markdown.md): a text turned into blocks and inserted, from the
- * import launcher (tools/markdownimport.js).
+ * import launcher (tools/markdownimport.js) or a paste.
  *
- * The vendored marked is loaded on the first import. What a conversion leaves out is said in a
- * toast, because the modal form hides the page's notification area.
+ * The vendored marked is loaded once the editor is ready, for the paste, or on the first import. What a
+ * conversion leaves out is said in a toast, because the modal form hides the page's notification area.
  *
  * @module     local_ivblocks/markdown
  * @copyright  2026 Anderson Blaine
@@ -26,7 +26,8 @@
  */
 import {getString} from 'core/str';
 import {add as addToast} from 'core/toast';
-import {LIMITS, tokensToBlocks} from 'local_ivblocks/mdconvert';
+import Notification from 'core/notification';
+import {LIMITS, isMarkdown, tokensToBlocks} from 'local_ivblocks/mdconvert';
 
 /** @type {Promise<Function>|null} marked's lexer, once loaded. */
 let lexerPromise = null;
@@ -89,4 +90,97 @@ export const insertMarkdown = async(api, text, index, replace) => {
     }
     await announce(result);
     return result.blocks.length;
+};
+
+/**
+ * @type {RegExp} Clipboard HTML written by Word, Excel, PowerPoint or Google Docs: left to the Office paste
+ *     handler and Editor.js, never read as Markdown.
+ */
+const OFFICE_HTML = /urn:schemas-microsoft-com|mso-|docs-internal-guid|ProgId|google-sheets-html-origin/i;
+
+/** @type {string} Elements that make clipboard HTML rich text rather than a copy of plain text. */
+const RICH_ELEMENTS = 'h1, h2, h3, h4, h5, h6, ul, ol, li, table, blockquote, strong, b, em, i, u, img, a, hr';
+
+/**
+ * Whether the clipboard's HTML is only a wrapper around its text, as a code editor's copy is (`<div>` and
+ * `<span>` for colours), so its text/plain is what the author meant. No HTML at all counts.
+ *
+ * @param {string} html The clipboard's text/html.
+ * @returns {boolean}
+ */
+export const isPlainHtml = (html) => {
+    if (!html || html.trim() === '') {
+        return true;
+    }
+    if (OFFICE_HTML.test(html)) {
+        return false;
+    }
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return !doc.body.querySelector(RICH_ELEMENTS);
+};
+
+/** @type {string[]} Block types a Markdown paste may add blocks after; in any other, only inline Markdown converts. */
+const TEXT_BLOCKS = ['paragraph', 'header', 'quote', 'list'];
+
+/**
+ * Convert Markdown pasted as plain text (decision D1 of docs/PLAN-markdown.md).
+ *
+ * Listens in the capture phase on the holder, before Editor.js's own paste handler, and stops the event
+ * only when it converts. A paste waits for nothing: until marked has loaded, every paste goes to Editor.js.
+ * Clipboard HTML that is rich text, Office's above all, is left alone for the other handlers.
+ *
+ * @param {Object} editor The Editor.js instance.
+ * @param {HTMLElement} holder The editor's holder.
+ */
+const attachPaste = (editor, holder) => {
+    let lexer = null;
+    loadLexer().then((loaded) => {
+        lexer = loaded;
+        return loaded;
+    }).catch(() => null);
+
+    holder.addEventListener('paste', (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!lexer || !e.clipboardData || !target || target.closest('input, textarea')
+                || !target.closest('[contenteditable="true"]')) {
+            return;
+        }
+        const text = e.clipboardData.getData('text/plain');
+        if (text.trim() === '' || !isPlainHtml(e.clipboardData.getData('text/html'))) {
+            return;
+        }
+        const tokens = lexer(text);
+        if (!isMarkdown(tokens)) {
+            return;
+        }
+        const index = editor.blocks.getCurrentBlockIndex();
+        const block = index >= 0 ? editor.blocks.getBlockByIndex(index) : null;
+        if (!block) {
+            return;
+        }
+        const result = tokensToBlocks(tokens);
+        if (result.blocks.length === 1 && result.blocks[0].type === 'paragraph') {
+            // Inline Markdown only: its markup goes in at the caret, in any text field.
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            document.execCommand('insertHTML', false, result.blocks[0].data.text);
+            return;
+        }
+        if (!TEXT_BLOCKS.includes(block.name) || !block.holder.contains(target)) {
+            return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        insertMarkdown(editor, text, index, block.name === 'paragraph' && block.isEmpty).catch(Notification.exception);
+    }, true);
+};
+
+/**
+ * Markdown in the editor: paste.
+ *
+ * @param {Object} editor The Editor.js instance, ready.
+ * @param {HTMLElement} holder The editor's holder.
+ */
+export const attachMarkdown = (editor, holder) => {
+    attachPaste(editor, holder);
 };

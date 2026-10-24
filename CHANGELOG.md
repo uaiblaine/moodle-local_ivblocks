@@ -29,6 +29,9 @@ Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and f
 
 ### Added
 
+- Markdown pasted as plain text, from a text or code editor, becomes blocks after the caret's block; inline
+  Markdown alone becomes formatting at the caret. Rich text (Word, Google Docs, web pages) and plain text
+  without Markdown paste as before.
 - "Markdown" in the block menu: a text area where Markdown is pasted, typed or read from a `.md` file
   (read in the browser, never uploaded) and converted into paragraph, heading (levels 2 to 4), list,
   quote, delimiter and table blocks, with bold, italic, inline code and links inside text. A code block

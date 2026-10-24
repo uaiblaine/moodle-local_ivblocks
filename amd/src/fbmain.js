@@ -26,6 +26,7 @@ import {getString} from 'core/str';
 import Notification from 'core/notification';
 import {add as addToast} from 'core/toast';
 import {translatedToolbox} from 'local_ivblocks/tools/fields';
+import {attachMarkdown} from 'local_ivblocks/markdown';
 
 /**
  * The editor of each open modal form, so a re-render after a validation error replaces the editor
@@ -273,6 +274,9 @@ export default class Blocks extends Base {
                 },
             },
         });
+
+        // Markdown paste (docs/PLAN-markdown.md).
+        editor.isReady.then(() => attachMarkdown(editor, holder)).catch(Notification.exception);
 
         const known = states.get(form);
         states.set(form, {editor, contentInput});
