@@ -27,6 +27,7 @@ import Notification from 'core/notification';
 import {add as addToast} from 'core/toast';
 import {translatedToolbox} from 'local_ivblocks/tools/fields';
 import {addFullscreenToggle} from 'local_ivblocks/fullscreen';
+import {addBlockDragging} from 'local_ivblocks/dragdrop';
 import {attachMarkdown} from 'local_ivblocks/markdown';
 import {installPasteCleaner} from 'local_ivblocks/paste';
 
@@ -280,6 +281,7 @@ export default class Blocks extends Base {
                 },
             },
         });
+        addBlockDragging(editor, holder).catch(Notification.exception);
 
         // Word and Excel pastes become blocks (docs/PLAN-paste.md); their images upload like a dropped one.
         installPasteCleaner(holder, editor, {

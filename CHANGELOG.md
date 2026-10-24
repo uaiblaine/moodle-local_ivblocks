@@ -6,7 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
-Version 0.3.0-dev: Markdown in the block editor (`docs/PLAN-markdown.md`).
+Version 0.3.0-dev: Markdown in the block editor (`docs/PLAN-markdown.md`), pasting from Word and Excel
+(`docs/PLAN-paste.md`) and moving blocks by dragging (`docs/PLAN-dragdrop.md`).
 
 ### Added
 
@@ -34,6 +35,15 @@ Version 0.3.0-dev: Markdown in the block editor (`docs/PLAN-markdown.md`).
   with a message.
 - `marked` 18.1.1 (MIT), a Markdown parser, vendored unchanged as `amd/src/libraries/marked.js` for the
   Markdown paste and import of `docs/PLAN-markdown.md`; it loads only when a paste or an import needs it.
+- A block can be moved by dragging its handle (the "⋮⋮" beside it, whose tooltip now says so), with the
+  mouse or a finger; a line shows where it will land, the editor scrolls near its edges, and Escape
+  cancels. A click on the handle still opens the block's tunes, and "Move up" / "Move down" stay.
+
+### Fixed
+
+- An accordion panel moved next to another accordion's panel, by dragging or by "Move up" / "Move down",
+  takes that accordion's "one panel open at a time" option, as a panel added there does; a panel added
+  first in the editor no longer copies the option from the last block.
 
 ## 0.2.0 (2026-10-23), BETA
 

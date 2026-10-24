@@ -86,6 +86,36 @@
     min-height: 5rem;
 }
 
+/* Moving a block by its toolbar handle (amd/src/dragdrop.js). The handle takes touch drags for itself,
+   so a finger moves the block instead of scrolling the modal. */
+.local-ivblocks-editor .ce-toolbar__settings-btn {
+    cursor: grab;
+    touch-action: none;
+}
+
+.local-ivblocks-editor.local-ivblocks-dragging,
+.local-ivblocks-editor.local-ivblocks-dragging * {
+    cursor: grabbing;
+    user-select: none;
+}
+
+/* The toolbar would follow the pointer from block to block; only the editor being dragged hides its own. */
+.local-ivblocks-editor.local-ivblocks-dragging > .codex-editor > .ce-toolbar {
+    visibility: hidden;
+}
+
+.local-ivblocks-editor .ce-block.local-ivblocks-drag-source {
+    opacity: 0.4;
+}
+
+.local-ivblocks-editor .ce-block.local-ivblocks-drop-before > .ce-block__content {
+    box-shadow: 0 -3px 0 0 var(--bs-primary, var(--primary, #0f6cbf));
+}
+
+.local-ivblocks-editor .ce-block.local-ivblocks-drop-after > .ce-block__content {
+    box-shadow: 0 3px 0 0 var(--bs-primary, var(--primary, #0f6cbf));
+}
+
 /* The Markdown launcher (tools/markdownimport.js) and the image launchers a conversion leaves. */
 .local-ivblocks-editor .local-ivblocks-markdownimport-text {
     font-family: var(--bs-font-monospace, var(--font-family-monospace, monospace));
