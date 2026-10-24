@@ -23,6 +23,7 @@ is of the file as copied here, so `shasum -a 256 amd/src/libraries/*.js` proves 
 | `marker.js` | `@editorjs/marker` | 1.4.0 | MIT | `dist/marker.umd.js` | `sha512-5ipEXfL44jTTRzgNp/p/YjMO7jT08S5z4V8qA3FFJTfdhKgQyM3mvP1zpdYKw47ZZpVWMCncvk5Nto3BxihEtg==` | `2e00d5c67aa28122f24aecb1c5baf68b9f363fbcd8edb606ea00e0ad64459c39` |
 | `inlinecode.js` | `@editorjs/inline-code` | 1.5.2 | MIT | `dist/inline-code.umd.js` | `sha512-IpEvwMTP3q89T/6vTi3ACoSMOcTdywtMsci1w19+Z/lxQn/NVuVah++ro93wQ/1ZVTyCr+TPUCchxwzY1/xaMg==` | `495eeb674d0848fd07810bd2335fa08c569ee05739bb15756d5774e433e32cd0` |
 | `underline.js` | `@editorjs/underline` | 1.2.1 | MIT | `dist/underline.umd.js` | `sha512-LjJ01ia6Pj0Z/elifycp9+T1bQs0eXNnIcEYKOlk0sGHLy88DPcBOh9oz1i+uWarZ4AjGsvSMaptpWe+yQNsjQ==` | `a77f64bedd8eaee8f9f601ea59300c62bf416e118d7e791200b31957d4a9c4a0` |
+| `marked.js` | `marked` | 18.1.1 | MIT | `lib/marked.umd.js` | `sha512-zEGgrtUG8crk+TrMacJSVABU4DYDDkS8uqgU3ohrn/2fW9C2AEfUrO3m6IhpIpQpl7YcVpiXXC9cSMWDANT3dg==` | `b82b9334406d8bdd16b6236c08de1cb65b2a859873ca9503d9cc0b292ca3c12a` |
 
 ## Rules
 
@@ -31,8 +32,12 @@ is of the file as copied here, so `shasum -a 256 amd/src/libraries/*.js` proves 
 - **Each build must end in `define(<factory>)` with no dependency list.** `amd/src/fbmain.js` loads
   them lazily and reads the module value through `classOf()`, because Moodle's lazy AMD import hands
   back the factory's return value, not a namespace. Check a new package with
-  `grep -o 'define\.amd?define([^)]*)' dist/*.umd.js` before adding it.
-- **The grunt cap in `.github/workflows/ci.yml` equals the number of files here** (12). Core's grunt
+  `grep -o 'define\.amd?define([^)]*)' dist/*.umd.js` before adding it. A build that names itself
+  (`marked` calls `define("marked", f)`) is fine: Moodle's babel plugin replaces the name with
+  `local_ivblocks/libraries/<name>`. `marked` is not an Editor.js tool: `amd/src/markdown.js` reads its
+  `lexer()`, and after an upgrade the conversion checks of `docs/PLAN-markdown.md` run again, because
+  the mapping reads its token shapes.
+- **The grunt cap in `.github/workflows/ci.yml` equals the number of files here** (13). Core's grunt
   passes every `amd/src` file to ESLint by name, and ESLint answers "File ignored because of a
   matching ignore pattern" once per vendored file; `mdl ci` reads the same cap. Adding or removing a
   library changes the cap in the same commit. `mdl grunt` on a stack runs ESLint quiet and shows none
@@ -44,9 +49,9 @@ is of the file as copied here, so `shasum -a 256 amd/src/libraries/*.js` proves 
 
 ```sh
 mkdir -p /tmp/ivblocks-vendor && cd /tmp/ivblocks-vendor
-npm pack --json @editorjs/editorjs@2.31.7 @editorjs/header@2.8.9 @editorjs/list@2.0.9 @editorjs/image@2.10.3 @editorjs/quote@2.7.6 @editorjs/delimiter@1.4.2 @editorjs/table@2.4.6 @editorjs/warning@1.4.1 @editorjs/embed@2.8.0 @editorjs/marker@1.4.0 @editorjs/inline-code@1.5.2 @editorjs/underline@1.2.1 > pack.json
+npm pack --json @editorjs/editorjs@2.31.7 @editorjs/header@2.8.9 @editorjs/list@2.0.9 @editorjs/image@2.10.3 @editorjs/quote@2.7.6 @editorjs/delimiter@1.4.2 @editorjs/table@2.4.6 @editorjs/warning@1.4.1 @editorjs/embed@2.8.0 @editorjs/marker@1.4.0 @editorjs/inline-code@1.5.2 @editorjs/underline@1.2.1 marked@18.1.1 > pack.json
 for f in *.tgz; do mkdir -p "${f%.tgz}" && tar -xzf "$f" -C "${f%.tgz}"; done
-# Copy each package/dist/*.umd.js to amd/src/libraries/<name>.js, then:
+# Copy each package/dist/*.umd.js (marked: package/lib/marked.umd.js) to amd/src/libraries/<name>.js, then:
 shasum -a 256 ~/dev/moodle-local_ivblocks/amd/src/libraries/*.js
 mdl grunt <stack> local/ivblocks
 ```

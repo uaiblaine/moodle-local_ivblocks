@@ -22,6 +22,9 @@
  * picked file is copied into the form's draft area by the picker, and the image block that replaces this
  * one holds its draft URL, exactly as an uploaded image does.
  *
+ * A Markdown conversion puts one where each Markdown image was (local_ivblocks/mdconvert): it shows that
+ * image's Markdown and waits for a click, since a document can hold several.
+ *
  * @module     local_ivblocks/tools/moodleimage
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -75,12 +78,16 @@ export default class MoodleImage {
      * @param {Object} params.config The tool config: `pick` (a function returning a promise of the
      *     picked file, or null when the picker closes without one) and `choose` (the button label).
      * @param {Object} params.block The block's own API.
+     * @param {Object} params.data `markdown`: the Markdown image this launcher stands for, when a conversion
+     *     created it.
      */
-    constructor({api, config, block}) {
+    constructor({api, config, block, data}) {
         this.api = api;
         this.config = config || {};
         this.block = block;
-        this.opened = false;
+        this.markdown = data && typeof data.markdown === 'string' ? data.markdown : '';
+        // A launcher from the toolbox opens the picker at once; one from a conversion waits for its button.
+        this.opened = this.markdown !== '';
     }
 
     /**
@@ -97,6 +104,12 @@ export default class MoodleImage {
         button.textContent = this.config.choose || MoodleImage.toolbox.title;
         button.addEventListener('click', () => this.open());
         wrapper.appendChild(button);
+        if (this.markdown !== '') {
+            const hint = document.createElement('code');
+            hint.className = 'local-ivblocks-moodleimage-hint';
+            hint.textContent = this.markdown;
+            wrapper.appendChild(hint);
+        }
         return wrapper;
     }
 
