@@ -21,12 +21,11 @@ Feature: A block of the block editor moves when its handle is dragged
     And the following "mod_flexbook > interactions" exist:
       | flexbook      | title     | type   | content |
       | Test flexbook | Reordered | blocks | {"blocks":[{"type":"paragraph","data":{"text":"Alpha paragraph"}},{"type":"paragraph","data":{"text":"Beta paragraph"}},{"type":"paragraph","data":{"text":"Gamma paragraph"}}]} |
-    And the interactions of the flexbook "Test flexbook" are in its sequence
 
   @javascript
   Scenario: A teacher drags the first block down and the learner's page shows the new order
-    Given I am on the "Test flexbook" "local_ivblocks > Interactions" page logged in as "admin"
-    And I open the editor of the flexbook interaction "Reordered"
+    Given I log in as "admin"
+    And I open the block editor of "Reordered" in "Test flexbook"
     And I wait until "[data-region='local_ivblocks-holder'] .ce-block:nth-child(3) .ce-paragraph" "css_element" exists
     # The handle shows beside the block under the pointer. The page also carries the items' JSON in a hidden
     # field, so text locators are kept to the editor's blocks.

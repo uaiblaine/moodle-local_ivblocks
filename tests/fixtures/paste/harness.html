@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paste harness</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+#holder { border: 1px solid #ccc; min-height: 120px; padding: 8px 48px; }
+#log { white-space: pre-wrap; font-size: 12px; background: #f5f5f5; padding: 8px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>local_ivblocks paste harness</h1>
+<p>Serve the plugin root over HTTP (<code>python3 -m http.server</code>) and open
+<code>tests/fixtures/paste/harness.html</code>. It loads the vendored Editor.js builds with the tool
+configuration of <code>amd/src/fbmain.js</code> (without the plugin's own tools) and pastes a fixture into
+the first block through a synthetic paste event. <code>?cleaner=0</code> measures Editor.js alone.</p>
+<div class="row">
+    <select id="fixture"></select>
+    <label><input type="checkbox" id="files"> with an image file (the PNG Excel also puts on the clipboard)</label>
+    <button id="paste" type="button">Paste</button>
+    <button id="capture" type="button">Capture the real clipboard</button>
+</div>
+<div id="holder"></div>
+<h2>Saved blocks</h2>
+<div id="log"></div>
+<script type="importmap">
+{"imports": {
+    "local_ivblocks/paste": "../../../amd/src/paste.js",
+    "local_ivblocks/paste/blocks": "../../../amd/src/paste/blocks.js",
+    "local_ivblocks/paste/filters": "../../../amd/src/paste/filters.js",
+    "local_ivblocks/paste/office": "../../../amd/src/paste/office.js",
+    "local_ivblocks/paste/inline": "../../../amd/src/paste/inline.js",
+    "local_ivblocks/paste/rtf": "../../../amd/src/paste/rtf.js",
+    "local_ivblocks/paste/styles": "../../../amd/src/paste/styles.js",
+    "local_ivblocks/paste/table": "../../../amd/src/paste/table.js",
+    "local_ivblocks/tools/fields": "../../../amd/src/tools/fields.js",
+    "local_ivblocks/tools/imagealt": "../../../amd/src/tools/imagealt.js",
+    "core/modal_save_cancel": "./stubs/core.js",
+    "core/modal_events": "./stubs/core.js",
+    "core/str": "./stubs/core.js",
+    "core/toast": "./stubs/core.js"
+}}
+</script>
+<script>
+// Each vendored build is a UMD bundle ending in define(factory): capture the factory's value.
+window.loadUmd = (src) => new Promise((resolve, reject) => {
+    let value;
+    window.define = (factory) => {
+        value = typeof factory === 'function' ? factory() : factory;
+    };
+    window.define.amd = true;
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = () => {
+        delete window.define;
+        resolve(value);
+    };
+    script.onerror = reject;
+    document.head.appendChild(script);
+});
+</script>
+<script type="module">
+const LIB = '../../../amd/src/libraries/';
+const params = new URLSearchParams(location.search);
+const useCleaner = params.get('cleaner') !== '0';
+const classOf = (module) => module.default || module;
+const names = ['editorjs', 'header', 'list', 'image', 'quote', 'delimiter', 'table', 'warning', 'embed', 'marker',
+    'inlinecode', 'underline'];
+const libs = {};
+for (const name of names) {
+    libs[name] = classOf(await window.loadUmd(LIB + name + '.js'));
+}
+const paste = useCleaner ? await import('local_ivblocks/paste') : null;
+const ImageAlt = (await import('local_ivblocks/tools/imagealt')).default;
+const ListTool = libs.list;
+const uploads = [];
+
+const tools = {
+    header: {'class': libs.header, config: {levels: [2, 3, 4], defaultLevel: 2}},
+    list: {
+        'class': ListTool,
+        config: {defaultStyle: 'unordered', maxLevel: 3},
+        toolbox: (Array.isArray(ListTool.toolbox) ? ListTool.toolbox : [ListTool.toolbox])
+            .filter((entry) => !entry.data || entry.data.style !== 'checklist'),
+    },
+    image: {
+        'class': libs.image,
+        tunes: ['imageAlt'],
+        config: {
+            types: 'image/png, image/jpeg, image/gif, image/webp',
+            uploader: {
+                uploadByFile: (file) => {
+                    uploads.push({name: file.name, type: file.type, size: file.size});
+                    return Promise.resolve({success: 1, file: {url: 'https://example.invalid/' + uploads.length + '.png'}});
+                },
+                uploadByUrl: () => Promise.resolve({success: 0}),
+            },
+        },
+    },
+    quote: {'class': libs.quote},
+    delimiter: {'class': libs.delimiter},
+    table: {'class': libs.table, config: {rows: 2, cols: 3, withHeadings: false}},
+    warning: {'class': libs.warning},
+    embed: {'class': libs.embed, config: {services: {youtube: true, vimeo: true}}},
+    marker: {'class': libs.marker},
+    inlineCode: {'class': libs.inlinecode},
+    underline: {'class': libs.underline},
+    imageAlt: {'class': ImageAlt},
+};
+
+const holder = document.getElementById('holder');
+let editor;
+const notices = [];
+const newEditor = async() => {
+    if (editor) {
+        editor.destroy();
+    }
+    holder.innerHTML = '';
+    editor = new libs.editorjs({
+        holder,
+        minHeight: 60,
+        inlineToolbar: ['bold', 'italic', 'underline', 'marker', 'inlineCode', 'link'],
+        tools,
+    });
+    await editor.isReady;
+    if (paste) {
+        paste.installPasteCleaner(holder, editor, {
+            tools: Object.keys(tools).concat(['paragraph']),
+            upload: (file) => tools.image.config.uploader.uploadByFile(file),
+            notify: (list) => notices.push(...list),
+            onError: (e) => notices.push({error: String(e && e.stack || e)}),
+        });
+    }
+};
+
+/**
+ * The plain text a browser would put beside the HTML: block elements become lines.
+ *
+ * @param {string} html The fixture's HTML.
+ * @returns {string}
+ */
+const plainOf = (html) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('style, script, title, xml').forEach((n) => n.remove());
+    doc.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, tr, div').forEach((n) => n.append('\n'));
+    doc.querySelectorAll('td, th').forEach((n) => n.append('\t'));
+    return (doc.body ? doc.body.textContent : '').replace(/\n{2,}/g, '\n').trim();
+};
+
+const loadFixture = async(path) => {
+    const response = await fetch(path);
+    const text = await response.text();
+    if (path.endsWith('.json')) {
+        return JSON.parse(text);
+    }
+    const data = {'text/html': text, 'text/plain': plainOf(text)};
+    const rtf = await fetch(path.replace(/\.html$/, '.rtf'));
+    if (rtf.ok) {
+        data['text/rtf'] = await rtf.text();
+    }
+    return data;
+};
+
+/**
+ * Paste a fixture into a fresh editor and return what the editor saves.
+ *
+ * @param {string} path The fixture path, relative to this page.
+ * @param {Object} options {files: true to add a PNG file, as Excel and Word put one on the clipboard}.
+ * @returns {Promise<Object>}
+ */
+window.measure = async(path, options = {}) => {
+    await newEditor();
+    uploads.length = 0;
+    notices.length = 0;
+    const data = await loadFixture(path);
+    const transfer = new DataTransfer();
+    Object.entries(data).forEach(([type, value]) => {
+        if (type.includes('/') && typeof value === 'string') {
+            transfer.setData(type, value);
+        }
+    });
+    if (options.files) {
+        const png = await (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')).blob();
+        transfer.items.add(new File([png], 'image.png', {type: 'image/png'}));
+    }
+    const target = holder.querySelector('.ce-paragraph[contenteditable]');
+    target.focus();
+    const event = new ClipboardEvent('paste', {clipboardData: transfer, bubbles: true, cancelable: true});
+    target.dispatchEvent(event);
+    await new Promise((resolve) => setTimeout(resolve, options.wait || 400));
+    const saved = await editor.save();
+    return {fixture: path, blocks: saved.blocks.map(({type, data, tunes}) => (tunes ? {type, data, tunes} : {type, data})),
+        uploads: uploads.slice(), notices: notices.slice()};
+};
+
+/**
+ * What the converter alone returns for a fixture, as the Behat regression compares it.
+ *
+ * @param {string} path The fixture path.
+ * @returns {Promise<Object>}
+ */
+window.convertFixture = async(path) => {
+    const data = await loadFixture(path);
+    const result = paste.convert(data['text/html'], {rtf: data['text/rtf'] || ''});
+    return {html: result.clean, blocks: result.blocks, notices: result.notices};
+};
+
+window.measureAll = async(paths, options) => {
+    const results = [];
+    for (const path of paths) {
+        try {
+            results.push(await window.measure(path, options));
+        } catch (e) {
+            results.push({fixture: path, error: String(e)});
+        }
+    }
+    return results;
+};
+
+const select = document.getElementById('fixture');
+const listing = async(dir) => {
+    const html = await (await fetch(dir)).text();
+    return [...html.matchAll(/href="([^"]+\.(?:html|json))"/g)].map((m) => dir + decodeURIComponent(m[1]));
+};
+window.fixtures = (await Promise.all(['word/', 'excel/', 'gdocs/'].map(listing))).flat();
+window.fixtures.forEach((path) => select.add(new Option(path, path)));
+document.getElementById('paste').addEventListener('click', async() => {
+    const result = await window.measure(select.value, {files: document.getElementById('files').checked});
+    document.getElementById('log').textContent = JSON.stringify(result, null, 1);
+});
+// Records what a real paste carries, to save as a fixture: paste here from Word or Excel.
+document.getElementById('capture').addEventListener('click', () => {
+    document.getElementById('log').textContent = 'Paste (Ctrl/Cmd+V) anywhere on the page now.';
+    document.addEventListener('paste', (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const out = {source: navigator.userAgent, types: [...e.clipboardData.types]};
+        e.clipboardData.types.forEach((type) => {
+            if (type !== 'Files') {
+                out[type] = e.clipboardData.getData(type);
+            }
+        });
+        out.files = [...e.clipboardData.files].map((f) => ({name: f.name, type: f.type, size: f.size}));
+        const blob = new Blob([JSON.stringify(out, null, 1)], {type: 'application/json'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'capture.json';
+        link.textContent = 'Download capture.json';
+        document.getElementById('log').textContent = JSON.stringify(out, null, 1).slice(0, 4000);
+        document.getElementById('log').prepend(link, document.createElement('br'));
+    }, {once: true, capture: true});
+});
+// With ?capture=<name>, a server that accepts POST (not python's http.server) receives the next real paste.
+if (params.get('capture')) {
+    document.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const out = {source: navigator.userAgent, types: [...e.clipboardData.types]};
+        e.clipboardData.types.forEach((type) => {
+            if (type !== 'Files') {
+                out[type] = e.clipboardData.getData(type);
+            }
+        });
+        out.files = [...e.clipboardData.files].map((f) => ({name: f.name, type: f.type, size: f.size}));
+        fetch('/capture/' + encodeURIComponent(params.get('capture')), {method: 'POST', body: JSON.stringify(out, null, 1)});
+        document.title = 'captured';
+    }, {capture: true});
+}
+await newEditor();
+window.harnessReady = true;
+</script>
+</body>
+</html>

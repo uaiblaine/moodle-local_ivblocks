@@ -1,0 +1,54 @@
+{
+ "fixture": "word/list-nested-mixed.safari.word2016.html",
+ "source": "word",
+ "html": "<ul><li>A1<ol type=\"1\"><li>B2<ul><li>C4</li></ul><ol type=\"1\" start=\"2\"><li>D3</li></ol></li></ol></li><li>E1<ol type=\"1\"><li>F2</li></ol></li></ul>",
+ "blocks": [
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "A1",
+      "meta": {},
+      "items": [
+       {
+        "content": "B2",
+        "meta": {},
+        "items": [
+         {
+          "content": "C4",
+          "meta": {},
+          "items": []
+         },
+         {
+          "content": "D3",
+          "meta": {},
+          "items": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "content": "E1",
+      "meta": {},
+      "items": [
+       {
+        "content": "F2",
+        "meta": {},
+        "items": []
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

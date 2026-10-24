@@ -14,88 +14,150 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-// NOTE: no MOODLE_INTERNAL test here, this file may be required by behat before including
-// /config.php. A bare die() here exits the whole Behat process with code 0, silently, for every
-// plugin on the site.
-
-require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
-
 /**
- * Behat step definitions for local_ivblocks.
+ * Behat steps for the block editor: opening it on an interaction, and pasting the clipboard fixtures of
+ * tests/fixtures/paste into it or through its converter.
  *
  * @package    local_ivblocks
- * @category   test
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
+
+use Behat\Mink\Exception\ExpectationException;
+
+/**
+ * Steps for local_ivblocks.
+ */
 class behat_local_ivblocks extends behat_base {
-    /**
-     * Convert page names to URLs for steps like 'When I am on the "[identifier]" "[page type]" page'.
-     *
-     * Recognised page types are:
-     * | pagetype     | identifier meaning | description                                            |
-     * | Interactions | Activity name      | A flexbook's interaction list and editor (interactions.php) |
-     *
-     * mod_flexbook has no page type for its interaction list, and reaching it from the player through
-     * the activity's navigation fails on 5.x before any step of ours: the player's templates carry
-     * Bootstrap 4's sr-only class, which Behat's deprecated-styles check refuses.
-     *
-     * @param string $type The page type from the step.
-     * @param string $identifier The activity name.
-     * @return moodle_url The corresponding URL.
-     * @throws Exception When the page type or the identifier cannot be resolved.
-     */
-    protected function resolve_page_instance_url(string $type, string $identifier): moodle_url {
-        switch (strtolower($type)) {
-            case 'interactions':
-                return new moodle_url('/mod/flexbook/interactions.php', [
-                    'id' => $this->get_cm_by_activity_name('flexbook', $identifier)->id,
-                ]);
+    /** @var string The clipboard fixtures. */
+    private const FIXTURES = __DIR__ . '/../fixtures/paste';
 
-            default:
-                throw new Exception('Unrecognised local_ivblocks page type "' . $type . '".');
+    /** @var string The editor's holder in the modal form. */
+    private const HOLDER = '[data-region="local_ivblocks-holder"]';
+
+    /**
+     * What a fixture puts on the clipboard, as type => data: an HTML fixture with the RTF beside it, or
+     * a JSON capture.
+     *
+     * @param string $path The fixture's path under tests/fixtures/paste, such as "word/list-simple.word2016.html".
+     * @return array
+     * @throws ExpectationException When there is no such fixture.
+     */
+    private function clipboard(string $path): array {
+        $file = self::FIXTURES . '/' . $path;
+        if (strpos($path, '..') !== false || !is_readable($file)) {
+            throw new ExpectationException('There is no paste fixture "' . $path . '".', $this->getSession());
         }
+        if (substr($path, -5) === '.json') {
+            return json_decode(file_get_contents($file), true);
+        }
+        $data = ['text/html' => file_get_contents($file)];
+        $rtf = preg_replace('/\.html$/', '.rtf', $file);
+        if (is_readable($rtf)) {
+            $data['text/rtf'] = file_get_contents($rtf);
+        }
+        return $data;
     }
 
     /**
-     * Put a flexbook's interactions in its sequence, in the order they were created.
+     * Opens an interaction's editor from the activity's interactions page, through the item's menu.
      *
-     * mod_flexbook's generator inserts an interaction without adding it to {flexbook}.sequence, and
-     * the editor's list drops every interaction the sequence does not name (uaiblaine/moodle-mod_flexbook#32).
-     * Remove this step once that fix is the dependency's floor.
-     *
-     * @Given /^the interactions of the flexbook "(?P<name_string>(?:[^"]|\\")*)" are in its sequence$/
-     * @param string $name The activity name.
-     * @return void
-     */
-    public function the_interactions_of_the_flexbook_are_in_its_sequence(string $name): void {
-        global $DB;
-
-        $cm = $this->get_cm_by_activity_name('flexbook', $name);
-        $ids = $DB->get_fieldset_select('flexbook_items', 'id', 'cmid = ?', [$cm->id], 'id');
-        $DB->set_field('flexbook', 'sequence', implode(',', $ids), ['id' => $cm->instance]);
-        \mod_flexbook\util::invalidate_items_cache((int) $cm->id);
-    }
-
-    /**
-     * Open the edit form of an interaction through the item menu of mod_flexbook's interaction list.
-     *
-     * The menu is clicked by script: WebDriver refuses the click on the menu's Edit entry with "element not
-     * interactable" while the entry is displayed and on top at its centre. Opening the form is the list's
-     * business, not this plugin's; the steps that follow drive the editor with real input.
-     *
-     * @Given /^I open the editor of the flexbook interaction "(?P<title_string>(?:[^"]|\\")*)"$/
+     * @Given /^I open the block editor of "(?P<title>(?:[^"]|\\")*)" in "(?P<activity>(?:[^"]|\\")*)"$/
      * @param string $title The interaction's title.
-     * @return void
+     * @param string $activity The flexbook's name.
      */
-    public function i_open_the_editor_of_the_flexbook_interaction(string $title): void {
-        $this->ensure_element_exists('tr.annotation .more-actions', 'css_element');
-        $this->execute_script('(function() {
-            const title = ' . json_encode($title) . ';
-            const row = [...document.querySelectorAll("tr.annotation")].find((r) => r.textContent.includes(title));
-            row.querySelector(".more-actions").click();
-            document.querySelector(".more-actions-menu.show .edit").click();
-        })();');
-        $this->wait_for_pending_js();
+    public function i_open_the_block_editor_of(string $title, string $activity): void {
+        global $DB;
+        $cm = $this->get_cm_by_activity_name('flexbook', $activity);
+        $itemid = (int) $DB->get_field('flexbook_items', 'id', ['cmid' => $cm->id, 'title' => $title], MUST_EXIST);
+        // The interactions page lists only the items in the activity's sequence, which mod_flexbook's
+        // interaction generator does not write; the page's own add does.
+        $sequence = array_filter(explode(',', (string) $DB->get_field('flexbook', 'sequence', ['id' => $cm->instance])));
+        if (!in_array((string) $itemid, $sequence, true)) {
+            $sequence[] = $itemid;
+            $DB->set_field('flexbook', 'sequence', implode(',', $sequence), ['id' => $cm->instance]);
+        }
+        $this->execute('behat_general::i_visit', [new moodle_url('/mod/flexbook/interactions.php', ['id' => $cm->id])]);
+        // The page draws its list of interactions by script after it loads.
+        $row = "tr.annotation[data-id='{$itemid}']";
+        $this->spin(function () use ($row): bool {
+            return (bool) $this->evaluate_script('return Boolean(document.querySelector(' . json_encode($row) . '));');
+        }, [], behat_base::get_extended_timeout(), new ExpectationException(
+            'The interactions page shows no row for "' . $title . '" (id ' . $itemid . ').',
+            $this->getSession()
+        ));
+        $this->execute('behat_general::i_click_on', ["{$row} .more-actions", 'css_element']);
+        // The item menu is drawn as a dropdown away from the row; its Edit entry is the one shown.
+        $this->execute_script("Array.from(document.querySelectorAll('.dropdown-item.edit'))
+            .find((item) => item.offsetParent !== null).click();");
+        $this->ensure_element_exists(self::HOLDER . ' .ce-block', 'css_element');
+    }
+
+    /**
+     * Pastes a clipboard fixture into the first paragraph of the open block editor, through a paste
+     * event carrying the fixture's types, and waits for the editor to add its blocks.
+     *
+     * @When /^I paste the fixture "(?P<fixture>[^"]*)" into the block editor$/
+     * @param string $fixture The fixture's path under tests/fixtures/paste.
+     */
+    public function i_paste_the_fixture_into_the_block_editor(string $fixture): void {
+        $data = json_encode($this->clipboard($fixture));
+        $holder = json_encode(self::HOLDER);
+        $this->execute_script("(function(data, selector) {
+            const holder = document.querySelector(selector);
+            const target = holder.querySelector('.ce-paragraph[contenteditable]');
+            const transfer = new DataTransfer();
+            Object.keys(data).filter((type) => type.indexOf('/') > 0 && typeof data[type] === 'string')
+                .forEach((type) => transfer.setData(type, data[type]));
+            holder.dataset.blocksBeforePaste = holder.querySelectorAll('.ce-block').length;
+            target.focus();
+            target.dispatchEvent(new ClipboardEvent('paste', {clipboardData: transfer, bubbles: true, cancelable: true}));
+        })({$data}, {$holder});");
+        $this->spin(function () use ($holder): bool {
+            return (bool) $this->evaluate_script("return (function(holder) {
+                return holder.querySelectorAll('.ce-block').length > Number(holder.dataset.blocksBeforePaste);
+            })(document.querySelector({$holder}));");
+        });
+    }
+
+    /**
+     * Runs the paste converter (local_ivblocks/paste) over every fixture that has an expected output in
+     * tests/fixtures/paste/expected, and fails with the list of those whose source, clean HTML, blocks or notices
+     * differ.
+     *
+     * @Then /^the paste converter turns every fixture into its expected blocks$/
+     */
+    public function the_paste_converter_turns_every_fixture_into_its_expected_blocks(): void {
+        $this->execute_script("require(['local_ivblocks/paste'], function(paste) {
+            window.localIvblocksPaste = paste;
+        });");
+        $this->spin(function (): bool {
+            return (bool) $this->evaluate_script('return Boolean(window.localIvblocksPaste);');
+        });
+        $files = glob(self::FIXTURES . '/expected/*.json');
+        if (!$files) {
+            throw new ExpectationException('There are no expected paste outputs.', $this->getSession());
+        }
+        $failures = [];
+        foreach ($files as $file) {
+            $expected = json_decode(file_get_contents($file), true);
+            $data = $this->clipboard($expected['fixture']);
+            $html = json_encode($data['text/html']);
+            $rtf = json_encode($data['text/rtf'] ?? '');
+            $actual = json_decode($this->evaluate_script("return JSON.stringify((function(paste, html, rtf) {
+                const result = paste.convert(html, {rtf: rtf});
+                return {source: paste.officeSource(html), html: result.clean, blocks: result.blocks, notices: result.notices};
+            })(window.localIvblocksPaste, {$html}, {$rtf}));"), true);
+            foreach (['source', 'html', 'blocks', 'notices'] as $key) {
+                if ($actual[$key] !== $expected[$key]) {
+                    $failures[] = $expected['fixture'] . ': ' . $key . ' is ' . json_encode($actual[$key]);
+                }
+            }
+        }
+        if ($failures) {
+            throw new ExpectationException(implode("\n", $failures), $this->getSession());
+        }
     }
 }

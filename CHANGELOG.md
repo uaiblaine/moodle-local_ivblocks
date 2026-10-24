@@ -6,11 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
-Version 0.3.0-dev: Markdown in the block editor (`docs/PLAN-markdown.md`) and moving blocks by
-dragging (`docs/PLAN-dragdrop.md`).
+Version 0.3.0-dev: Markdown in the block editor (`docs/PLAN-markdown.md`), pasting from Word and Excel
+(`docs/PLAN-paste.md`) and moving blocks by dragging (`docs/PLAN-dragdrop.md`).
 
 ### Added
 
+- Pasting from Microsoft Word or Excel gives blocks instead of Office markup: Word's headings (one level
+  down), lists (nesting, numbering, start number and counter type), quote styles and tables (merged cells
+  spread out, heading row found, over 50 rows split, over 12 columns cut), Excel's ranges as tables with
+  their bold, italic and underline, highlights as the Marker, and the images the clipboard carries
+  uploaded like a dropped image. Comments are dropped, footnotes follow the text, and the picture of the
+  selection Excel and Word put beside it is no longer pasted instead of the content. The author is told
+  what was left out.
+- The editor's modal has a full-screen switch beside its close button; the choice is remembered in the
+  browser, and at full screen the editor's text column widens.
 - Markdown typing shortcuts at the start of a paragraph: `# ` to `#### ` make a heading, `- `, `* ` or
   `1. ` a list, `> ` a quote, and `---` then Enter a delimiter. In text, `**bold**`, `*italic*`,
   `_italic_` and `` `code` `` format as the closing mark is typed.
@@ -29,8 +38,6 @@ dragging (`docs/PLAN-dragdrop.md`).
 - A block can be moved by dragging its handle (the "⋮⋮" beside it, whose tooltip now says so), with the
   mouse or a finger; a line shows where it will land, the editor scrolls near its edges, and Escape
   cancels. A click on the handle still opens the block's tunes, and "Move up" / "Move down" stay.
-- The editor's modal has a full-screen switch beside its close button; the choice is remembered in the
-  browser, and at full screen the editor's text column widens.
 
 ### Fixed
 

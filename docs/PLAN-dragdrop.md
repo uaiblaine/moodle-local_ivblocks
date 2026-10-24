@@ -209,11 +209,11 @@ S0-S3 done on branch `dragdrop`, committed locally, not pushed.
 Found on the way, outside this plugin:
 
 - mod_flexbook's generator leaves a generated interaction out of `{flexbook}.sequence`, so the editor's
-  list never shows it (uaiblaine/moodle-mod_flexbook#32, open). The scenario puts its interaction in the
-  sequence itself (`behat_local_ivblocks`); drop that step once #32 is the dependency's floor.
+  list never shows it (uaiblaine/moodle-mod_flexbook#32, open). The scenario opens the editor through
+  #4's step "I open the block editor of … in …", which puts the item in the sequence first.
 - mod_flexbook's player templates use Bootstrap 4's `sr-only` (`messagetitle`, `canvas/*`), which Behat's
   deprecated-styles check refuses on 5.x, so no scenario can log in onto the player page there.
 - The flexbook item menu's Edit entry cannot be clicked by WebDriver ("element not interactable")
-  although it is displayed and on top; the scenario opens it by script.
+  although it is displayed and on top; #4's step clicks it by script.
 - Follow-up from D3: two accordions joined by moving the block between them keep their own options in the
   editor.

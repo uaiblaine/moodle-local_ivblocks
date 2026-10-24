@@ -29,6 +29,7 @@ import {translatedToolbox} from 'local_ivblocks/tools/fields';
 import {addFullscreenToggle} from 'local_ivblocks/fullscreen';
 import {addBlockDragging} from 'local_ivblocks/dragdrop';
 import {attachMarkdown} from 'local_ivblocks/markdown';
+import {installPasteCleaner} from 'local_ivblocks/paste';
 
 /**
  * The editor of each open modal form, so a re-render after a validation error replaces the editor
@@ -281,6 +282,12 @@ export default class Blocks extends Base {
             },
         });
         addBlockDragging(editor, holder).catch(Notification.exception);
+
+        // Word and Excel pastes become blocks (docs/PLAN-paste.md); their images upload like a dropped one.
+        installPasteCleaner(holder, editor, {
+            upload: (file) => this.uploadImage(file, draftInput.value, contextInput.value, acceptedTypes),
+            onError: Notification.exception,
+        });
 
         // Markdown shortcuts and paste (docs/PLAN-markdown.md).
         editor.isReady.then(() => attachMarkdown(editor, holder)).catch(Notification.exception);

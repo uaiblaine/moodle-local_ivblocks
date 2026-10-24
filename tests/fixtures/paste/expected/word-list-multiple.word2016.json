@@ -1,0 +1,54 @@
+{
+ "fixture": "word/list-multiple.word2016.html",
+ "source": "word",
+ "html": "<ol type=\"1\"><li>Item1</li><li>Item 2</li></ol><p>Some text</p><ul><li>Bullet 1</li></ul>",
+ "blocks": [
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "numeric"
+    },
+    "items": [
+     {
+      "content": "Item1",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Item 2",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Some text"
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "Bullet 1",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}
