@@ -265,62 +265,83 @@ class Conversion {
     }
 
     /**
-     * Convert top-level block tokens.
+     * A list block.
+     *
+     * @param {Object} token The list token.
+     * @param {Array} found The images met, as their Markdown.
+     */
+    list(token, found) {
+        const items = this.listItems(token, 1, found);
+        const ordered = !!token.ordered;
+        const meta = ordered ? {start: Math.max(1, parseInt(token.start, 10) || 1), counterType: 'numeric'} : {};
+        this.push('list', {style: ordered ? 'ordered' : 'unordered', meta, items});
+    }
+
+    /**
+     * The block of one top-level token; images inside it are collected into `found`.
+     *
+     * @param {Object} token The token.
+     * @param {Array} found The images met, as their Markdown.
+     */
+    block(token, found) {
+        switch (token.type) {
+            case 'space':
+            case 'def':
+                break;
+            case 'heading': {
+                const text = this.inline(token.tokens, found);
+                if (text.trim() !== '') {
+                    this.push('header', {text, level: headerLevel(token.depth)});
+                }
+                break;
+            }
+            case 'list':
+                this.list(token, found);
+                break;
+            case 'blockquote': {
+                const text = this.flatText(token.tokens, found);
+                if (text.trim() !== '') {
+                    this.push('quote', {text, caption: '', alignment: 'left'});
+                }
+                break;
+            }
+            case 'hr':
+                this.push('delimiter', {});
+                break;
+            case 'code':
+                if (token.text.trim() !== '') {
+                    this.push('paragraph', {text: codeHtml(token.text)});
+                }
+                break;
+            default: {
+                // Raw HTML blocks (out of scope) and anything a newer marked adds: their text, escaped.
+                const text = escapeHtml(String(token.text || token.raw || '').trim()).replace(/\n/g, '<br>');
+                if (text !== '') {
+                    this.push('paragraph', {text});
+                }
+            }
+        }
+    }
+
+    /**
+     * Convert top-level block tokens. Paragraphs and tables place their own image launchers; any other
+     * block's images follow it.
      *
      * @param {Array} tokens The lexer's tokens.
      * @returns {Conversion}
      */
     run(tokens) {
         (tokens || []).forEach((token) => {
-            const found = [];
-            switch (token.type) {
-                case 'space':
-                case 'def':
-                    break;
-                case 'heading': {
-                    const text = this.inline(token.tokens, found);
-                    if (text.trim() !== '') {
-                        this.push('header', {text, level: headerLevel(token.depth)});
-                    }
-                    break;
-                }
-                case 'paragraph':
-                case 'text':
-                    this.paragraph(token.tokens || [{type: 'text', text: token.text}]);
-                    return;
-                case 'list': {
-                    const items = this.listItems(token, 1, found);
-                    const ordered = !!token.ordered;
-                    const meta = ordered ? {start: Math.max(1, parseInt(token.start, 10) || 1), counterType: 'numeric'} : {};
-                    this.push('list', {style: ordered ? 'ordered' : 'unordered', meta, items});
-                    break;
-                }
-                case 'blockquote': {
-                    const text = this.flatText(token.tokens, found);
-                    if (text.trim() !== '') {
-                        this.push('quote', {text, caption: '', alignment: 'left'});
-                    }
-                    break;
-                }
-                case 'hr':
-                    this.push('delimiter', {});
-                    break;
-                case 'table':
-                    this.table(token);
-                    return;
-                case 'code':
-                    if (token.text.trim() !== '') {
-                        this.push('paragraph', {text: codeHtml(token.text)});
-                    }
-                    break;
-                default: {
-                    // Raw HTML blocks (out of scope) and anything a newer marked adds: their text, escaped.
-                    const text = escapeHtml(String(token.text || token.raw || '').trim()).replace(/\n/g, '<br>');
-                    if (text !== '') {
-                        this.push('paragraph', {text});
-                    }
-                }
+            if (token.type === 'paragraph' || token.type === 'text') {
+                this.paragraph(token.tokens || [{type: 'text', text: token.text}]);
+                return;
             }
+            if (token.type === 'table') {
+                this.table(token);
+                return;
+            }
+            const found = [];
+            this.block(token, found);
             this.images += found.length;
             found.forEach((markdown) => this.push('moodleimage', {markdown}));
         });

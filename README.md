@@ -41,6 +41,12 @@ In a Flexbook activity, open the interactions editor, add an interaction and cho
 "Block editor". Type text, press Tab or the plus button for the block menu, and paste or pick an
 image to upload it. Saving moves the images from your draft area into the interaction.
 
+Markdown works too. Typed at the start of a paragraph, `# ` makes a heading, `- ` or `1. ` a list,
+`> ` a quote and `---` then Enter a delimiter; `**bold**`, `*italic*` and `` `code` `` format text as
+you type the closing mark. Markdown pasted as plain text becomes blocks, and "Markdown" in the block
+menu converts a longer text or a `.md` file read in your browser. Images are not imported: each one
+becomes a button to choose its file from Moodle files, because an interaction shows only its own files.
+
 
 Privacy
 -------
@@ -52,8 +58,9 @@ and are covered by `mod_flexbook`'s own privacy provider, backup and deletion.
 Third-party libraries
 ---------------------
 
-Editor.js and its official tools are bundled as their published UMD builds, listed in
-`thirdpartylibs.xml` with their versions and licences (Apache-2.0 for the core, MIT for the tools).
+Editor.js and its official tools, and the Markdown parser marked, are bundled as their published UMD
+builds, listed in `thirdpartylibs.xml` with their versions and licences (Apache-2.0 for the Editor.js
+core, MIT for the tools and marked).
 
 
 License

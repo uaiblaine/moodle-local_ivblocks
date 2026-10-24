@@ -111,7 +111,7 @@ that converts; an author who wants a literal `# ` types the space first and the 
   its own (a code editor's `<div><span>` copy). Office or Google Docs HTML, and any HTML with headings,
   lists or tables, is left alone for the other handler or Editor.js. The Markdown code lives in
   `amd/src/markdown.js`; `fbmain.js` gains one call. If the owner prefers one dispatcher, the other
-  session owns it and calls `markdown.js`'s exported `looksLikeMarkdown()` / `insertMarkdown()`.
+  session owns it and calls the exported `isPlainHtml()` and `insertMarkdown()` (`markdown.js`) and `isMarkdown()` (`mdconvert.js`).
 - **D2. Heading levels.** The editor offers H2 to H4. Proposal: `#` and `##` become H2, `###` H3, `####`
   and deeper H4 (clamp), so a typed `## ` gives the H2 an author expects. Alternative: shift by one
   (`#` H2, `##` H3, `###`+ H4).
@@ -149,14 +149,15 @@ Each stage is one local commit with its `amd/build`, a `version.php` bump and a 
 - **M0. Vendor `marked`.** `amd/src/libraries/marked.js` unchanged from the tarball, its
   `thirdpartylibs.xml` entry, its row in `docs/VENDOR.md` (integrity and sha256), and the grunt cap in
   `ci.yml` from 12 to 13 on every job.
-- **M1. Converter and import.** `amd/src/markdown.js`: `toBlocks(text)` (tokens to block data, the
-  caps, the image launchers) and `insertMarkdown(api, text, index)`. The "Markdown" launcher tool
+- **M1. Converter and import.** `amd/src/mdconvert.js`: `tokensToBlocks(tokens, capacity)` (tokens to
+  block data, the caps, the image launchers), with no imports so it runs outside Moodle too;
+  `amd/src/markdown.js`: `insertMarkdown(api, text, index, replace)`. The "Markdown" launcher tool
   (`amd/src/tools/markdownimport.js`) registered in `fbmain.js`; its strings through
   `editor_strings::tool_config()` and both lang files. `tools/moodleimage.js` learns not to open the
   picker when it is created by the converter (D5).
 - **M2. Paste.** The paste handler of D1, in `markdown.js`.
-- **M3. Typing shortcuts.** `amd/src/mdshortcuts.js`, attached from `fbmain.js` once the editor is
-  ready.
+- **M3. Typing shortcuts.** `amd/src/mdshortcuts.js`, attached with the paste handler by
+  `markdown.js`'s `attachMarkdown()`, which `fbmain.js` calls once the editor is ready.
 - **M4. Verification and docs.** README section, CHANGELOG, the browser checks of D7, the fast gates
   (`mdl grunt m502 local/ivblocks`, `mdl ci moodle-local_ivblocks --only phpcs,phpdoc,grunt,mustache,phpunit`).
 
@@ -170,3 +171,37 @@ Each stage is one local commit with its `amd/build`, a `version.php` bump and a 
 - **A `marked` upgrade** can change token shapes: the mapping reads only `type`, `depth`, `ordered`,
   `start`, `items`, `tokens`, `text`, `href`, `header`, `rows` and `lang`, and `docs/VENDOR.md` says to
   re-run the conversion checks after an upgrade.
+
+## 7. Outcome
+
+| Stage | Commit | Evidence |
+|---|---|---|
+| Plan | f62a44d | D1, D3, D5, D7 chosen by the owner; D2, D4, D6 as proposed |
+| M0 marked 18.1.1 | 51baceb | `grunt amd` rebuilt only `libraries/marked`; the 12 other builds byte-identical |
+| M1 converter, import | 3a32950 | `document_test::test_markdown_conversion_is_kept` over real converter output |
+| M2 paste | d7c4584 | standalone page: Markdown and a code editor's copy convert; plain text, a bare URL and Word HTML reach Editor.js |
+| M3 shortcuts | a529342 | standalone page, typed key by key: H2, lists (start 3), quote, delimiter, bold, italic, code |
+
+### Checked in the standalone page
+
+A page loading `amd/build` through RequireJS with Editor.js 2.31.7 and every vendored tool, `core/*`
+stubbed (`core/str` returns the string id, `core/toast` logs), in Chrome:
+
+- Typing, key by key: `## ` then text gives an H2 with the text; `- ` and `3. ` lists; `> ` a quote with
+  the caret in its text, not its caption; `---` Enter a delimiter and a new paragraph; `**bold**`,
+  `_it_`, `` `x<y` `` format, the next character lands outside the element, and the stored text is
+  `<b>bold</b> an <i>it</i>!` with no `&nbsp;`; `snake_case_` and `2 * 3 *` stay as typed.
+- Paste: a full Markdown document gives header, paragraph with bold and link, nested and ordered lists,
+  quote, delimiter, table, code paragraph, and one image launcher with its toast; a code editor's
+  `<div><span>` copy converts; Word HTML, two plain paragraphs and a YouTube URL reach Editor.js;
+  inline-only Markdown is inserted at the caret. 600 headings stop at 500 blocks with the toast.
+- Import launcher: focused on insertion; a 56-row table is cut to 50 rows with the toast; a `.md` file
+  with accents is read through the file input and converted.
+
+### Not checked
+
+- The m502 pass in the real modal form (D7): the stacks mount the v3 session's checkout. To run when
+  the branch is in the mounted checkout or merged: open `/mod/flexbook/interactions.php?id=465`, item 4,
+  Edit; type the shortcuts, paste a Markdown file's text, use "Markdown" in the block menu, save, and
+  check the learner render.
+- Safari and Firefox: the shortcuts rely on `beforeinput` and on the caret rules measured in Chrome.
