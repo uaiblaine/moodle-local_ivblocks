@@ -105,7 +105,10 @@ Editor.js untouched.
 Office HTML only: `urn:schemas-microsoft-com:office:word` or `:excel`, `<meta name=ProgId
 content=Word.Document|Excel.Sheet>`, `class="Mso…"`, `mso-` in a style, or Word for the web's
 `data-contrast`/`OutlineElement` markers (not captured yet: checked in O1). Everything else (web pages, other editors, plain text) keeps
-Editor.js's behaviour. **Owner question Q1**: also take Google Docs and Sheets, LibreOffice and any
+Editor.js's behaviour. The Markdown paste of branch `markdown` (`amd/src/markdown.js`, its own
+capture-phase listener) acts only on `text/plain` whose `text/html` is absent or has no structure and no
+Office or Docs markers, so the two handlers never take the same paste and neither needs to know the other's
+order. **Owner question Q1**: also take Google Docs and Sheets, LibreOffice and any
 HTML table (P6)? The converter is written so a new source is a detection rule plus its quirks.
 
 ### D3. The PNG on Office clipboards is ignored
