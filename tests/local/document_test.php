@@ -112,6 +112,52 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * The blocks the editor's Markdown conversion makes (amd/src/mdconvert.js) are stored as they are: every
+     * field the converter writes survives normalise(), its markup changed only in the cleaner's spelling
+     * (`<br />`, entities), and the render keeps it while raw HTML and a script link stay text.
+     *
+     * tests/fixtures/markdown_conversion.json holds a Markdown text and the blocks the converter made of it
+     * with the vendored marked; the image launcher it holds is never saved by the editor.
+     */
+    public function test_markdown_conversion_is_kept(): void {
+        $this->resetAfterTest();
+        $fixture = json_decode(file_get_contents(dirname(__DIR__) . '/fixtures/markdown_conversion.json'), true);
+        $converted = array_values(array_filter($fixture['blocks'], fn(array $b): bool => $b['type'] !== 'moodleimage'));
+        $stored = document::normalise($this->doc(array_map(fn(array $b): array => [$b['type'], $b['data']], $converted)));
+
+        // The list tool writes an empty `meta` on every item, which the stored document does not keep.
+        $items = function (array $list) use (&$items): array {
+            return array_map(fn(array $item): array => ['content' => $item['content'], 'items' => $items($item['items'])], $list);
+        };
+        // The cleaner writes `<br>` as `<br />` and may spell a character as an entity or not.
+        $canonical = function (array $data): array {
+            array_walk_recursive($data, function (&$value): void {
+                if (is_string($value)) {
+                    $value = html_entity_decode(str_replace('<br />', '<br>', $value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                }
+            });
+            return $data;
+        };
+        $this->assertSame(array_column($converted, 'type'), array_column($stored['blocks'], 'type'));
+        foreach ($converted as $i => $block) {
+            $expected = $block['data'];
+            if ($block['type'] === 'list') {
+                $expected['items'] = $items($expected['items']);
+            }
+            $actual = array_intersect_key($stored['blocks'][$i]['data'], $expected);
+            $this->assertSame($canonical($expected), $canonical($actual), $block['type']);
+        }
+
+        $html = $this->render($stored);
+        $this->assertStringContainsString('<b>bold</b>', $html);
+        $this->assertStringContainsString('<code class="inline-code">code &lt;tag&gt;</code>', $html);
+        $this->assertStringContainsString('<a href="https://moodle.org">a link</a>', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
+        $this->assertStringContainsString('&lt;div onclick=', $html);
+        $this->assertStringNotContainsString('<div onclick', $html);
+    }
+
+    /**
      * Inline markup is cleaned for storage: script, event handlers and javascript links go, while what the
      * editor writes (bold, italic, underline, inline code, links, line breaks and the Marker's highlight)
      * stays, and cleaning a stored document again changes nothing.

@@ -26,6 +26,7 @@ import {getString} from 'core/str';
 import Notification from 'core/notification';
 import {add as addToast} from 'core/toast';
 import {translatedToolbox} from 'local_ivblocks/tools/fields';
+import {attachMarkdown} from 'local_ivblocks/markdown';
 
 /**
  * The editor of each open modal form, so a re-render after a validation error replaces the editor
@@ -167,7 +168,7 @@ export default class Blocks extends Base {
         const contextInput = formElement.querySelector('input[name="contextid"]');
 
         const [EditorJS, Header, List, ImageTool, Quote, Delimiter, Table, Warning, Embed, Marker, InlineCode, Underline,
-            MoodleImage, Accordion, Reveal, FlipCard, ImageAlt, placeholder] = await Promise.all([
+            MoodleImage, Accordion, Reveal, FlipCard, ImageAlt, MarkdownImport, placeholder] = await Promise.all([
             import('local_ivblocks/libraries/editorjs'),
             import('local_ivblocks/libraries/header'),
             import('local_ivblocks/libraries/list'),
@@ -185,6 +186,7 @@ export default class Blocks extends Base {
             import('local_ivblocks/tools/reveal'),
             import('local_ivblocks/tools/flipcard'),
             import('local_ivblocks/tools/imagealt'),
+            import('local_ivblocks/tools/markdownimport'),
             getString('placeholder', 'local_ivblocks'),
         ]);
         const ListTool = classOf(List);
@@ -259,6 +261,8 @@ export default class Blocks extends Base {
                 reveal: ownTool('reveal', Reveal),
                 flipcard: ownTool('flipcard', FlipCard),
                 imageAlt: {'class': classOf(ImageAlt), config: toolConfig.imageAlt || {}},
+                // A launcher like moodleimage: it replaces itself with the blocks of its Markdown and is never saved.
+                markdown: ownTool('markdown', MarkdownImport),
                 // A launcher, not a block type: it replaces itself with an image block and is never saved.
                 moodleimage: {
                     'class': MoodleImageTool,
@@ -273,6 +277,9 @@ export default class Blocks extends Base {
                 },
             },
         });
+
+        // Markdown shortcuts and paste (docs/PLAN-markdown.md).
+        editor.isReady.then(() => attachMarkdown(editor, holder)).catch(Notification.exception);
 
         const known = states.get(form);
         states.set(form, {editor, contentInput});

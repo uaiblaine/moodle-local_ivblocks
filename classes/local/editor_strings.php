@@ -192,6 +192,12 @@ class editor_strings {
                 'frontPlaceholder' => get_string('ed_flipcardfront', 'local_ivblocks'),
                 'backPlaceholder' => get_string('ed_flipcardback', 'local_ivblocks'),
             ],
+            'markdown' => [
+                'title' => get_string('ed_toolmarkdown', 'local_ivblocks'),
+                'placeholder' => get_string('ed_markdownplaceholder', 'local_ivblocks'),
+                'open' => get_string('ed_markdownopen', 'local_ivblocks'),
+                'convert' => get_string('ed_markdownconvert', 'local_ivblocks'),
+            ],
         ];
     }
 }
