@@ -180,7 +180,28 @@ Tiptap is headless, so the UI is ours, in plain JavaScript (no React, which 4.5 
 The spike estimates 12 to 17 agent-days (SPIKE "Effort to parity"). Each stage is a local commit, with
 `[skip ci]` on intermediate pushes. One PR carries the whole port, and its final head runs the pipeline.
 
-## Owner questions
+## Owner answers (2026-10-24)
+
+All five proposals accepted:
+
+1. Release `v0.3-r1` (BETA) from `main` first, after a manual pass on m502. v3 ships as 0.4.0.
+2. The migration keeps an image's "stretched" as a `wide` attribute and drops the rest. Dropped:
+   - image border and background;
+   - quote alignment;
+   - table "stretched";
+   - list counter type;
+   - embed size.
+3. The flip card's back holds blocks, with the new markup of D5.
+4. Extras in v3:
+   - text alignment;
+   - subscript and superscript;
+   - highlight colours.
+
+   The rest of the template's extras are later.
+5. Blocks are inserted through the `/` menu and the `+` handle, with no fixed toolbar except a small one at
+   full screen: undo, redo and Markdown import.
+
+## Owner questions, as asked
 
 1. **Release the Editor.js line first?** `main` (2026102313) has Markdown, Office paste and drag and drop, and
    has no release. Proposal: tag `v0.3-r1` (BETA) from it now, after a short manual pass on m502, so sites get
