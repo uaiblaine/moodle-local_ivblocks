@@ -41,10 +41,10 @@ jobs:
     with:
       runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || '' }}
       moodle-core-branch: MOODLE_503_STABLE
-      # Twelve warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
+      # Thirteen warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
       # (declared in thirdpartylibs.xml, so ESLint ignores it) explicitly, and ESLint reports
       # "File ignored" once per file. The cap equals the number of vendored files: change both together.
-      grunt-max-lint-warnings: 12
+      grunt-max-lint-warnings: 13
       plugin-dependencies: |
         uaiblaine/moodle-mod_interactivevideo,main
         uaiblaine/moodle-mod_flexbook,master
@@ -57,10 +57,10 @@ jobs:
     with:
       runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || '' }}
       moodle-core-branch: MOODLE_502_STABLE
-      # Twelve warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
+      # Thirteen warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
       # (declared in thirdpartylibs.xml, so ESLint ignores it) explicitly, and ESLint reports
       # "File ignored" once per file. The cap equals the number of vendored files: change both together.
-      grunt-max-lint-warnings: 12
+      grunt-max-lint-warnings: 13
       one-db-only: true
       plugin-dependencies: |
         uaiblaine/moodle-mod_interactivevideo,main
@@ -74,10 +74,10 @@ jobs:
     with:
       runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || '' }}
       moodle-core-branch: MOODLE_501_STABLE
-      # Twelve warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
+      # Thirteen warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
       # (declared in thirdpartylibs.xml, so ESLint ignores it) explicitly, and ESLint reports
       # "File ignored" once per file. The cap equals the number of vendored files: change both together.
-      grunt-max-lint-warnings: 12
+      grunt-max-lint-warnings: 13
       one-db-only: true
       plugin-dependencies: |
         uaiblaine/moodle-mod_interactivevideo,main
@@ -91,10 +91,10 @@ jobs:
     with:
       runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || '' }}
       moodle-core-branch: MOODLE_500_STABLE
-      # Twelve warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
+      # Thirteen warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
       # (declared in thirdpartylibs.xml, so ESLint ignores it) explicitly, and ESLint reports
       # "File ignored" once per file. The cap equals the number of vendored files: change both together.
-      grunt-max-lint-warnings: 12
+      grunt-max-lint-warnings: 13
       one-db-only: true
       plugin-dependencies: |
         uaiblaine/moodle-mod_interactivevideo,main
@@ -108,10 +108,10 @@ jobs:
     with:
       runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || '' }}
       moodle-core-branch: MOODLE_405_STABLE
-      # Twelve warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
+      # Thirteen warnings, not ours: core's grunt passes each vendored library in amd/src/libraries/
       # (declared in thirdpartylibs.xml, so ESLint ignores it) explicitly, and ESLint reports
       # "File ignored" once per file. The cap equals the number of vendored files: change both together.
-      grunt-max-lint-warnings: 12
+      grunt-max-lint-warnings: 13
       one-db-only: true
       plugin-dependencies: |
         uaiblaine/moodle-mod_interactivevideo,main

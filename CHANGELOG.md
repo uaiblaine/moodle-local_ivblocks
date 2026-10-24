@@ -29,6 +29,8 @@ Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and f
 
 ### Added
 
+- `marked` 18.1.1 (MIT), a Markdown parser, vendored unchanged as `amd/src/libraries/marked.js` for the
+  Markdown paste and import of `docs/PLAN-markdown.md`; it loads only when a paste or an import needs it.
 - Accordion, reveal and flip card blocks in the learner render: native `<details>` elements that need
   no JavaScript, consecutive panels grouped into one accordion (at most 30, optionally one panel open at
   a time) and consecutive cards into one grid (at most 24). In the block menu: "Accordion panel" (with
