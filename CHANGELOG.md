@@ -4,13 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.2.0 (2026-10-23), BETA
 
-Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and file picker
-(docs/PLAN-v2.md). Nothing has been released yet.
+The first release: the v1 content type and the v2 blocks (accordion, reveal, flip card) with Moodle's
+file picker, after a review against the plugins directory guidelines and Moodle's coding, security,
+privacy and accessibility checklists.
 
 ### Changed
 
+- Upload errors that come back as an error page (a file too large for the web server, an expired session)
+  show the plugin's message instead of the Image tool's generic one.
+- A save in which no block could be kept (for example only images whose files are missing) is refused
+  with a message instead of storing an empty interaction.
+- Embedded videos are framed in a sandbox (scripts, presentation and popups only).
+- The editor's own fields are announced as text boxes, with their names, to screen readers.
+- Every text field of a document is cleaned when it is saved, keeping the Marker's highlight, and a
+  stored document is cleaned again before the editor opens it: a document written without the edit form
+  (mod_flexbook's services) can no longer put script into another author's editor.
+- Code comments reviewed against Moodle's guidance and the code they describe; six that contradicted
+  the code were corrected.
 - The release package carries `LICENSE` beside `COPYING.txt` and English strings only: `lang/pt_br`
   stays in git and reaches sites through AMOS.
 - Requires mod_flexbook 2026102300, which stores a repeated file name in the draft area under a unique
@@ -29,6 +41,8 @@ Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and f
 
 ### Added
 
+- Alternative text for images, in the image block's menu; without one, the caption is the alt text.
+- Each side of a flip card names itself to screen readers ("Front of the card", "Back of the card").
 - Accordion, reveal and flip card blocks in the learner render: native `<details>` elements that need
   no JavaScript, consecutive panels grouped into one accordion (at most 30, optionally one panel open at
   a time) and consecutive cards into one grid (at most 24). In the block menu: "Accordion panel" (with

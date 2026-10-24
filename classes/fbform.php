@@ -35,7 +35,9 @@ class fbform extends \mod_flexbook\form\base_form {
      * Prepare the draft area from the stored document.
      *
      * The document is read from the row, not from the "content" argument the editor's JavaScript
-     * posts: that is the client's copy of the item list and decides nothing.
+     * posts: that is the client's copy of the item list and decides nothing. It is normalised before the
+     * editor sees it, since a row can be written without this form (mod_flexbook's create_interaction and
+     * quick_edit services store `content` as sent) and the editor puts every field back with innerHTML.
      *
      * @return void
      */
@@ -55,6 +57,9 @@ class fbform extends \mod_flexbook\form\base_form {
                 'flexbook_items'
             );
         }
+
+        $decoded = document::decode($stored);
+        $stored = $decoded === null ? '' : document::encode(document::normalise($decoded, (int) $data->contextid, $itemid));
 
         $draftitemid = file_get_submitted_draft_itemid('blocksdraftitemid');
         $data->content = file_prepare_draft_area(
@@ -116,6 +121,11 @@ class fbform extends \mod_flexbook\form\base_form {
             (int) $fromform->contextid,
             (int) $fromform->id
         );
+        if (!$document['blocks']) {
+            // Validation saw blocks, but none survived (an image whose file never reached the area, or blocks
+            // with nothing to show): roll the row back and tell the author, rather than keep an empty document.
+            $transaction->rollback(new \moodle_exception('nokeptblocks', 'local_ivblocks'));
+        }
         $DB->set_field('flexbook_items', 'content', document::encode($document), ['id' => $fromform->id]);
         document::prune_files($document, (int) $fromform->contextid, (int) $fromform->id);
         $transaction->allow_commit();

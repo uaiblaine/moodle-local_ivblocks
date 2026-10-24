@@ -175,6 +175,30 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
+     * A save whose every block is dropped is refused, and the rolled-back transaction leaves no row behind.
+     */
+    public function test_save_with_nothing_kept_is_refused(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        [$flexbook, , $context] = $this->activity();
+        $json = json_encode(['blocks' => [
+            ['type' => 'image', 'data' => ['file' => ['url' => '@@PLUGINFILE@@/never-uploaded.png']]],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => file_get_unused_draft_itemid()])
+        ));
+
+        try {
+            $form->process_dynamic_submission();
+            $this->fail('A save that kept no block was accepted.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('nokeptblocks', $e->errorcode);
+        }
+        $this->assertSame(0, $DB->count_records('flexbook_items', ['annotationid' => $flexbook->id]));
+    }
+
+    /**
      * Opening an existing interaction prepares the document stored in its row, whatever content the
      * modal's arguments carry.
      */
@@ -202,6 +226,37 @@ final class fbform_test extends \advanced_testcase {
         $content = $property->getValue($form)->getElement('content')->getValue();
         $this->assertStringContainsString('Stored text', $content);
         $this->assertStringNotContainsString('Forged text', $content);
+    }
+
+    /**
+     * A row written without the form (mod_flexbook's services store `content` as sent) reaches the editor
+     * cleaned, its highlight kept: the editor puts every field back into the page with innerHTML.
+     */
+    public function test_edit_cleans_a_row_written_without_the_form(): void {
+        $this->resetAfterTest();
+        [$flexbook, $cm, $context] = $this->activity();
+        $item = $this->getDataGenerator()->get_plugin_generator('mod_flexbook')->create_interaction([
+            'flexbookid' => $flexbook->id,
+            'type' => 'blocks',
+            'content' => json_encode(['blocks' => [['type' => 'paragraph', 'data' => [
+                'text' => 'Kept <mark class="cdx-marker">hl</mark><img src="x" onerror="alert(1)">',
+            ]]]]),
+        ]);
+
+        $form = new fbform(null, null, 'post', '', [], true, [
+            'id' => $item->id,
+            'contextid' => $context->id,
+            'annotationid' => $flexbook->id,
+            'cmid' => $cm->id,
+            'type' => 'blocks',
+        ]);
+        $form->set_data_for_dynamic_submission();
+
+        $property = new \ReflectionProperty($form, '_form');
+        $property->setAccessible(true);
+        $content = $property->getValue($form)->getElement('content')->getValue();
+        $this->assertStringContainsString('Kept <mark class=\"cdx-marker\">hl<\/mark>', json_encode(json_decode($content)));
+        $this->assertStringNotContainsString('onerror', $content);
     }
 
     /**
