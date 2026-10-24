@@ -63,8 +63,8 @@ class main extends \ivplugin_richtext\main {
      * Render the stored document for the viewer.
      *
      * Filters run once over the whole rendered HTML, so MathJax, multimedia and glossary links work
-     * across blocks. noclean is safe here because every block value was cleaned or escaped by the
-     * template before format_text() sees it.
+     * across blocks. noclean is safe here because document::export_for_template() cleaned every inline
+     * markup value and the template escaped every other one before format_text() sees them.
      *
      * @param array $arg The arguments, rebuilt from the row by flexbook_output_fragment_getcontent().
      * @return string The content.

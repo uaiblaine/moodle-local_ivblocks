@@ -183,6 +183,10 @@ class editor_strings {
                 'bodyPlaceholder' => get_string('ed_revealbody', 'local_ivblocks'),
                 'defaultLabel' => get_string('revealdefaultlabel', 'local_ivblocks'),
             ],
+            'imageAlt' => [
+                'title' => get_string('ed_imagealt', 'local_ivblocks'),
+                'help' => get_string('ed_imagealthelp', 'local_ivblocks'),
+            ],
             'flipcard' => [
                 'title' => get_string('ed_toolflipcard', 'local_ivblocks'),
                 'frontPlaceholder' => get_string('ed_flipcardfront', 'local_ivblocks'),

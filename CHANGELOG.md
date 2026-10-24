@@ -6,26 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
-Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and file picker
-(docs/PLAN-v2.md). Nothing has been released yet.
-
-### Changed
-
-- The release package carries `LICENSE` beside `COPYING.txt` and English strings only: `lang/pt_br`
-  stays in git and reaches sites through AMOS.
-- Requires mod_flexbook 2026102300, which stores a repeated file name in the draft area under a unique
-  one; the editor no longer renames pasted files itself.
-- A document keeps at most 500 blocks and a list level at most 200 items.
-- The save runs in one transaction, from the interaction's row to the pruning of its files.
-- The editor offers and accepts only the image types the site can store: on Moodle 4.5, which has no webp
-  file type, a webp image is refused with a message instead of being dropped at save. Upload errors show
-  above the edit form.
-- On Moodle 4.5 the editor fills the form row: a static form element there is a flex item that shrank
-  to the editor's minimum width.
-- An image block whose file is a reference to a repository file, not a copy, is dropped at save: the
-  file picker asks for copies only, but that option lives in the browser.
-- A file name that merely contains two dots (`v1..final.png`) is accepted; only a `.` or `..` path
-  segment is refused.
+Version 0.3.0-dev: Markdown in the block editor (`docs/PLAN-markdown.md`).
 
 ### Added
 
@@ -44,6 +25,46 @@ Version 0.2.0-dev: the v1 content type (docs/PLAN-v1.md) and the v2 blocks and f
   with a message.
 - `marked` 18.1.1 (MIT), a Markdown parser, vendored unchanged as `amd/src/libraries/marked.js` for the
   Markdown paste and import of `docs/PLAN-markdown.md`; it loads only when a paste or an import needs it.
+
+## 0.2.0 (2026-10-23), BETA
+
+The first release: the v1 content type and the v2 blocks (accordion, reveal, flip card) with Moodle's
+file picker, after a review against the plugins directory guidelines and Moodle's coding, security,
+privacy and accessibility checklists.
+
+### Changed
+
+- Upload errors that come back as an error page (a file too large for the web server, an expired session)
+  show the plugin's message instead of the Image tool's generic one.
+- A save in which no block could be kept (for example only images whose files are missing) is refused
+  with a message instead of storing an empty interaction.
+- Embedded videos are framed in a sandbox (scripts, presentation and popups only).
+- The editor's own fields are announced as text boxes, with their names, to screen readers.
+- Every text field of a document is cleaned when it is saved, keeping the Marker's highlight, and a
+  stored document is cleaned again before the editor opens it: a document written without the edit form
+  (mod_flexbook's services) can no longer put script into another author's editor.
+- Code comments reviewed against Moodle's guidance and the code they describe; six that contradicted
+  the code were corrected.
+- The release package carries `LICENSE` beside `COPYING.txt` and English strings only: `lang/pt_br`
+  stays in git and reaches sites through AMOS.
+- Requires mod_flexbook 2026102300, which stores a repeated file name in the draft area under a unique
+  one; the editor no longer renames pasted files itself.
+- A document keeps at most 500 blocks and a list level at most 200 items.
+- The save runs in one transaction, from the interaction's row to the pruning of its files.
+- The editor offers and accepts only the image types the site can store: on Moodle 4.5, which has no webp
+  file type, a webp image is refused with a message instead of being dropped at save. Upload errors show
+  above the edit form.
+- On Moodle 4.5 the editor fills the form row: a static form element there is a flex item that shrank
+  to the editor's minimum width.
+- An image block whose file is a reference to a repository file, not a copy, is dropped at save: the
+  file picker asks for copies only, but that option lives in the browser.
+- A file name that merely contains two dots (`v1..final.png`) is accepted; only a `.` or `..` path
+  segment is refused.
+
+### Added
+
+- Alternative text for images, in the image block's menu; without one, the caption is the alt text.
+- Each side of a flip card names itself to screen readers ("Front of the card", "Back of the card").
 - Accordion, reveal and flip card blocks in the learner render: native `<details>` elements that need
   no JavaScript, consecutive panels grouped into one accordion (at most 30, optionally one panel open at
   a time) and consecutive cards into one grid (at most 24). In the block menu: "Accordion panel" (with

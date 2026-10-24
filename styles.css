@@ -6,8 +6,8 @@
     background-color: var(--bs-body-bg, #fff);
 }
 
-/* Moodle 4.5 lays a static form element out as a flex item that shrinks to its content, so the editor
-   stayed at its minimum width there; the element holding it takes the whole row, as on 5.x. */
+/* Moodle 4.5 lays a static form element out as a flex item that shrinks to its content, which leaves the
+   editor at its minimum width; the element holding it takes the whole row, as on 5.x. */
 .felement > .form-control-static:has(> .local-ivblocks-editor) {
     flex: 1 1 100%;
 }
@@ -308,4 +308,17 @@
     .local-ivblocks-content .local-ivblocks-flipcard-face {
         transition: none;
     }
+}
+
+/* Text for screen readers only, on every supported Moodle: Bootstrap 4 calls it sr-only and 5 visually-hidden. */
+.local-ivblocks-content .local-ivblocks-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }

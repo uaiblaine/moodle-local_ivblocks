@@ -87,7 +87,7 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * Every v1 block type survives normalisation; unknown and raw blocks do not.
+     * Every block type of the vendored Editor.js tools survives normalisation; unknown and raw blocks do not.
      */
     public function test_known_blocks_survive_and_others_drop(): void {
         $doc = document::normalise($this->doc([
@@ -113,8 +113,8 @@ final class document_test extends \advanced_testcase {
 
     /**
      * The blocks the editor's Markdown conversion makes (amd/src/mdconvert.js) are stored as they are: every
-     * field the converter writes survives normalise() unchanged, and the render keeps their inline markup
-     * while raw HTML and a script link stay text.
+     * field the converter writes survives normalise(), its markup changed only in the cleaner's spelling
+     * (`<br />`, entities), and the render keeps it while raw HTML and a script link stay text.
      *
      * tests/fixtures/markdown_conversion.json holds a Markdown text and the blocks the converter made of it
      * with the vendored marked; the image launcher it holds is never saved by the editor.
@@ -129,13 +129,23 @@ final class document_test extends \advanced_testcase {
         $items = function (array $list) use (&$items): array {
             return array_map(fn(array $item): array => ['content' => $item['content'], 'items' => $items($item['items'])], $list);
         };
+        // The cleaner writes `<br>` as `<br />` and may spell a character as an entity or not.
+        $canonical = function (array $data): array {
+            array_walk_recursive($data, function (&$value): void {
+                if (is_string($value)) {
+                    $value = html_entity_decode(str_replace('<br />', '<br>', $value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                }
+            });
+            return $data;
+        };
         $this->assertSame(array_column($converted, 'type'), array_column($stored['blocks'], 'type'));
         foreach ($converted as $i => $block) {
             $expected = $block['data'];
             if ($block['type'] === 'list') {
                 $expected['items'] = $items($expected['items']);
             }
-            $this->assertSame($expected, array_intersect_key($stored['blocks'][$i]['data'], $expected), $block['type']);
+            $actual = array_intersect_key($stored['blocks'][$i]['data'], $expected);
+            $this->assertSame($canonical($expected), $canonical($actual), $block['type']);
         }
 
         $html = $this->render($stored);
@@ -145,6 +155,59 @@ final class document_test extends \advanced_testcase {
         $this->assertStringNotContainsString('javascript:', $html);
         $this->assertStringContainsString('&lt;div onclick=', $html);
         $this->assertStringNotContainsString('<div onclick', $html);
+    }
+
+    /**
+     * Inline markup is cleaned for storage: script, event handlers and javascript links go, while what the
+     * editor writes (bold, italic, underline, inline code, links, line breaks and the Marker's highlight)
+     * stays, and cleaning a stored document again changes nothing.
+     */
+    public function test_stored_markup_is_cleaned(): void {
+        $hostile = '<b>b</b> <i>i</i> <u class="cdx-underline">u</u> <code class="inline-code">c</code>'
+            . ' <mark class="cdx-marker">hl</mark> <a href="https://moodle.org/">l</a> a<br>b'
+            . '<img src="x" onerror="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)">j</a>';
+        $doc = document::normalise($this->doc([
+            ['paragraph', ['text' => $hostile]],
+            ['accordion', ['title' => 'T<img src=x onerror=alert(4)>', 'body' => $hostile]],
+            ['table', ['content' => [[$hostile]]]],
+            ['list', ['style' => 'unordered', 'items' => [['content' => $hostile, 'items' => []]]]],
+        ]));
+        $json = document::encode($doc);
+        foreach (['onerror', '<script', 'javascript:'] as $needle) {
+            $this->assertStringNotContainsString($needle, $json);
+        }
+        $kept = ['<b>b</b>', '<i>i</i>', '<u class="cdx-underline">u</u>', '<code class="inline-code">c</code>',
+            '<mark class="cdx-marker">hl</mark>', 'href="https://moodle.org/"', 'a<br />b'];
+        foreach ($kept as $markup) {
+            $this->assertStringContainsString($markup, $doc['blocks'][0]['data']['text']);
+        }
+        $this->assertSame($doc, document::normalise($doc), 'Cleaning a stored document again changes nothing.');
+    }
+
+    /**
+     * An image keeps its alternative text from the tune as escaped plain text, capped, and only an image
+     * keeps a tune; the page uses it as the alt and falls back to the caption without one.
+     */
+    public function test_image_alternative_text(): void {
+        $image = fn(array $tunes, string $caption = ''): array => [
+            'id' => 'i', 'type' => 'image', 'tunes' => $tunes,
+            'data' => ['file' => ['url' => '@@PLUGINFILE@@/a.png'], 'caption' => $caption],
+        ];
+        $doc = document::normalise(['blocks' => [
+            $image(['imageAlt' => ['text' => '<b>Logo</b> &amp; "x"']]),
+            $image(['imageAlt' => ['text' => str_repeat('é', 300)]]),
+            $image([], 'The caption'),
+            ['type' => 'paragraph', 'tunes' => ['imageAlt' => ['text' => 'no']], 'data' => ['text' => 'p']],
+        ]]);
+        $this->assertSame(['imageAlt' => ['text' => 'Logo &amp; &quot;x&quot;']], $doc['blocks'][0]['tunes']);
+        $this->assertSame(str_repeat('é', document::IMAGE_ALT_MAX), $doc['blocks'][1]['tunes']['imageAlt']['text']);
+        $this->assertArrayNotHasKey('tunes', $doc['blocks'][2]);
+        $this->assertArrayNotHasKey('tunes', $doc['blocks'][3]);
+        $this->assertSame($doc, document::normalise($doc), 'Normalising a stored alternative text changes nothing.');
+
+        $html = $this->render($doc);
+        $this->assertStringContainsString('alt="Logo &amp; &quot;x&quot;"', $html);
+        $this->assertStringContainsString('alt="The caption"', $html);
     }
 
     /**
@@ -393,9 +456,9 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * The v2 blocks keep their fields; an empty title, answer, front or back drops the block, and the reveal
-     * label is text: its tags dropped, trimmed to REVEAL_LABEL_MAX characters and stored escaped, so a second
-     * normalisation (the one export_for_template() runs) keeps it as it is.
+     * The accordion, reveal and flip card blocks keep their fields; an empty title, answer, front or back
+     * drops the block, and the reveal label is text: its tags dropped, trimmed to REVEAL_LABEL_MAX characters
+     * and stored escaped, so a second normalisation (the one export_for_template() runs) keeps it as it is.
      */
     public function test_v2_block_rules(): void {
         $panel = $this->one('accordion', ['title' => 'T', 'open' => 1, 'exclusive' => true, 'extra' => 'x']);
@@ -507,12 +570,16 @@ final class document_test extends \advanced_testcase {
         $html = $this->render($this->doc([$card('One'), $card('Two'), ['paragraph', ['text' => 'p']], $card('Three')]));
         $html = preg_replace('/>\s+</', '><', $html);
 
+        // Each face names its side to a screen reader, since the button's name changes when the card turns.
+        $front = '<span class="local-ivblocks-sr">' . get_string('ed_flipcardfront', 'local_ivblocks') . ': </span>';
+        $back = '<span class="local-ivblocks-sr">' . get_string('ed_flipcardback', 'local_ivblocks') . ': </span>';
         $this->assertSame(2, substr_count($html, '<div class="local-ivblocks-flipcards">'));
         $this->assertStringContainsString(
             '<div class="local-ivblocks-flipcards"><details class="local-ivblocks-flipcard">'
                 . '<summary class="local-ivblocks-flipcard-card">'
-                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front"><span>One</span></span>'
-                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back"><span>Back of One</span></span>'
+                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front"><span>' . $front . 'One</span></span>'
+                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back"><span>' . $back
+                . 'Back of One</span></span>'
                 . '</summary></details><details class="local-ivblocks-flipcard">',
             $html
         );

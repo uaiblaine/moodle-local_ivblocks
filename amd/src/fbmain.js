@@ -168,7 +168,7 @@ export default class Blocks extends Base {
         const contextInput = formElement.querySelector('input[name="contextid"]');
 
         const [EditorJS, Header, List, ImageTool, Quote, Delimiter, Table, Warning, Embed, Marker, InlineCode, Underline,
-            MoodleImage, Accordion, Reveal, FlipCard, MarkdownImport, placeholder] = await Promise.all([
+            MoodleImage, Accordion, Reveal, FlipCard, ImageAlt, MarkdownImport, placeholder] = await Promise.all([
             import('local_ivblocks/libraries/editorjs'),
             import('local_ivblocks/libraries/header'),
             import('local_ivblocks/libraries/list'),
@@ -185,6 +185,7 @@ export default class Blocks extends Base {
             import('local_ivblocks/tools/accordion'),
             import('local_ivblocks/tools/reveal'),
             import('local_ivblocks/tools/flipcard'),
+            import('local_ivblocks/tools/imagealt'),
             import('local_ivblocks/tools/markdownimport'),
             getString('placeholder', 'local_ivblocks'),
         ]);
@@ -205,7 +206,7 @@ export default class Blocks extends Base {
             return {'class': ToolClass, toolbox: translatedToolbox(config, ToolClass.toolbox), config};
         };
 
-        // The block types must match \local_ivblocks\local\document::normalise(): a tool registered here
+        // The block types must match \local_ivblocks\local\document::normalise_data(): a tool registered here
         // without a case there offers a block that every save drops.
         const editor = new (classOf(EditorJS))({
             holder,
@@ -228,6 +229,7 @@ export default class Blocks extends Base {
                 },
                 image: {
                     'class': classOf(ImageTool),
+                    tunes: ['imageAlt'],
                     config: {
                         types: acceptedTypes.join(', '),
                         uploader: {
@@ -258,6 +260,7 @@ export default class Blocks extends Base {
                 accordion: ownTool('accordion', Accordion),
                 reveal: ownTool('reveal', Reveal),
                 flipcard: ownTool('flipcard', FlipCard),
+                imageAlt: {'class': classOf(ImageAlt), config: toolConfig.imageAlt || {}},
                 // A launcher like moodleimage: it replaces itself with the blocks of its Markdown and is never saved.
                 markdown: ownTool('markdown', MarkdownImport),
                 // A launcher, not a block type: it replaces itself with an image block and is never saved.
@@ -324,14 +327,16 @@ export default class Blocks extends Base {
             return {success: 0};
         }
         const body = new FormData();
-        // Mod_flexbook 2026102300 stores a repeated name under a unique one and says which in `filename`.
+        // A pasted image may have no name, so the fallback repeats: mod_flexbook's draft upload (2026102300,
+        // the version.php dependency) stores a repeated name under an unused one.
         body.append('file', file, file.name || 'image.png');
         body.append('sesskey', M.cfg.sesskey);
         body.append('contextid', contextid);
         body.append('draftitemid', draftitemid);
         const response = await fetch(`${M.cfg.wwwroot}/mod/flexbook/draftupload.php`, {method: 'POST', body});
-        const result = await response.json();
-        if (!response.ok || result.error) {
+        // A server or proxy error page (a 413 for a large file, a login redirect) is not JSON.
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.error || !result.url) {
             await showError(getString('imageuploadfailed', 'local_ivblocks', escapeHtml(String(result.error || response.status))));
             return {success: 0};
         }
