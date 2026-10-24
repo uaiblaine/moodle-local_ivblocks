@@ -1,0 +1,23 @@
+{
+ "fixture": "word/page-break.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "foo"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "bar"
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

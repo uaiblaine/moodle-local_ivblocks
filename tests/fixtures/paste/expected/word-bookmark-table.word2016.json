@@ -1,0 +1,42 @@
+{
+ "fixture": "word/bookmark-table.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Bookmark on table"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "text"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Bookmarks in cells"
+   }
+  },
+  {
+   "type": "table",
+   "data": {
+    "withHeadings": false,
+    "stretched": false,
+    "content": [
+     [
+      "Before text in cell",
+      "On text in cell"
+     ]
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

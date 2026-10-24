@@ -1,0 +1,40 @@
+{
+ "fixture": "word/table-cell-properties.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "table",
+   "data": {
+    "withHeadings": true,
+    "stretched": false,
+    "content": [
+     [
+      "Project Phase",
+      "Deadline",
+      "Status"
+     ],
+     [
+      "Phase 1: Market research",
+      "<mark class=\"cdx-marker\">2019-10-15</mark>",
+      "✓"
+     ],
+     [
+      "Phase 2: Editor features implementation",
+      "2019-10-20",
+      "✓"
+     ],
+     [
+      "Phase 3: Rollout to Production",
+      "2019-10-22",
+      "✓"
+     ]
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

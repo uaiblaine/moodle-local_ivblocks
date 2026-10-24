@@ -1,0 +1,17 @@
+{
+ "fixture": "word/basic-styles-strikethrough-ending-text.safari.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Text incorrect"
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

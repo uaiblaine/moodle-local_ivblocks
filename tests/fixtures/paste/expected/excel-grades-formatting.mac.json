@@ -1,0 +1,44 @@
+{
+ "fixture": "excel/grades-formatting.mac.json",
+ "source": "excel",
+ "blocks": [
+  {
+   "type": "table",
+   "data": {
+    "withHeadings": true,
+    "stretched": false,
+    "content": [
+     [
+      "Aluno",
+      "Nota",
+      "Data",
+      "Observação"
+     ],
+     [
+      "Ana Souza",
+      "010",
+      "12/03/2026",
+      "<i>Ótima</i>"
+     ],
+     [
+      "Bruno &lt;Lima&gt; &amp; Cia",
+      "007",
+      "13/03/2026",
+      ""
+     ],
+     [
+      "<u class=\"cdx-underline\">Carla</u>",
+      "008",
+      "14/03/2026",
+      "Revisar o item 3"
+     ]
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

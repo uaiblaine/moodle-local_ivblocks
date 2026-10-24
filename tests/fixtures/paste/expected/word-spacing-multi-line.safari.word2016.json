@@ -1,0 +1,29 @@
+{
+ "fixture": "word/spacing-multi-line.safari.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "2Foo 3Bar4"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "03"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "21"
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

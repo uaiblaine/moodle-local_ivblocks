@@ -1,0 +1,246 @@
+{
+ "fixture": "word/list-resume-template.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "header",
+   "data": {
+    "text": "Your Name",
+    "level": 2
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Address, City, ST ZIP Code | Telephone | Email"
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Objective",
+    "level": 2
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "To get started right away, just click any placeholder text (such as this) and start typing to replace it with your own."
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Education",
+    "level": 2
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Degree | Date Earned | School",
+    "level": 3
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "Major: Click here to enter text",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Minor: Click here to enter text",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Related coursework: Click here to enter text",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Degree | Date Earned | School",
+    "level": 3
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "Major: Click here to enter text",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Minor: Click here to enter text",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Related coursework: Click here to enter text",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Skills &amp; Abilities",
+    "level": 2
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Management",
+    "level": 3
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "Think a document that looks this good has to be difficult to format? Think again! To easily apply any text formatting you see in this document with just a click, on the Home tab of the ribbon, check out Styles.",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Sales",
+    "level": 3
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "Some of the sample text in this document indicates the name of the style applied, so that you can easily apply the same formatting again. For example, this is the List Bullet style.",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Communication",
+    "level": 3
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "You delivered that big presentation to rave reviews. Don’t be shy about it now! This is the place to show how well you work and play with others.",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Leadership",
+    "level": 3
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "Are you president of your fraternity, head of the condo board, or a team lead for your favorite charity? You’re a natural leader—tell it like it is!",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Experience",
+    "level": 2
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Job Title | Company | Dates From - To",
+    "level": 3
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "This is the place for a brief summary of your key responsibilities and most stellar accomplishments.",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "Job Title | Company | Dates From - To",
+    "level": 3
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "This is the place for a brief summary of your key responsibilities and most stellar accomplishments.",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

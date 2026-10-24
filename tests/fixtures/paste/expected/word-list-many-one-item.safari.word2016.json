@@ -1,0 +1,203 @@
+{
+ "fixture": "word/list-many-one-item.safari.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "numeric"
+    },
+    "items": [
+     {
+      "content": "A",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "numeric"
+    },
+    "items": [
+     {
+      "content": "B",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "upper-roman"
+    },
+    "items": [
+     {
+      "content": "C",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "upper-alpha"
+    },
+    "items": [
+     {
+      "content": "D",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "lower-alpha"
+    },
+    "items": [
+     {
+      "content": "E",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "lower-alpha"
+    },
+    "items": [
+     {
+      "content": "F",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "lower-roman"
+    },
+    "items": [
+     {
+      "content": "G",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "H",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "I",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "J",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "k",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "numeric"
+    },
+    "items": [
+     {
+      "content": "h1",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

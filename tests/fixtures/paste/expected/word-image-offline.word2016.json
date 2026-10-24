@@ -1,0 +1,49 @@
+{
+ "fixture": "word/image-offline.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "This word contains some pictures:"
+   }
+  },
+  {
+   "type": "image",
+   "data": {
+    "file": {
+     "url": ""
+    },
+    "caption": "",
+    "withBorder": false,
+    "withBackground": false,
+    "stretched": false
+   },
+   "source": {
+    "kind": "rtf",
+    "index": 0
+   }
+  },
+  {
+   "type": "image",
+   "data": {
+    "file": {
+     "url": ""
+    },
+    "caption": "",
+    "withBorder": false,
+    "withBackground": false,
+    "stretched": false
+   },
+   "source": {
+    "kind": "rtf",
+    "index": 1
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

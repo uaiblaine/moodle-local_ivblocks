@@ -1,0 +1,61 @@
+{
+ "fixture": "word/list-nested.safari.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "numeric"
+    },
+    "items": [
+     {
+      "content": "A1",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "B1",
+      "meta": {},
+      "items": [
+       {
+        "content": "C2",
+        "meta": {},
+        "items": [
+         {
+          "content": "D4",
+          "meta": {},
+          "items": []
+         }
+        ]
+       },
+       {
+        "content": "E2",
+        "meta": {},
+        "items": [
+         {
+          "content": "F3",
+          "meta": {},
+          "items": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "content": "G1",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

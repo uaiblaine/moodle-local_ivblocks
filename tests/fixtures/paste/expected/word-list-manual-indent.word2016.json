@@ -1,0 +1,40 @@
+{
+ "fixture": "word/list-manual-indent.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "numeric"
+    },
+    "items": [
+     {
+      "content": "Aaa",
+      "meta": {},
+      "items": [
+       {
+        "content": "Bbb",
+        "meta": {},
+        "items": [
+         {
+          "content": "Ccc",
+          "meta": {},
+          "items": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

@@ -27,6 +27,7 @@ import Notification from 'core/notification';
 import {add as addToast} from 'core/toast';
 import {translatedToolbox} from 'local_ivblocks/tools/fields';
 import {addFullscreenToggle} from 'local_ivblocks/fullscreen';
+import {installPasteCleaner} from 'local_ivblocks/paste';
 
 /**
  * The editor of each open modal form, so a re-render after a validation error replaces the editor
@@ -274,6 +275,12 @@ export default class Blocks extends Base {
                     },
                 },
             },
+        });
+
+        // Word and Excel pastes become blocks (docs/PLAN-paste.md); their images upload like a dropped one.
+        installPasteCleaner(holder, editor, {
+            upload: (file) => this.uploadImage(file, draftInput.value, contextInput.value, acceptedTypes),
+            onError: Notification.exception,
         });
 
         const known = states.get(form);

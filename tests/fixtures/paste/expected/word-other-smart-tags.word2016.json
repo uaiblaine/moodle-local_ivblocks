@@ -1,0 +1,197 @@
+{
+ "fixture": "word/other-smart-tags.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<b>A/K:</b>"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<b>T ID: 1</b>"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<b>ID 1 –adXY</b>"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "M for F Der Transactions with XXXX SYXE dated 06th March 2013"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Type of Entity: XXXX company"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Jurisdiction: Germany"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<b>C: </b>Addendum covering"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "One-Way: Two Way"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Go: German"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Sub: N/A"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Ind: zero"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Thresholds: R: zero"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Co: zero"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Minimum Transfer Amount: R: EUR1million"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Counterparty: EUR1million"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Rounding: R: EUR1million"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Co: EUR1million"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "M re to EUR 2,000 (and rounding to EUR 1,000) if either party's rating falls below C/C2"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<b>El 2-day C: </b>Yes"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<b>ID 1 –addfSE</b>"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "M A for F D Transactions with XXXX SETXY dated 06th March 2013"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Type of Entity: XXX company"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Jurisdiction: Germany"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<b>ID 1 – fSETXX</b>"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Master Agreement for Financial Derivatives Transactions with XXXX STXY dated 06th March 2013"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Type of Entity: XXX company"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Jurisdiction: Germany"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<b>GID XXXXX –adE</b>"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Master Agreement for Financial Derivatives Transactions with XYZ COMPANY SE dated 06th March 2013"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Type of Entity: XXXYYY company"
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Jurisdiction: Germany"
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

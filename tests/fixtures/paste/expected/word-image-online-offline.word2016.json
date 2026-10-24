@@ -1,0 +1,77 @@
+{
+ "fixture": "word/image-online-offline.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Kitty from internet:"
+   }
+  },
+  {
+   "type": "image",
+   "data": {
+    "file": {
+     "url": ""
+    },
+    "caption": "",
+    "withBorder": false,
+    "withBackground": false,
+    "stretched": false
+   },
+   "source": {
+    "kind": "rtf",
+    "index": 0
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "My drawing:"
+   }
+  },
+  {
+   "type": "image",
+   "data": {
+    "file": {
+     "url": ""
+    },
+    "caption": "",
+    "withBorder": false,
+    "withBackground": false,
+    "stretched": false
+   },
+   "source": {
+    "kind": "rtf",
+    "index": 1
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "hehehehe :D"
+   }
+  },
+  {
+   "type": "image",
+   "data": {
+    "file": {
+     "url": ""
+    },
+    "caption": "",
+    "withBorder": false,
+    "withBackground": false,
+    "stretched": false
+   },
+   "source": {
+    "kind": "rtf",
+    "index": 2
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "fixture": "word/image-alternative-text.word2016.html",
+ "source": "word",
+ "blocks": [],
+ "notices": {
+  "imagesSkipped": 1,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

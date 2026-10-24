@@ -1,0 +1,62 @@
+{
+ "fixture": "excel/merged-breaks-link.mac.json",
+ "source": "excel",
+ "blocks": [
+  {
+   "type": "table",
+   "data": {
+    "withHeadings": false,
+    "stretched": false,
+    "content": [
+     [
+      "<a href=\"https://moodle.org/\"><u class=\"cdx-underline\">moodle.org</u></a>",
+      "",
+      "",
+      ""
+     ],
+     [
+      "<b>Tópico</b>",
+      "<b>Horas</b>",
+      "<b>Responsável</b>",
+      "<b>Link</b>"
+     ],
+     [
+      "Introdução",
+      "2",
+      "Ana",
+      ""
+     ],
+     [
+      "Prática<br>em laboratório",
+      "4",
+      "Bruno",
+      ""
+     ],
+     [
+      "Avaliação",
+      "1",
+      "Carla",
+      ""
+     ],
+     [
+      "",
+      "1,5",
+      "Davi",
+      ""
+     ],
+     [
+      "Total",
+      "8,5",
+      "",
+      ""
+     ]
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

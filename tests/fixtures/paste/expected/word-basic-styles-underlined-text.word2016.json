@@ -1,0 +1,17 @@
+{
+ "fixture": "word/basic-styles-underlined-text.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "<u class=\"cdx-underline\">Whole text underlined</u>"
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

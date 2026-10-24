@@ -25,6 +25,22 @@ the first block through a synthetic paste event. <code>?cleaner=0</code> measure
 <div id="holder"></div>
 <h2>Saved blocks</h2>
 <div id="log"></div>
+<script type="importmap">
+{"imports": {
+    "local_ivblocks/paste": "../../../amd/src/paste.js",
+    "local_ivblocks/paste/convert": "../../../amd/src/paste/convert.js",
+    "local_ivblocks/paste/inline": "../../../amd/src/paste/inline.js",
+    "local_ivblocks/paste/rtf": "../../../amd/src/paste/rtf.js",
+    "local_ivblocks/paste/styles": "../../../amd/src/paste/styles.js",
+    "local_ivblocks/paste/table": "../../../amd/src/paste/table.js",
+    "local_ivblocks/tools/fields": "../../../amd/src/tools/fields.js",
+    "local_ivblocks/tools/imagealt": "../../../amd/src/tools/imagealt.js",
+    "core/modal_save_cancel": "./stubs/core.js",
+    "core/modal_events": "./stubs/core.js",
+    "core/str": "./stubs/core.js",
+    "core/toast": "./stubs/core.js"
+}}
+</script>
 <script>
 // Each vendored build is a UMD bundle ending in define(factory): capture the factory's value.
 window.loadUmd = (src) => new Promise((resolve, reject) => {
@@ -54,7 +70,8 @@ const libs = {};
 for (const name of names) {
     libs[name] = classOf(await window.loadUmd(LIB + name + '.js'));
 }
-const paste = useCleaner ? await import('../../../amd/src/paste.js').catch(() => null) : null;
+const paste = useCleaner ? await import('local_ivblocks/paste') : null;
+const ImageAlt = (await import('local_ivblocks/tools/imagealt')).default;
 const ListTool = libs.list;
 const uploads = [];
 
@@ -68,6 +85,7 @@ const tools = {
     },
     image: {
         'class': libs.image,
+        tunes: ['imageAlt'],
         config: {
             types: 'image/png, image/jpeg, image/gif, image/webp',
             uploader: {
@@ -87,6 +105,7 @@ const tools = {
     marker: {'class': libs.marker},
     inlineCode: {'class': libs.inlinecode},
     underline: {'class': libs.underline},
+    imageAlt: {'class': ImageAlt},
 };
 
 const holder = document.getElementById('holder');
@@ -108,7 +127,8 @@ const newEditor = async() => {
         paste.installPasteCleaner(holder, editor, {
             tools: Object.keys(tools).concat(['paragraph']),
             upload: (file) => tools.image.config.uploader.uploadByFile(file),
-            notify: (key, a) => notices.push({key, a}),
+            notify: (list) => notices.push(...list),
+            onError: (e) => notices.push({error: String(e && e.stack || e)}),
         });
     }
 };
@@ -167,10 +187,22 @@ window.measure = async(path, options = {}) => {
     target.focus();
     const event = new ClipboardEvent('paste', {clipboardData: transfer, bubbles: true, cancelable: true});
     target.dispatchEvent(event);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, options.wait || 400));
     const saved = await editor.save();
     return {fixture: path, blocks: saved.blocks.map(({type, data, tunes}) => (tunes ? {type, data, tunes} : {type, data})),
         uploads: uploads.slice(), notices: notices.slice()};
+};
+
+/**
+ * What the converter alone returns for a fixture, as the Behat regression compares it.
+ *
+ * @param {string} path The fixture path.
+ * @returns {Promise<Object>}
+ */
+window.convertFixture = async(path) => {
+    const data = await loadFixture(path);
+    const result = paste.convert(data['text/html'], {rtf: data['text/rtf'] || ''});
+    return {blocks: result.blocks, notices: result.notices};
 };
 
 window.measureAll = async(paths, options) => {

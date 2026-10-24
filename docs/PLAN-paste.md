@@ -29,6 +29,29 @@ fidelity, never security.
   - Word itself is not installed here and no Windows machine was available, so **no Word payload was
     captured in this session**; the CKEditor captures are real Word output, and the owner can add
     their own with the harness (owner step O1).
+- **P1–P4 (converter and editor)**: done in one pass, because the four share one walk of the document:
+  `amd/src/paste.js` (listener, target modes, image upload, insertion, toast), `amd/src/paste/convert.js`
+  (detection, Word structures, lists, notes, degrading, inline lines), `inline.js` (formatting runs),
+  `styles.js` (style attributes, `@list` rules, Excel classes), `table.js`, `rtf.js`; `fbmain.js` gains an
+  import and one call. Every fixture converts as the decisions say (`tests/fixtures/paste/expected/`).
+  Findings and departures:
+  - **Word's paragraph-style classes are not read as formatting**, only Excel's cell classes: Word's
+    `p.MsoQuote {font-style:italic}` would italicise every quote, and a block already shows its style.
+  - **Word underlines a link through an `MsoHyperlink` span**; that underline is the link's look and is
+    not kept as the author's underline.
+  - **RTF control words are stripped before nested groups**: `\bliptag-255728568{\*\blipuid …}89504e47`
+    read the PNG signature's digits as the tag's parameter once the group was gone, and every picture
+    came out one hex digit short (measured: the PNGs did not decode; after the fix both fixtures' pictures
+    decode, 64×64 PNGs and a 200×305 JPEG).
+  - A sublist Word keeps as a *different* list (`l0` inside `l1`, `list-continuation-after-different-list`)
+    stays its own List block after the parent list: nesting it would need Word's indentation, which is
+    not reliable across payloads.
+  - Safari's payload of Word for the Mac drops some spaces between runs (`<b>bold</b>and`); the payload
+    itself has no space there, so neither has the result.
+  - `blob:` images live only in the page that received the paste; in the fixtures they are dead, so those
+    fixtures show the skip path (images counted and reported).
+  - Until v3 installs a listener on its nested editors, a Word paste inside a nested editor is handled by
+    the parent's listener as an inline paste (lines at the caret), never as blocks of the parent.
 - **Baseline** (Editor.js 2.31.7 as configured today, `docs/paste/baseline-2026-10-23.json`): measured in
   the harness in Chrome 152 and confirmed on m502 (item 4, three fixtures pasted into the open modal,
   same blocks, cancelled without saving).
@@ -292,11 +315,13 @@ worktree; a manual pass on m502 waits for the owner to choose a moment to check 
   will not grant itself one).
 - **O2**: when to take m502 for the manual pass.
 
-## Owner questions
+## Owner decisions (2026-10-23)
 
-- **Q1** Only Word and Excel now, or Google Docs/Sheets, LibreOffice and any HTML table too (P6)?
-- **Q2** Highlight → Marker, or drop it?
-- **Q3** Headings shifted one level (Heading 1 → H2, Heading 2 → H3, 3+ → H4), or clamped?
-- **Q4** Over 50 rows: split into several tables, or keep 50 and warn?
-- **Q5** Comments dropped and footnotes kept at the end: agreed?
-- **Q6** Tracked changes: accept insertions and drop deletions?
+The plan was approved with the recommended answers; P1–P5 go ahead, P6 waits.
+
+- **Q1** Word and Excel only for now; Google Docs/Sheets, LibreOffice and any HTML table are P6, later.
+- **Q2** A highlight becomes the Marker.
+- **Q3** Headings shift one level: Title and Heading 1 → H2, Heading 2 → H3, Heading 3–6 → H4.
+- **Q4** Over 50 rows, a table is split into several tables, the heading row repeated.
+- **Q5** Comments are dropped; footnotes are kept at the end.
+- **Q6** Tracked changes: insertions kept, deletions dropped.

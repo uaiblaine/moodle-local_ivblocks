@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Pasting from Microsoft Word or Excel gives blocks instead of Office markup: Word's headings (one level
+  down), lists (nesting, numbering, start number and counter type), quote styles and tables (merged cells
+  spread out, heading row found, over 50 rows split, over 12 columns cut), Excel's ranges as tables with
+  their bold, italic and underline, highlights as the Marker, and the images the clipboard carries
+  uploaded like a dropped image. Comments are dropped, footnotes follow the text, and the picture of the
+  selection Excel and Word put beside it is no longer pasted instead of the content. The author is told
+  what was left out.
 - The editor's modal has a full-screen switch beside its close button; the choice is remembered in the
   browser, and at full screen the editor's text column widens.
 

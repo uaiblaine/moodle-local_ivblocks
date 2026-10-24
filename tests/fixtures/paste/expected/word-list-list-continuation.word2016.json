@@ -1,0 +1,95 @@
+{
+ "fixture": "word/list-list-continuation.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "One",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Two",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Three",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Some text"
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "One",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Two",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Three",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "paragraph",
+   "data": {
+    "text": "Some more text"
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "unordered",
+    "meta": {},
+    "items": [
+     {
+      "content": "One",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Two",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Three",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

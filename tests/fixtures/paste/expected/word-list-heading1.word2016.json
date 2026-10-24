@@ -1,0 +1,25 @@
+{
+ "fixture": "word/list-heading1.word2016.html",
+ "source": "word",
+ "blocks": [
+  {
+   "type": "header",
+   "data": {
+    "text": "1. H1 1",
+    "level": 2
+   }
+  },
+  {
+   "type": "header",
+   "data": {
+    "text": "2. H1 2",
+    "level": 2
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}
