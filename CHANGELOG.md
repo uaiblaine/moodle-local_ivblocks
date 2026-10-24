@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A block can be moved by dragging its handle (the "⋮⋮" beside it, whose tooltip now says so), with the
+  mouse or a finger; a line shows where it will land, the editor scrolls near its edges, and Escape
+  cancels. A click on the handle still opens the block's tunes, and "Move up" / "Move down" stay.
 - The editor's modal has a full-screen switch beside its close button; the choice is remembered in the
   browser, and at full screen the editor's text column widens.
 
