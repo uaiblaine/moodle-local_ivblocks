@@ -182,3 +182,38 @@ work on `plan-v3`), so this branch is not on any stack. Two ways to check it, yo
 2. D3: the "two accordions merged by moving the block between them" case is a follow-up.
 3. D4: the handle's tooltip becomes "Click to tune or drag to move".
 4. Verification: (a), by injection.
+
+## Status (2026-10-24)
+
+S0-S3 done on branch `dragdrop`, committed locally, not pushed.
+
+- **Browser, by injection** (verification (a)): this branch's `dragdrop` and `accordion` builds and its CSS,
+  loaded into the page's RequireJS before the editor opened, on m502 (5.2, cmid 465 item 4, with the v3
+  session's uncommitted nested editors present) and m405 (4.5, cmid 15, "Blocos S6"). Checked: a real mouse
+  drag up and down, in the modal and at full screen; a click on the handle still opens the tunes and
+  "Move up" still moves; the drop line and the dimmed block (Bootstrap 4 and 5 tokens); the modal body
+  scrolls at its edge (663 px in 1.5 s); Escape cancels and leaves the modal open, while Escape without a
+  drag closes it (the control); an image file dropped onto the editor still uploads; a parent block dropped
+  over a nested editor lands in the parent, a nested block dragged out of its editor stays in it, and the
+  parent never enters its drag state; a panel moved next to, or first in, an accordion without the option
+  loses it; a panel added first keeps the option off while the last block is a panel with it on.
+  Not exercised by injection: the `fbmain.js` line itself and the new tooltip text, which come from the
+  mounted files; re-check both when the branch reaches the mounted checkout.
+- **Behat** (`tests/behat/dragdrop.feature`): a real WebDriver drag of the first block onto the third,
+  saved and read back on the learner's page. 3 scenarios / 46 steps green on 4.5, 5.1 and 5.3
+  (`mdl ci ... --only behat --behat`). Mutation: with the drag disabled in `dragdrop.js` the scenario
+  fails at its last step ("Beta paragraph" does not appear before "Alpha paragraph").
+- **Fast gates**: `mdl ci moodle-local_ivblocks-dragdrop --only phpcs,phpdoc,grunt,mustache,phpunit`
+  all OK (PHPUnit 64 tests / 2,188 assertions; grunt cap still 12).
+
+Found on the way, outside this plugin:
+
+- mod_flexbook's generator leaves a generated interaction out of `{flexbook}.sequence`, so the editor's
+  list never shows it (uaiblaine/moodle-mod_flexbook#32, open). The scenario puts its interaction in the
+  sequence itself (`behat_local_ivblocks`); drop that step once #32 is the dependency's floor.
+- mod_flexbook's player templates use Bootstrap 4's `sr-only` (`messagetitle`, `canvas/*`), which Behat's
+  deprecated-styles check refuses on 5.x, so no scenario can log in onto the player page there.
+- The flexbook item menu's Edit entry cannot be clicked by WebDriver ("element not interactable")
+  although it is displayed and on top; the scenario opens it by script.
+- Follow-up from D3: two accordions joined by moving the block between them keep their own options in the
+  editor.
