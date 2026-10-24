@@ -1,6 +1,7 @@
 {
  "fixture": "word/bookmark-table.word2016.html",
  "source": "word",
+ "html": "<p>Bookmark on table</p><table><tbody><tr><td><p>text</p></td><td></td></tr><tr><td></td><td></td></tr></tbody></table><p>Bookmarks in cells</p><table><tbody><tr><td><p>Before text in cell</p></td><td><p>On text in cell</p></td></tr><tr><td></td><td></td></tr></tbody></table>",
  "blocks": [
   {
    "type": "paragraph",

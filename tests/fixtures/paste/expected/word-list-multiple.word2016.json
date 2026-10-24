@@ -1,6 +1,7 @@
 {
  "fixture": "word/list-multiple.word2016.html",
  "source": "word",
+ "html": "<ol type=\"1\"><li>Item1</li><li>Item 2</li></ol><p>Some text</p><ul><li>Bullet 1</li></ul>",
  "blocks": [
   {
    "type": "list",

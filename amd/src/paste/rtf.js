@@ -20,7 +20,8 @@
  * carries the pictures themselves, as hex in `{\pict ...}` groups, in document order. A picture Word
  * stores in a modern format (`\pngblip`, `\jpegblip`, in a `{\*\shppict ...}` group) is repeated in an
  * old one inside `{\nonshppict ...}` for older readers; those repeats are skipped, so the n-th picture
- * here is the n-th `file:` image of the HTML. See docs/PLAN-paste.md, D10.
+ * here is the n-th `file:` image of the HTML; local_ivblocks/paste/filters puts it there as a data URI.
+ * See docs/PLAN-paste.md, D10.
  *
  * @module     local_ivblocks/paste/rtf
  * @copyright  2026 Anderson Blaine
@@ -83,20 +84,4 @@ export const rtfPictures = (rtf) => {
         }
     }
     return pictures;
-};
-
-/**
- * A picture as a file to upload.
- *
- * @param {Object} picture {type, hex} from rtfPictures(), with a type.
- * @param {string} name The file name, without extension.
- * @returns {File}
- */
-export const pictureFile = (picture, name) => {
-    const bytes = new Uint8Array(picture.hex.length / 2);
-    for (let i = 0; i < bytes.length; i++) {
-        bytes[i] = parseInt(picture.hex.substr(i * 2, 2), 16);
-    }
-    const extension = picture.type === 'image/png' ? 'png' : 'jpg';
-    return new File([bytes], `${name}.${extension}`, {type: picture.type});
 };

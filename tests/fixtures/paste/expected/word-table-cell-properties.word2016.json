@@ -1,6 +1,7 @@
 {
  "fixture": "word/table-cell-properties.word2016.html",
  "source": "word",
+ "html": "<table><thead><tr><th><p>Project Phase</p></th><th><p>Deadline</p></th><th><p>Status</p></th></tr></thead><tbody><tr><td><p>Phase 1: Market research</p></td><td><p><mark>2019-10-15</mark></p></td><td><p>✓</p></td></tr><tr><td><p>Phase 2: Editor features implementation</p></td><td><p>2019-10-20</p></td><td><p>✓</p></td></tr><tr><td><p>Phase 3: Rollout to Production</p></td><td><p>2019-10-22</p></td><td><p>✓</p></td></tr></tbody></table>",
  "blocks": [
   {
    "type": "table",

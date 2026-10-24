@@ -1,6 +1,7 @@
 {
  "fixture": "excel/merged-breaks-link.mac.json",
  "source": "excel",
+ "html": "<table><tbody><tr><td colspan=\"4\"><a href=\"https://moodle.org/\"><u>moodle.org</u></a></td></tr><tr><td><b>Tópico</b></td><td><b>Horas</b></td><td><b>Responsável</b></td><td><b>Link</b></td></tr><tr><td>Introdução</td><td>2</td><td>Ana</td><td></td></tr><tr><td>Prática<br>em laboratório</td><td>4</td><td>Bruno</td><td></td></tr><tr><td rowspan=\"2\">Avaliação</td><td>1</td><td>Carla</td><td></td></tr><tr><td>1,5</td><td>Davi</td><td></td></tr><tr><td>Total</td><td>8,5</td><td></td><td></td></tr></tbody></table>",
  "blocks": [
   {
    "type": "table",

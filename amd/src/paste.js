@@ -17,8 +17,9 @@
  * Paste from Word and Excel into an Editor.js editor as clean, faithful blocks.
  *
  * A capture-phase listener on the editor's holder takes a paste whose HTML comes from Word or Excel
- * before Editor.js's own listener (on the same holder, bubble phase) sees it, converts the HTML into
- * block data (local_ivblocks/paste/convert) and inserts the blocks through the editor's API. Any other
+ * before Editor.js's own listener (on the same holder, bubble phase) sees it, cleans the HTML into
+ * standard HTML any editor could take (local_ivblocks/paste/office), turns that into Editor.js block data
+ * (local_ivblocks/paste/blocks) and inserts the blocks through the editor's API. Any other
  * paste is left to Editor.js, and to the Markdown handler, which takes only plain text. Each editor,
  * nested ones included, installs its own listener, and a listener acts only on pastes inside its own
  * holder. See docs/PLAN-paste.md.
@@ -29,10 +30,26 @@
  */
 import {getStrings} from 'core/str';
 import {add as addToast} from 'core/toast';
-import {convert, officeSource} from 'local_ivblocks/paste/convert';
-import {pictureFile} from 'local_ivblocks/paste/rtf';
+import {cleanOffice, officeSource} from 'local_ivblocks/paste/office';
+import {htmlToBlocks} from 'local_ivblocks/paste/blocks';
 
-export {convert, officeSource};
+export {cleanOffice, officeSource};
+
+/**
+ * Pasted Office HTML as Editor.js blocks: the editor-agnostic cleaner, then the Editor.js adapter.
+ *
+ * @param {string} html The clipboard's text/html.
+ * @param {Object} options {rtf: the clipboard's text/rtf, tools: the target editor's block tools (all
+ *     when absent), inline: true for lines of inline HTML instead of blocks}.
+ * @returns {Object} {clean: the clean HTML, blocks, html (inline only), notices: {imagesSkipped,
+ *     columnsDropped, tablesSplit}}.
+ */
+export const convert = (html, options = {}) => {
+    const cleaned = cleanOffice(html, {rtf: options.rtf});
+    const result = htmlToBlocks(cleaned.html, {tools: options.tools, inline: options.inline});
+    result.notices.imagesSkipped += cleaned.notices.imagesSkipped;
+    return Object.assign({clean: cleaned.html}, result);
+};
 
 /** @type {WeakMap<HTMLElement, Function>} The listener installed on each editor's holder. */
 const holders = new WeakMap();
@@ -105,12 +122,11 @@ const showNotices = async(list) => {
  * The upload reports its own errors (fbmain's uploadImage()), so only images never sent are counted.
  *
  * @param {Object[]} blocks Blocks from convert().
- * @param {Object[]} pictures The RTF's pictures, from convert().
  * @param {Function|undefined} upload (File) => Promise of the Image tool's upload response.
  * @param {Object} notices Counters; imagesSkipped is raised here.
  * @returns {Promise<Object[]>} The blocks to insert.
  */
-const uploadImages = async(blocks, pictures, upload, notices) => {
+const uploadImages = async(blocks, upload, notices) => {
     const kept = [];
     let number = 0;
     for (const block of blocks) {
@@ -121,13 +137,10 @@ const uploadImages = async(blocks, pictures, upload, notices) => {
         number++;
         let file = null;
         try {
-            if (block.source.kind === 'rtf') {
-                file = pictureFile(pictures[block.source.index], `image-${number}`);
-            } else {
-                const blob = await (await fetch(block.source.src)).blob();
-                file = new File([blob], `image-${number}.${(blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`,
-                    {type: blob.type});
-            }
+            // A data URI (Word's RTF pictures, embedded images) or the blob Safari makes of a pasted image.
+            const blob = await (await fetch(block.source.src)).blob();
+            const extension = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+            file = new File([blob], `image-${number}.${extension}`, {type: blob.type});
         } catch (e) {
             file = null;
         }
@@ -205,7 +218,7 @@ const handlePaste = async(event, html, editor, options) => {
             // One paragraph goes in at the caret, as Editor.js pastes inline content.
             document.execCommand('insertHTML', false, blocks[0].data.text);
         } else {
-            const ready = await uploadImages(blocks, result.pictures, options.upload, result.notices);
+            const ready = await uploadImages(blocks, options.upload, result.notices);
             await insertBlocks(editor, target, ready, result.notices);
         }
     }

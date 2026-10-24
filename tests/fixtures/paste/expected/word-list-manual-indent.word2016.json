@@ -1,6 +1,7 @@
 {
  "fixture": "word/list-manual-indent.word2016.html",
  "source": "word",
+ "html": "<ol type=\"1\"><li>Aaa<ol type=\"a\"><li>Bbb<ol type=\"i\"><li>Ccc</li></ol></li></ol></li></ol>",
  "blocks": [
   {
    "type": "list",

@@ -124,7 +124,8 @@ class behat_local_ivblocks extends behat_base {
 
     /**
      * Runs the paste converter (local_ivblocks/paste) over every fixture that has an expected output in
-     * tests/fixtures/paste/expected, and fails with the list of those whose source, blocks or notices differ.
+     * tests/fixtures/paste/expected, and fails with the list of those whose source, clean HTML, blocks or notices
+     * differ.
      *
      * @Then /^the paste converter turns every fixture into its expected blocks$/
      */
@@ -147,9 +148,9 @@ class behat_local_ivblocks extends behat_base {
             $rtf = json_encode($data['text/rtf'] ?? '');
             $actual = json_decode($this->evaluate_script("return JSON.stringify((function(paste, html, rtf) {
                 const result = paste.convert(html, {rtf: rtf});
-                return {source: paste.officeSource(html), blocks: result.blocks, notices: result.notices};
+                return {source: paste.officeSource(html), html: result.clean, blocks: result.blocks, notices: result.notices};
             })(window.localIvblocksPaste, {$html}, {$rtf}));"), true);
-            foreach (['source', 'blocks', 'notices'] as $key) {
+            foreach (['source', 'html', 'blocks', 'notices'] as $key) {
                 if ($actual[$key] !== $expected[$key]) {
                     $failures[] = $expected['fixture'] . ': ' . $key . ' is ' . json_encode($actual[$key]);
                 }

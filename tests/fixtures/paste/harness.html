@@ -28,7 +28,9 @@ the first block through a synthetic paste event. <code>?cleaner=0</code> measure
 <script type="importmap">
 {"imports": {
     "local_ivblocks/paste": "../../../amd/src/paste.js",
-    "local_ivblocks/paste/convert": "../../../amd/src/paste/convert.js",
+    "local_ivblocks/paste/blocks": "../../../amd/src/paste/blocks.js",
+    "local_ivblocks/paste/filters": "../../../amd/src/paste/filters.js",
+    "local_ivblocks/paste/office": "../../../amd/src/paste/office.js",
     "local_ivblocks/paste/inline": "../../../amd/src/paste/inline.js",
     "local_ivblocks/paste/rtf": "../../../amd/src/paste/rtf.js",
     "local_ivblocks/paste/styles": "../../../amd/src/paste/styles.js",
@@ -202,7 +204,7 @@ window.measure = async(path, options = {}) => {
 window.convertFixture = async(path) => {
     const data = await loadFixture(path);
     const result = paste.convert(data['text/html'], {rtf: data['text/rtf'] || ''});
-    return {blocks: result.blocks, notices: result.notices};
+    return {html: result.clean, blocks: result.blocks, notices: result.notices};
 };
 
 window.measureAll = async(paths, options) => {

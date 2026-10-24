@@ -1,6 +1,7 @@
 {
  "fixture": "word/other-smart-tags.word2016.html",
  "source": "word",
+ "html": "<p><b>A/K:</b></p><p><b>T ID: 1</b></p><p><b>ID 1 –adXY</b></p><p>M for F Der Transactions with XXXX SYXE dated 06th March 2013</p><p>Type of Entity: XXXX company</p><p>Jurisdiction: Germany</p><p><b>C: </b>Addendum covering</p><p>One-Way: Two Way</p><p>Go: German</p><p>Sub: N/A</p><p>Ind: zero</p><p>Thresholds: R: zero</p><p>Co: zero</p><p>Minimum Transfer Amount: R: EUR1million</p><p>Counterparty: EUR1million</p><p>Rounding: R: EUR1million</p><p>Co: EUR1million</p><p>M re to EUR 2,000 (and rounding to EUR 1,000) if either party's rating falls below C/C2</p><p><b>El 2-day C: </b>Yes</p><p><b>ID 1 –addfSE</b></p><p>M A for F D Transactions with XXXX SETXY dated 06th March 2013</p><p>Type of Entity: XXX company</p><p>Jurisdiction: Germany</p><p><b>ID 1 – fSETXX</b></p><p>Master Agreement for Financial Derivatives Transactions with XXXX STXY dated 06th March 2013</p><p>Type of Entity: XXX company</p><p>Jurisdiction: Germany</p><p><b>GID XXXXX –adE</b></p><p>Master Agreement for Financial Derivatives Transactions with XYZ COMPANY SE dated 06th March 2013</p><p>Type of Entity: XXXYYY company</p><p>Jurisdiction: Germany</p>",
  "blocks": [
   {
    "type": "paragraph",

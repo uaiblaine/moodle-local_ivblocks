@@ -30,8 +30,8 @@ Feature: Pasting from Word and Excel into the block editor
     Given I log in as "admin"
     And I open the block editor of "Pasted document" in "Test flexbook"
     When I paste the fixture "word/document-comments-footnotes.synthetic.html" into the block editor
-    And I click on "Save changes" "button" in the ".modal-dialog" "css_element"
-    And I wait until ".modal-dialog" "css_element" does not exist
+    And I click on "Save changes" "button" in the "Edit Pasted document" "dialogue"
+    And "Edit Pasted document" "dialogue" should not exist
     And I am on the "Test flexbook > Pasted document" "mod_flexbook > Embed" page
     Then I should see "Guia da unidade" in the ".local-ivblocks-content h2" "css_element"
     And I should see "Primeiro item com negrito" in the ".local-ivblocks-content ul.local-ivblocks-list" "css_element"

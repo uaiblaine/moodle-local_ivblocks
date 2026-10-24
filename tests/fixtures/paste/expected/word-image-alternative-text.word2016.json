@@ -1,6 +1,7 @@
 {
  "fixture": "word/image-alternative-text.word2016.html",
  "source": "word",
+ "html": "",
  "blocks": [],
  "notices": {
   "imagesSkipped": 1,

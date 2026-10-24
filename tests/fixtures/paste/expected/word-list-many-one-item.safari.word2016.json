@@ -1,6 +1,7 @@
 {
  "fixture": "word/list-many-one-item.safari.word2016.html",
  "source": "word",
+ "html": "<ol type=\"1\"><li>A</li></ol><ol type=\"1\"><li>B</li></ol><ol type=\"I\"><li>C</li></ol><ol type=\"A\"><li>D</li></ol><ol type=\"a\"><li>E</li></ol><ol type=\"a\"><li>F</li></ol><ol type=\"i\"><li>G</li></ol><ul><li>H</li></ul><ul><li>I</li></ul><ul><li>J</li></ul><ul><li>k</li></ul><ol type=\"1\"><li>h1</li></ol>",
  "blocks": [
   {
    "type": "list",

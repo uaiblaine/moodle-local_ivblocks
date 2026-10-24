@@ -1,6 +1,7 @@
 {
  "fixture": "word/page-break.word2016.html",
  "source": "word",
+ "html": "<p>foo</p><p>bar</p>",
  "blocks": [
   {
    "type": "paragraph",

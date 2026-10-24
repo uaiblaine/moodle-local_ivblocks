@@ -1,6 +1,7 @@
 {
  "fixture": "word/spacing-multi-line.safari.word2016.html",
  "source": "word",
+ "html": "<p>2Foo 3Bar4</p><p>03</p><p>21</p>",
  "blocks": [
   {
    "type": "paragraph",

@@ -1,6 +1,7 @@
 {
  "fixture": "word/document-comments-footnotes.synthetic.html",
  "source": "word",
+ "html": "<h1>Guia da unidade</h1><h1>Objetivos</h1><p>Este texto tem <b>negrito</b>, <i>itálico</i>, <u>sublinhado</u>, <mark>realce</mark> e um <a href=\"https://moodle.org/\">link externo</a>.[1] Veja também a seção Objetivos.</p><p>Um trecho comentado continua aqui.</p><ul><li>Primeiro item com <b>negrito</b><ul><li>Subitem</li></ul></li><li>Segundo item</li></ul><ol type=\"1\" start=\"3\"><li>Passo três<ol type=\"a\"><li>Detalhe a</li></ol></li><li>Passo quatro</li></ol><blockquote><p>Uma citação em estilo Citação.</p></blockquote><table><thead><tr><th><p>Atividade</p></th><th><p>Prazo</p></th></tr></thead><tbody><tr><td><p>Leitura</p><p>do capítulo 2</p></td><td><p>10/11</p></td></tr><tr><td colspan=\"2\"><p><i>Entrega pelo Moodle</i></p></td></tr></tbody></table><hr><p>[1] Texto da nota de rodapé.</p>",
  "blocks": [
   {
    "type": "header",

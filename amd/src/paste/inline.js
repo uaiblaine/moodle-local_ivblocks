@@ -14,11 +14,12 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The inline content of a pasted element, rewritten as the markup Editor.js's inline tools write.
+ * The inline content of a pasted element, rewritten in one of two dialects: plain semantic HTML (the
+ * editor-agnostic cleaner's output) or the markup Editor.js's inline tools write.
  *
  * The element is read as runs of text, each with the formatting that applies to it (bold, italic,
  * underline, highlight, link), and written back from those runs. Nothing of the pasted markup is copied:
- * every tag in the result is one of the five below, and every text is escaped. Formatting is decided per
+ * every tag in the result is one of the five of DIALECTS or a line break, and every text is escaped. Formatting is decided per
  * run, so a `font-weight:normal` inside a bold wrapper (Google Docs) un-bolds its text, which nesting
  * the pasted tags could not express. See docs/PLAN-paste.md, D4.
  *
@@ -32,13 +33,12 @@ import {declarationsOf, styleOf} from 'local_ivblocks/paste/styles';
 const ORDER = ['href', 'bold', 'italic', 'underline', 'mark'];
 
 /**
- * @type {Object} The tags the inline tools write: Bold, Italic, Underline and Marker, and the Link tool's anchor.
+ * @type {Object} The opening tags of each output dialect: plain semantic HTML for the editor-agnostic
+ * cleaner, and the markup Editor.js's Bold, Italic, Underline and Marker tools write.
  */
-const OPEN = {
-    bold: '<b>',
-    italic: '<i>',
-    underline: '<u class="cdx-underline">',
-    mark: '<mark class="cdx-marker">',
+const DIALECTS = {
+    html: {bold: '<b>', italic: '<i>', underline: '<u>', mark: '<mark>'},
+    editorjs: {bold: '<b>', italic: '<i>', underline: '<u class="cdx-underline">', mark: '<mark class="cdx-marker">'},
 };
 
 /** @type {Object} Closing tags, per formatting key. */
@@ -199,20 +199,22 @@ const spaceHtml = (space) => {
  * The tag that opens one formatting key.
  *
  * @param {Object} entry {key, value}.
+ * @param {string} dialect 'html' or 'editorjs'.
  * @returns {string}
  */
-const openTag = (entry) => (entry.key === 'href'
+const openTag = (entry, dialect) => (entry.key === 'href'
     ? `<a href="${escapeHtml(entry.value).replace(/"/g, '&quot;')}">`
-    : OPEN[entry.key]);
+    : DIALECTS[dialect][entry.key]);
 
 /**
  * HTML from runs without images: white space collapsed, line breaks at the edges dropped, and the
  * formatting tags opened and closed with as little nesting as the runs allow.
  *
  * @param {Object[]} runs Runs from inlineRuns(), images excluded.
+ * @param {string} dialect 'html' or 'editorjs'.
  * @returns {string} Inline HTML; empty when the runs hold no visible text.
  */
-export const serialise = (runs) => {
+export const serialise = (runs, dialect) => {
     const items = [];
     let space = '';
     let spaceFormat = null;
@@ -260,7 +262,7 @@ export const serialise = (runs) => {
             common++;
         }
         html += open.slice(common).reverse().map((entry) => CLOSE[entry.key]).join('');
-        html += wanted.slice(common).map(openTag).join('');
+        html += wanted.slice(common).map((entry) => openTag(entry, dialect)).join('');
         open = wanted;
         html += item.br ? '<br>' : item.text;
     });
@@ -271,14 +273,14 @@ export const serialise = (runs) => {
  * The inline content of an element, split at its images: [{html}, {image}, {html}, ...], empty parts left out.
  *
  * @param {Element} element The element.
- * @param {Object} context The conversion context.
+ * @param {Object} context The conversion context: classes, image(element), and dialect ('html' or 'editorjs').
  * @returns {Object[]}
  */
 export const inlineParts = (element, context) => {
     const parts = [];
     let runs = [];
     const flush = () => {
-        const html = serialise(runs);
+        const html = serialise(runs, context.dialect);
         if (html !== '') {
             parts.push({html});
         }

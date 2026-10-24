@@ -14,7 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * A pasted table (Word or Excel) as Table blocks. See docs/PLAN-paste.md, D7.
+ * A table of the clean HTML as Table blocks, inside the Table tool's and the server's limits. See
+ * docs/PLAN-paste.md, D7.
  *
  * @module     local_ivblocks/paste/table
  * @copyright  2026 Anderson Blaine
@@ -70,14 +71,6 @@ const grid = (table, cellHtml) => {
 };
 
 /**
- * Whether a cell's whole content is bold.
- *
- * @param {string} html The cell's inline HTML.
- * @returns {boolean}
- */
-const isBold = (html) => /^<b>[\s\S]*<\/b>$/.test(html) && html.indexOf('</b>') === html.length - 4;
-
-/**
  * Rows without their empty edges: fully empty rows above and below, fully empty columns left and right.
  *
  * @param {string[][]} rows Rows of equal width.
@@ -129,7 +122,7 @@ const splitRows = (rows, withHeadings) => {
 };
 
 /**
- * Table blocks from a table element: empty edge rows and columns dropped, the heading row found,
+ * Table blocks from a table element: merged cells spread out, empty edge rows and columns dropped,
  * columns over MAX_COLS left out and rows over MAX_ROWS split into further tables, each repeating the
  * heading row.
  *
@@ -154,13 +147,8 @@ export const tableBlocks = (table, cellHtml, notices) => {
         notices.columnsDropped = Math.max(notices.columnsDropped, width - MAX_COLS);
         rows = rows.map((row) => row.slice(0, MAX_COLS));
     }
-    // A first row the table marks as headings, or whose filled cells are all bold (Word's and Excel's
-    // usual header), is the heading row; its bold goes, since the heading row is shown bold.
-    const filled = rows[0].filter((cell) => cell !== '');
-    const withHeadings = rows.length > 1 && filled.length > 0 && (headings[0] || filled.every(isBold));
-    if (withHeadings) {
-        rows[0] = rows[0].map((cell) => (isBold(cell) ? cell.slice(3, -4) : cell));
-    }
+    // The clean HTML marks the heading row (local_ivblocks/paste/office decides it).
+    const withHeadings = rows.length > 1 && headings[0];
     const blocks = splitRows(rows, withHeadings);
     if (blocks.length > 1) {
         notices.tablesSplit++;

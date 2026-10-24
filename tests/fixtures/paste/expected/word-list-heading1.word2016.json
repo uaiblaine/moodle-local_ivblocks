@@ -1,6 +1,7 @@
 {
  "fixture": "word/list-heading1.word2016.html",
  "source": "word",
+ "html": "<h1>1. H1 1</h1><h1>2. H1 2</h1>",
  "blocks": [
   {
    "type": "header",

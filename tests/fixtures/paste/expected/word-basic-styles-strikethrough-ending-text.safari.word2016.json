@@ -1,6 +1,7 @@
 {
  "fixture": "word/basic-styles-strikethrough-ending-text.safari.word2016.html",
  "source": "word",
+ "html": "<p>Text incorrect</p>",
  "blocks": [
   {
    "type": "paragraph",

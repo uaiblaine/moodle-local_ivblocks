@@ -1,6 +1,7 @@
 {
  "fixture": "word/list-list-continuation.word2016.html",
  "source": "word",
+ "html": "<ul><li>One</li><li>Two</li><li>Three</li></ul><p>Some text</p><ul><li>One</li><li>Two</li><li>Three</li></ul><p>Some more text</p><ul><li>One</li><li>Two</li><li>Three</li></ul>",
  "blocks": [
   {
    "type": "list",

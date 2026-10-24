@@ -1,6 +1,7 @@
 {
  "fixture": "word/list-nested.safari.word2016.html",
  "source": "word",
+ "html": "<ol type=\"1\"><li>A1</li><li>B1<ol type=\"a\"><li>C2<ol type=\"1\"><li>D4</li></ol></li><li>E2<ol type=\"i\"><li>F3</li></ol></li></ol></li><li>G1</li></ol>",
  "blocks": [
   {
    "type": "list",

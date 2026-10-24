@@ -1,6 +1,7 @@
 {
  "fixture": "word/basic-styles-multiple-styles-multiline.safari.word2016.html",
  "source": "word",
+ "html": "<p>Line <b>bold</b>and <i>italics</i></p><p>Line <b><u>foo</u></b><u>bar</u></p><p>Thirdline <b>styling, <i>space on e</i>nd</b></p>",
  "blocks": [
   {
    "type": "paragraph",

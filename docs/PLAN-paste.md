@@ -29,11 +29,14 @@ fidelity, never security.
   - Word itself is not installed here and no Windows machine was available, so **no Word payload was
     captured in this session**; the CKEditor captures are real Word output, and the owner can add
     their own with the harness (owner step O1).
-- **P1–P4 (converter and editor)**: done in one pass, because the four share one walk of the document:
-  `amd/src/paste.js` (listener, target modes, image upload, insertion, toast), `amd/src/paste/convert.js`
-  (detection, Word structures, lists, notes, degrading, inline lines), `inline.js` (formatting runs),
-  `styles.js` (style attributes, `@list` rules, Excel classes), `table.js`, `rtf.js`; `fbmain.js` gains an
-  import and one call. Every fixture converts as the decisions say (`tests/fixtures/paste/expected/`).
+- **P1–P4 (converter and editor)**: done in one pass, because the four share one walk of the document
+  (9a4c791), then split into an editor-agnostic cleaner and an Editor.js adapter (D13):
+  `amd/src/paste.js` (listener, target modes, image upload, insertion, toast); the cleaner
+  `amd/src/paste/office.js` (detection, clean HTML out), `filters.js` (Gutenberg-shaped DOM filters: Word
+  lists, notes, comments, images), `styles.js` (style attributes, `@list` rules, Excel classes), `rtf.js`;
+  the adapter `blocks.js` (levels, caps, degrading, inline lines) and `table.js`; `inline.js` (formatting
+  runs, written as plain HTML or as Editor.js markup). `fbmain.js` gains an import and one call. Every
+  fixture converts as the decisions say (`tests/fixtures/paste/expected/`, clean HTML and blocks).
   Findings and departures:
   - **Word's paragraph-style classes are not read as formatting**, only Excel's cell classes: Word's
     `p.MsoQuote {font-style:italic}` would italicise every quote, and a block already shows its style.
@@ -52,6 +55,14 @@ fidelity, never security.
     fixtures show the skip path (images counted and reported).
   - Until v3 installs a listener on its nested editors, a Word paste inside a nested editor is handled by
     the parent's listener as an inline paste (lines at the caret), never as blocks of the parent.
+- **P5 (verification)**: done on the 5.1 leg of `mdl ci` (worktree, Mac mini host), 2026-10-23:
+  `--only phpcs,phpdoc,grunt,mustache,phpunit` all OK (PHPUnit 106 tests, 42 of them
+  `paste_fixtures_test`; grunt at the 12-warning cap of the vendored files), and `--only behat --behat`
+  4 scenarios / 56 steps passed: the regression over the 42 expected outputs (clean HTML and blocks) in
+  Selenium's Chromium, and a Word paste through the editor, the save and the learner's page. Not done:
+  the full matrix (4.5 and 5.3 legs, MariaDB), the manual pass on m502 (O2), real Word captures from the
+  owner's machines (O1). The end-to-end scenario adds the item to the activity's `sequence` itself:
+  mod_flexbook's interaction generator does not, and its interactions page lists only sequenced items.
 - **Baseline** (Editor.js 2.31.7 as configured today, `docs/paste/baseline-2026-10-23.json`): measured in
   the harness in Chrome 152 and confirmed on m502 (item 4, three fixtures pasted into the open modal,
   same blocks, cancelled without saving).
@@ -113,7 +124,8 @@ Editor.js untouched.
   `clipboardData` (uneven across browsers), and lets us pick the position (D9). A paste whose result is
   inline only (one paragraph) goes in at the caret with `document.execCommand('insertHTML')`, exactly as
   Editor.js's `processInlinePaste()` does.
-- **No library.** The candidates convert Word into HTML for their own models, not into block data:
+- **No library vendored** (amended by D13: Gutenberg's filters are the reference, adapted, not
+  vendored). The candidates convert Word into HTML for their own models, not into block data:
   CKEditor 5's paste-from-office (GPL-2.0-or-later) needs CKEditor's view engine; Quill's
   `normalizeExternalHTML/msWord` (BSD-3-Clause) produces Quill's flat list format; TinyMCE moved its
   Word filter to the commercial PowerPaste. Vendoring one would add a build and a second model to keep
@@ -259,6 +271,41 @@ nested editor (`createEditor` in `fbmain.js`); until then the nested editors kee
 What the converter leaves out is said, never silent: images skipped, table columns cut, a table split,
 the block cap reached. Through `core/toast` (the page's notification area is behind the modal), one
 toast per paste, info type, lang strings in `lang/en` and `lang/pt_br`.
+
+### D13. Gutenberg as the reference, and a cleaner any editor can use (owner, 2026-10-23)
+
+Added after the plan was approved, at the owner's request through the coordinating session.
+
+- **Source.** WordPress/gutenberg `packages/blocks/src/api/raw-handling/` at commit
+  f6becc15d4e81fe749ce0188139715d0896d8a10, GPL-2.0-or-later (compatible with this plugin's GPL-3.0-or-later).
+  Its filters are small DOM passes run deepest node first; `amd/src/paste/filters.js` keeps that shape and
+  that traversal (`deepFilter()` from `utils.ts`) and adapts `head-remover.ts`, `comment-remover.ts`,
+  `ms-list-ignore.ts`, `ms-list-converter.ts` and `image-corrector.ts`, each function saying which file it
+  follows and what changed. Ported logic, not vendored files: nothing in `thirdpartylibs.xml` (a declared
+  file is skipped by ESLint and raises the grunt cap), attribution in the code. No `@wordpress/*` runtime
+  package; Gutenberg is TypeScript now, so the five filters were rewritten as plain functions.
+- **Measured before adopting.** Gutenberg's `msListConverter` with `msListIgnore`, transcribed as is, over
+  the 18 list fixtures: it **joins items across a skipped level into one** (`list-multi-skip-level-deep`:
+  `BbbCccDddEeeFffGgg` as one item; `list-nested`: `C2D4`, with E2 and F3 lost), **merges adjacent lists**
+  (the synthetic document's bulleted and numbered lists become one `ul`; `list-many-one-item`'s seven
+  one-item lists become one `ol type=1`, losing I, A, a and i), **reads the first character of the text as
+  the list type**, so a list continued at "3." becomes bullets, keeps no start number, and loses items of
+  `list-resume-template`. Our converter had none of these. So the list converter keeps Gutenberg's walk
+  (a paragraph joins the list before it, its level decides the depth) and adds a Word-list identity, the
+  `@list` rule or marker for kind, counter type and start, a stack of open levels, and continuation
+  paragraphs. What Gutenberg does not cover for Office (tables beyond its schema, Excel's class
+  formatting, Word's comment and note lists, RTF pictures) is ours.
+- **Editor-agnostic cleaner.** `cleanOffice(html, {rtf})` (`office.js`) turns Office HTML into clean,
+  standard HTML: `h1`–`h6`, `p`, nested `ul`/`ol` with `type` and `start`, `blockquote`, `table` with
+  `thead`/`th` for the heading row and `colspan`/`rowspan` kept, `hr`, `img` with a data or blob source,
+  and `b`, `i`, `u`, `mark`, `a`, `br` inside; Word's levels and full list depth are kept. Tiptap (its
+  HTML paste parser) or a TinyMCE plugin could take that HTML as it is.
+- **Thin Editor.js adapter.** `htmlToBlocks(html, {tools, inline})` (`blocks.js`, `table.js`) applies this
+  plugin's rules: headings one level down to H2–H4, lists to three levels and 200 items with one style
+  per block, tables unmerged, trimmed and capped at 50 × 12, the inline tools' classes
+  (`cdx-underline`, `cdx-marker`), degrading for a nested editor's smaller tool set, and lines for fields.
+- **Tests.** Each expected output carries the clean HTML as well as the blocks, and the Behat regression
+  compares both, so the cleaner's contract is pinned on its own.
 
 ## Stages
 
