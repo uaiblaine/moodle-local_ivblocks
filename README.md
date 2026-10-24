@@ -31,6 +31,14 @@ Blocks
 - **Reveal**: a question and a button that shows a hidden answer.
 - **Flip card**: a card with a front and a back; consecutive cards form a grid (up to 24).
 
+Pasting from Microsoft Word or Excel keeps what was copied: headings (one level down, so Word's
+Heading 1 becomes the editor's top heading), paragraphs with bold, italic, underline, highlight and
+links, Word's bulleted and numbered lists with their nesting and numbering, quote styles, and tables
+with their heading row (a table over 50 rows is split, columns over 12 are left out). Comments are
+dropped, footnotes follow the pasted text, and the images the clipboard carries are uploaded like a
+dropped image; the editor says what it could not copy. Pasted into a field of the accordion, reveal or
+flip card, or into a table cell, the content comes in as lines of text.
+
 Images can be PNG, JPEG, GIF or WebP, never SVG. Moodle 4.5 has no WebP file type, so the editor
 refuses WebP there, with a message, unless the site adds that file type.
 

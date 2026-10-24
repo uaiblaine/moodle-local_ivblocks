@@ -1,0 +1,95 @@
+{
+ "fixture": "word/list-continuation-after-different-list.word2016.html",
+ "source": "word",
+ "html": "<ol type=\"1\"><li>One</li><li>Two</li></ol><ol type=\"A\"><li><b>Foo</b></li></ol><ol type=\"1\" start=\"3\"><li>Three</li><li>Four</li></ol><ol type=\"a\"><li>Sub-1</li><li>Sub-2</li></ol>",
+ "blocks": [
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "numeric"
+    },
+    "items": [
+     {
+      "content": "One",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Two",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "upper-alpha"
+    },
+    "items": [
+     {
+      "content": "<b>Foo</b>",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 3,
+     "counterType": "numeric"
+    },
+    "items": [
+     {
+      "content": "Three",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Four",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  },
+  {
+   "type": "list",
+   "data": {
+    "style": "ordered",
+    "meta": {
+     "start": 1,
+     "counterType": "lower-alpha"
+    },
+    "items": [
+     {
+      "content": "Sub-1",
+      "meta": {},
+      "items": []
+     },
+     {
+      "content": "Sub-2",
+      "meta": {},
+      "items": []
+     }
+    ]
+   }
+  }
+ ],
+ "notices": {
+  "imagesSkipped": 0,
+  "columnsDropped": 0,
+  "tablesSplit": 0
+ }
+}

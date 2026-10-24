@@ -21,3 +21,4 @@
 /mutations            export-ignore
 # The plugins directory accepts English strings only; translations reach sites through AMOS.
 /lang/pt_br           export-ignore
+/tests/fixtures/paste export-ignore

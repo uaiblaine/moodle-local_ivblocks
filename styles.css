@@ -322,3 +322,47 @@
     white-space: nowrap;
     border: 0;
 }
+
+/* The block editor's modal at full screen (amd/src/fullscreen.js), on Bootstrap 4 and 5 alike. */
+.modal-dialog.local-ivblocks-modal-full {
+    width: auto;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+}
+
+.modal-dialog.local-ivblocks-modal-full .modal-content {
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+}
+
+.modal-dialog.local-ivblocks-modal-full .modal-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+}
+
+.modal-dialog.local-ivblocks-modal-full .local-ivblocks-editor {
+    min-height: 60vh;
+}
+
+/* Editor.js caps its text column at 650px; at full screen it may use more, still at a reading width. */
+.modal-dialog.local-ivblocks-modal-full .local-ivblocks-editor .ce-block__content,
+.modal-dialog.local-ivblocks-modal-full .local-ivblocks-editor .ce-toolbar__content {
+    max-width: 60rem;
+}
+
+/* The switch sits beside the close button, which both Bootstraps push right with an auto margin. */
+.modal-header .local-ivblocks-fullscreen {
+    margin-left: auto;
+    padding: 0.25rem;
+    line-height: 1;
+    color: inherit;
+}
+
+.modal-header .local-ivblocks-fullscreen + .close,
+.modal-header .local-ivblocks-fullscreen + .btn-close {
+    margin-left: 0.25rem;
+}
