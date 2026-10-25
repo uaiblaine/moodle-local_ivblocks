@@ -9,7 +9,8 @@ template, built on MIT parts only:
 
 It was written on 2026-10-24, on top of `main` 2326a1e (2026102313, the Editor.js line with Markdown, Office
 paste and drag and drop). The owner approved the direction on 2026-10-24 after trying the spike in the m502
-modal. Nothing in it is implemented yet.
+modal. S0 to S6 are done on branch `v3-tiptap` and ship as 0.4.0 (2026-10-25); S7, the owner's manual pass,
+is open.
 
 The evidence is `docs/SPIKE-tiptap.md` on branch `spike-tiptap` (worktree `~/dev/moodle-local_ivblocks-tiptap`),
 together with its prototype modules, the bundle build and `classes/local/pm_document.php`. This plan cites
@@ -182,18 +183,30 @@ S5 as built (2026-10-25):
 - **`cli/migrate.php`** (`classes/local/migration.php`): `--dry-run` or `--execute`, `--cmid`, `--courseid`; one
   transaction per row.
 
+S6 as built (2026-10-25):
+- **Editor.js is gone**: its 12 vendored files, their `thirdpartylibs.xml` entries and VENDOR.md rows, its three
+  orphan strings, the Editor.js outputs of the paste fixtures and their browser harness. The grunt cap is 2, the two
+  Tiptap bundles. `document::from_editorjs()` and its tests stay: the read path and `cli/migrate.php` need them.
+- **The jsdom harnesses are in the repository**, `tests/js/` (ui, nodes, paste; export-ignored), run by
+  `tests/js/run.sh` in `node:22-bookworm` with jsdom in a Docker volume; `run.sh paste --write` regenerates
+  `tests/fixtures/paste/expected-pm/`. `tests/fixtures/paste/capture.html` replaces the old harness's capture.
+- **Behat for Tiptap**: `edit.feature` (keystrokes, a `## ` heading, an accordion from the "/" menu, saved and read
+  on the learner's page), `dragdrop.feature` rewritten for the grip (the pointer hovers, the drag events are
+  dispatched), `paste.feature` and its converter step on the Tiptap pipeline, and `render.feature` with one row in
+  each stored shape and the flip card's new markup.
+
 ## Stages
 
-| Stage | Content | Done when |
-|---|---|---|
-| S0 | Build pipeline (D1): `vendor/tiptap/`, the bundle, VENDOR.md, thirdpartylibs.xml, the grunt cap, the schema dump | The bundle loads as AMD on 4.5, 5.2 and 5.3; ESLint and grunt clean; the dump file is generated |
-| S1 | Server model (D2, D4): normalise, caps, files, render through partials, the lockstep test; the read path of D3 with `from_editorjs()` | PHPUnit with hostile input, every v2 shape migrated and rendered, idempotence; the mutation sweep on pgsql and MariaDB with every gate reddening |
-| S2 | Editor core in the modal: mount, the held submit and save, image upload and draft area, embeds, our nodes in the editor, `enableContentCheck` | Item 4 on m502 opens converted, is edited and saved, and renders; a v2 document opens and saves |
-| S3 | UI (D6): `/` menu, selection menu, handles and grip menu, keyboard move, link popover, image and table controls, strings, dark mode, full screen | Hand pass on m502; keyboard-only pass; axe on the open modal clean |
-| S4 | Flip card markup and front image (D5); caps for nested containers | Rendered without script on 4.5 and 5.3; PHPUnit |
-| S5 | Paste and Markdown (D7) with the `paste-office` fixtures; `cli/migrate.php` | The fixtures paste into the expected trees (PHPUnit for the converter where it runs server-side, a browser check for the rest); a dry run and a real run on a copy of m502's items |
-| S6 | Release gate: Behat rewritten (render, edit, drag through dispatched events), `security-diff-read`, version and CHANGELOG, Editor.js removed | The PR pipeline green on its final head |
-| S7 | Manual pass on 4.5, 5.2 and 5.3, light and dark; a real Word and Excel; the Moodle App (render only); a screen reader if available | Owner sign-off |
+| Stage | Content | Done when | Status |
+|---|---|---|---|
+| S0 | Build pipeline (D1): `vendor/tiptap/`, the bundle, VENDOR.md, thirdpartylibs.xml, the grunt cap, the schema dump | The bundle loads as AMD on 4.5, 5.2 and 5.3; ESLint and grunt clean; the dump file is generated | Done |
+| S1 | Server model (D2, D4): normalise, caps, files, render through partials, the lockstep test; the read path of D3 with `from_editorjs()` | PHPUnit with hostile input, every v2 shape migrated and rendered, idempotence; the mutation sweep on pgsql and MariaDB with every gate reddening | Done |
+| S2 | Editor core in the modal: mount, the held submit and save, image upload and draft area, embeds, our nodes in the editor, `enableContentCheck` | Item 4 on m502 opens converted, is edited and saved, and renders; a v2 document opens and saves | Done |
+| S3 | UI (D6): `/` menu, selection menu, handles and grip menu, keyboard move, link popover, image and table controls, strings, dark mode, full screen | Hand pass on m502; keyboard-only pass; axe on the open modal clean | Done |
+| S4 | Flip card markup and front image (D5); caps for nested containers | Rendered without script on 4.5 and 5.3; PHPUnit | Done |
+| S5 | Paste and Markdown (D7) with the `paste-office` fixtures; `cli/migrate.php` | The fixtures paste into the expected trees (PHPUnit for the converter where it runs server-side, a browser check for the rest); a dry run and a real run on a copy of m502's items | Done |
+| S6 | Release gate: Behat rewritten (render, edit, drag through dispatched events), `security-diff-read`, version and CHANGELOG, Editor.js removed | The PR pipeline green on its final head | Done; its Behat and pipeline run on the PR |
+| S7 | Manual pass on 4.5, 5.2 and 5.3, light and dark; a real Word and Excel; the Moodle App (render only); a screen reader if available | Owner sign-off | Open |
 
 The spike estimates 12 to 17 agent-days (SPIKE "Effort to parity"). Each stage is a local commit, with
 `[skip ci]` on intermediate pushes. One PR carries the whole port, and its final head runs the pipeline.

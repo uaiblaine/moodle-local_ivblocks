@@ -3,7 +3,8 @@ moodle-local_ivblocks
 
 [![Moodle Plugin CI](https://github.com/uaiblaine/moodle-local_ivblocks/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/uaiblaine/moodle-local_ivblocks/actions/workflows/ci.yml?query=branch%3Amain)
 
-A block editor content type for Flexbook: interactions written with Editor.js, rendered by Moodle.
+A block editor content type for Flexbook: interactions written in a block editor built on Tiptap
+(ProseMirror), rendered by Moodle.
 
 Authors write an interaction as a sequence of blocks in the Flexbook interaction editor. The document
 is stored as JSON with the interaction, its images in Moodle's file storage beside the interaction. The
@@ -17,27 +18,56 @@ interactive blocks work without any script.
 Blocks
 ------
 
-- **Text**: paragraph and heading (levels 2 to 4), with bold, italic, underline, highlight, inline code
+- **Text**: paragraph and heading (levels 2 to 4), aligned left, centre, right or justified, with bold,
+  italic, underline, strikethrough, highlight in a choice of colours, inline code, subscript, superscript
   and links inside the text.
-- **List**: ordered or unordered, nested up to three levels.
+- **List**: bulleted or numbered, and a bulleted list may sit under a numbered one, nested up to three
+  levels.
 - **Image**: uploaded, pasted, dropped, or chosen with "Image from Moodle files", which opens Moodle's
   file picker with every repository the site enables, filtered to images and copied into the
-  interaction. Caption, border, background, stretch, and an alternative text in the block's menu.
-- **Quote**, **delimiter**, **table** (up to 50 rows by 12 columns, optional heading row) and
-  **warning**.
+  interaction. Alternative text, caption, and "wide" to take the page's width.
+- **Quote**, **divider**, **table** (up to 50 rows by 12 columns, an optional heading row, merged cells;
+  a cell holds lists and images as well as text) and **callout**.
 - **Embed**: YouTube and Vimeo videos only, framed from the video's link.
-- **Accordion**: titled panels that open and close; consecutive panels form one accordion (up to 30),
-  optionally with one panel open at a time.
+- **Accordion**: titled panels that open and close (up to 30), optionally with one panel open at a time.
 - **Reveal**: a question and a button that shows a hidden answer.
-- **Flip card**: a card with a front and a back; consecutive cards form a grid (up to 24).
+- **Flip card**: a front of text, an image or both (the image's alternative text is the front text, or a
+  field of its own when there is none) and a back; consecutive cards form a grid (up to 24).
 
-Pasting from Microsoft Word or Excel keeps what was copied: headings (one level down, so Word's
-Heading 1 becomes the editor's top heading), paragraphs with bold, italic, underline, highlight and
-links, Word's bulleted and numbered lists with their nesting and numbering, quote styles, and tables
-with their heading row (a table over 50 rows is split, columns over 12 are left out). Comments are
-dropped, footnotes follow the pasted text, and the images the clipboard carries are uploaded like a
-dropped image; the editor says what it could not copy. Pasted into a field of the accordion, reveal or
-flip card, or into a table cell, the content comes in as lines of text.
+The callout, an accordion panel, a reveal's answer and a flip card's back each hold blocks of their own
+(text, lists, images, tables, videos), up to 50, though not another accordion, reveal or flip card. A
+document holds up to 500 blocks, nested ones counted.
+
+
+The editor
+----------
+
+- **The "/" menu**: type "/" at the start of a line, or after a space, for the list of blocks; type on to
+  filter it ("/tab", "/h2"), and Enter inserts. "Import Markdown" is in it too.
+- **The block handles**: beside the block under the pointer, "+" adds a line below it with the "/" menu
+  open, and the grip drags the block to another place, with the mouse or a finger. Clicked, the grip opens
+  the block's menu: turn into another kind, duplicate, move up, move down, delete. From the keyboard,
+  Alt+Up and Alt+Down move the current block.
+- **The selection toolbar**: selected text gets a toolbar with its formatting, the link, alignment and
+  "turn into"; what does not fit goes under "More". Alt+F10 moves to it from the text, Escape back.
+- **Tables** get a toolbar of their own for rows, columns, the heading row and merging; an accordion its
+  options and "Add panel"; an image its alternative text, caption and "wide".
+- **Markdown**: typed at the start of a paragraph, `# ` or `## ` makes a heading, `- ` or `1. ` a list,
+  `> ` a quote and `---` a divider; `**bold**`, `*italic*` and `` `code` `` format text as you type the
+  closing mark. Markdown pasted as plain text becomes blocks, and "Import Markdown" (in the "/" menu, or in
+  the toolbar at full screen) converts a longer text or a `.md` file read in your browser. Images are not
+  imported: each one becomes a place to choose its file from Moodle files, because an interaction shows
+  only its own files.
+- **Paste from Word, Excel and Google Docs** keeps what was copied: headings (one level down, so Word's
+  Heading 1 becomes the editor's top heading), paragraphs with their formatting and links, Word's bulleted
+  and numbered lists with their nesting and numbering, quote styles, and tables with their heading row.
+  Comments are dropped, footnotes follow the pasted text, and the images the clipboard carries are
+  uploaded like a dropped image.
+- **The limits** hold everywhere: whatever is typed, pasted, dropped or imported stays within the caps
+  above (and a list over 200 items continues in another, a table over 50 rows is split with its heading
+  row, columns over 12 are left out), and the editor says what it left out or why it refused a change.
+- **Full screen**: the switch beside the modal's close button gives the editor the whole screen, with a
+  small toolbar for undo, redo and the Markdown import; the editor remembers the choice in your browser.
 
 Images can be PNG, JPEG, GIF or WebP, never SVG. Moodle 4.5 has no WebP file type, so the editor
 refuses WebP there, with a message, unless the site adds that file type.
@@ -66,25 +96,14 @@ an explicit list there (`mod_flexbook | enablecontenttypes`).
 Usage
 -----
 
-In a Flexbook activity, open the interactions editor, add an interaction and choose
-"Block editor". Type text, press Tab or the plus button for the block menu, and paste, drop or pick an
-image. Saving moves the images from your draft area into the interaction, and deletes those the
-document no longer uses.
+In a Flexbook activity, open the interactions editor, add an interaction and choose "Block editor".
+Type text, type "/" or press the "+" handle for the block menu, and paste, drop or pick an image. Saving
+moves the images from your draft area into the interaction, and deletes those the document no longer uses.
 
-Drag a block by its handle (the "⋮⋮" beside it) to move it, with the mouse or a finger; "Move up" and
-"Move down" in the block's menu do the same from the keyboard. The switch beside the modal's close button
-gives the editor the whole screen, and the editor remembers the choice in your browser.
-
-Markdown works too. Typed at the start of a paragraph, `# ` or `## ` makes a heading, `- ` or `1. ` a
-list, `> ` a quote and `---` a divider; `**bold**`, `*italic*` and `` `code` `` format text as you type
-the closing mark. Markdown pasted as plain text becomes blocks, and "Import Markdown" in the "/" menu (or
-in the toolbar at full screen) converts a longer text or a `.md` file read in your browser. Images are
-not imported: each one becomes a place to choose its file from Moodle files, because an interaction shows
-only its own files. Whatever is pasted or imported stays within the editor's limits (500 blocks, tables of
-50 rows by 12 columns, lists three levels deep), and the editor says what it left out.
-
-Documents written with the earlier Editor.js version of this plugin open and are converted when they are
-edited. To convert them all at once, run the optional command-line script as the web server user:
+Documents written with an earlier version of this plugin (0.3 and before, whose editor was Editor.js)
+open, render and are converted when they are read, and are saved in the current format the next time
+they are edited; nothing has to be done. To convert them all at once, run the optional command-line
+script as the web server user:
 
     php local/ivblocks/cli/migrate.php --dry-run          # report what would change
     php local/ivblocks/cli/migrate.php --execute          # convert
@@ -92,7 +111,9 @@ edited. To convert them all at once, run the optional command-line script as the
 
 (on Moodle 5.1 and later the plugin is under `public/local/ivblocks`). Each document is checked like a
 save: images whose file is not in the interaction's own area are dropped, and files no longer used are
-deleted. Converted documents are skipped, so the script can run again safely.
+deleted. Converted documents are skipped, so the script can run again safely. The conversion keeps an
+image's "stretched" as "wide", and drops an image's border and background, a quote's alignment, a table's
+"stretched", a list's counter type and an embed's size, which the theme now decides.
 
 
 Data stored
@@ -100,8 +121,10 @@ Data stored
 
 The plugin has no database tables, capabilities or settings of its own; it relies on `mod_flexbook`'s.
 
-- The document is stored as JSON in the interaction's row, `flexbook_items.content`, cleaned on save
-  and again when it is rendered.
+- The document is stored as ProseMirror JSON (a tree of typed nodes) in the interaction's row,
+  `flexbook_items.content`, cleaned on save and again when it is rendered. A row still in the earlier
+  Editor.js shape (a `blocks` list) is converted wherever it is read, and stored converted when it is
+  next saved or by `cli/migrate.php`.
 - Its images are stored in the `mod_flexbook` file area `content`, under the interaction's id. Like any
   uploaded file, each records the user who uploaded it. Their backup, restore, deletion and privacy
   handling are `mod_flexbook`'s.
@@ -113,23 +136,33 @@ which then receive the learner's IP address and browser details.
 Third-party libraries
 ---------------------
 
-Editor.js and its official tools are bundled as their published UMD builds in `amd/src/libraries`,
-and listed in `thirdpartylibs.xml`:
+The editor is two bundles in `amd/src/libraries`, built from exact-pinned npm packages (the recipe is in
+the repository's `vendor/tiptap`, not in the release package) and listed package by package in
+`thirdpartylibs.xml`. `tiptap.js` loads only when the edit form opens; `tiptapmarkdown.js` only when
+Markdown is first pasted or imported.
 
-| Library | Version | Licence |
-|---|---|---|
-| @editorjs/editorjs | 2.31.7 | Apache-2.0 |
-| @editorjs/header | 2.8.9 | MIT |
-| @editorjs/list | 2.0.9 | MIT |
-| @editorjs/image | 2.10.3 | MIT |
-| @editorjs/quote | 2.7.6 | MIT |
-| @editorjs/delimiter | 1.4.2 | MIT |
-| @editorjs/table | 2.4.6 | MIT |
-| @editorjs/warning | 1.4.1 | MIT |
-| @editorjs/embed | 2.8.0 | MIT |
-| @editorjs/marker | 1.4.0 | MIT |
-| @editorjs/inline-code | 1.5.2 | MIT |
-| @editorjs/underline | 1.2.1 | MIT |
+| Library | Version | Licence | Bundle |
+|---|---|---|---|
+| @tiptap/core, @tiptap/starter-kit, @tiptap/suggestion, @tiptap/extensions and 27 `@tiptap/extension-*` packages | 3.32.0 | MIT | `tiptap.js` |
+| prosemirror-model | 1.25.12 | MIT | `tiptap.js` |
+| prosemirror-state | 1.4.4 | MIT | `tiptap.js` |
+| prosemirror-view | 1.42.7 | MIT | `tiptap.js` |
+| prosemirror-transform | 1.12.4 | MIT | `tiptap.js` |
+| prosemirror-commands | 1.7.2 | MIT | `tiptap.js` |
+| prosemirror-keymap | 1.2.3 | MIT | `tiptap.js` |
+| prosemirror-history | 1.5.1 | MIT | `tiptap.js` |
+| prosemirror-schema-list | 1.5.1 | MIT | `tiptap.js` |
+| prosemirror-tables | 1.8.5 | MIT | `tiptap.js` |
+| prosemirror-dropcursor | 1.8.4 | MIT | `tiptap.js` |
+| prosemirror-gapcursor | 1.4.1 | MIT | `tiptap.js` |
+| @floating-ui/core, @floating-ui/dom | 1.8.0 | MIT | `tiptap.js` |
+| @floating-ui/utils | 0.2.12 | MIT | `tiptap.js` |
+| linkifyjs | 4.4.0 | MIT | `tiptap.js` |
+| orderedmap | 2.1.1 | MIT | `tiptap.js` |
+| rope-sequence | 1.3.4 | MIT | `tiptap.js` |
+| w3c-keyname | 2.2.8 | MIT | `tiptap.js` |
+| @tiptap/markdown | 3.32.0 | MIT | `tiptapmarkdown.js` |
+| marked | 17.0.6 | MIT | `tiptapmarkdown.js` |
 
 
 License
