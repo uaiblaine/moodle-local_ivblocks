@@ -281,16 +281,19 @@ export const selectionToolbar = (editorOf, host, strings) => {
     if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(fit).observe(host);
     }
-    // Measured again on the frame after it shows: before its first show it is not laid out yet, so the refresh
-    // that runs then sees no overflow.
-    let shown = false;
-    new MutationObserver(() => {
-        const visible = element.style.visibility !== 'hidden' && element.style.display !== 'none';
-        if (visible && !shown) {
-            window.requestAnimationFrame(fit);
-        }
-        shown = visible;
-    }).observe(element, {attributes: true, attributeFilter: ['style']});
+    // Measured again whenever the toolbar itself changes size: BubbleMenu attaches it only when it shows, so the
+    // refresh that runs before that sees no layout and no overflow. Its own collapse changes its width too; a
+    // width fit() just produced is not measured again.
+    let measured = -1;
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => {
+            const width = Math.round(element.getBoundingClientRect().width);
+            if (width && width !== measured) {
+                fit();
+                measured = Math.round(element.getBoundingClientRect().width);
+            }
+        }).observe(element);
+    }
 
     const extension = BubbleMenu.configure({
         element,
