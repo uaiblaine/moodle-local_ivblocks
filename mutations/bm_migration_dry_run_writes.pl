@@ -1,6 +1,6 @@
 # Literal replacement: q~~ interpolates nothing, so the PHP variables stay as written (the code holds '!').
 my $from = q~        if (!$this->execute) {
-            return count(document::orphan_files($document, $contextid, (int) $row->id));
+            return count(document::orphan_files($document, $contextid, (int) $row->id, $named));
         }
 ~;
 my $to = q~~;
