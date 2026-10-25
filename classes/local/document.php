@@ -811,13 +811,16 @@ class document {
      * The same rule as the Editor.js line, whose stored anchors went through clean_text(): the schemes of
      * Moodle's purifier (http, https, mailto, ftp and a few others; never javascript or data), and relative
      * links. The purifier's spelling is stored, which it keeps on a second pass. On render (`$clean` false)
-     * the target is kept as it is, because clean_inline() purifies the whole inline markup.
+     * the target is kept as it is, because clean_inline() purifies the whole inline markup; the highlight tokens
+     * (U+E000, U+E001) are removed in both cases, since clean_inline() would expand them inside the attribute.
      *
      * @param string $href The submitted target.
      * @return string|null
      */
     private static function link_href(string $href): ?string {
-        $href = trim($href);
+        // The highlight tokens of clean_inline() have no place in an attribute value: left in, they would expand
+        // into a `mark` element inside href="...".
+        $href = trim((string) preg_replace('~[\x{E000}\x{E001}]~u', '', $href));
         if ($href === '' || strlen($href) > 2048) {
             return null;
         }

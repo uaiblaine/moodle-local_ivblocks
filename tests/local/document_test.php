@@ -407,6 +407,24 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * The highlight tokens in a link target never expand into a `mark` inside the href: one well-formed anchor.
+     */
+    public function test_link_target_cannot_forge_a_highlight_token(): void {
+        $this->resetAfterTest();
+        $href = "https://a.example/?q=\u{E000}mark\u{E001}x\u{E000}/mark\u{E001}";
+        $link = ['type' => 'link', 'attrs' => ['href' => $href]];
+        $html = $this->render(self::doc(self::p('click', [$link])));
+        $this->assertSame(1, substr_count($html, '<a '));
+        $this->assertStringNotContainsString('<mark', $html);
+        $this->assertMatchesRegularExpression(
+            '~<a rel="noopener" href="https://a\.example/\?q=markx/mark">click</a>~',
+            $html
+        );
+        $stored = document::normalise(self::doc(self::p('click', [$link])))['content'][0]['content'][0]['marks'][0];
+        $this->assertSame('https://a.example/?q=markx/mark', $stored['attrs']['href']);
+    }
+
+    /**
      * Unknown marks drop, a mark type appears once, marks follow the schema's order, and inline code stands alone.
      */
     public function test_marks_are_ordered_and_unique(): void {
