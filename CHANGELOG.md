@@ -4,10 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.3.0 (2026-10-24), BETA
 
-Version 0.3.0-dev: Markdown in the block editor (`docs/PLAN-markdown.md`), pasting from Word and Excel
-(`docs/PLAN-paste.md`) and moving blocks by dragging (`docs/PLAN-dragdrop.md`).
+Markdown in the block editor, pasting from Word and Excel, and moving blocks by dragging.
 
 ### Added
 

@@ -71,6 +71,10 @@ In a Flexbook activity, open the interactions editor, add an interaction and cho
 image. Saving moves the images from your draft area into the interaction, and deletes those the
 document no longer uses.
 
+Drag a block by its handle (the "⋮⋮" beside it) to move it, with the mouse or a finger; "Move up" and
+"Move down" in the block's menu do the same from the keyboard. The switch beside the modal's close button
+gives the editor the whole screen, and the editor remembers the choice in your browser.
+
 Markdown works too. Typed at the start of a paragraph, `# ` or `## ` makes a heading, `- ` or `1. ` a
 list, `> ` a quote and `---` a divider; `**bold**`, `*italic*` and `` `code` `` format text as you type
 the closing mark. Markdown pasted as plain text becomes blocks, and "Import Markdown" in the "/" menu (or
