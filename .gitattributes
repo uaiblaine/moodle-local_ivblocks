@@ -24,3 +24,5 @@
 # The plugins directory accepts English strings only; translations reach sites through AMOS.
 /lang/pt_br           export-ignore
 /tests/fixtures/paste export-ignore
+# The jsdom harnesses of the editor (tests/js/README.md): development only.
+/tests/js             export-ignore

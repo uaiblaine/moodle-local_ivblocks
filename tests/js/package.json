@@ -1,0 +1,8 @@
+{
+  "name": "local_ivblocks-harnesses",
+  "private": true,
+  "description": "jsdom harnesses of the block editor; development only, export-ignored",
+  "dependencies": {
+    "jsdom": "24.1.3"
+  }
+}
