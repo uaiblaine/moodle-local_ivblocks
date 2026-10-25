@@ -30,6 +30,7 @@ import {
     TURN_INTO, canTurnInto, deleteNodeAt, duplicateNodeAt, moveNodeAt, selectBlock, turnInto,
 } from 'local_ivblocks/editor/commands';
 import {actionMenu, iconButton} from 'local_ivblocks/editor/ui';
+import {allows} from 'local_ivblocks/editor/limits';
 import {icon} from 'local_ivblocks/editor/icons';
 
 /** @type {Object} The icon of each kind of "turn into", as the "/" menu shows it. */
@@ -138,7 +139,9 @@ export const blockHandles = (host, strings) => {
     element.append(plus, grip);
 
     /**
-     * An entry of the grip's menu that dispatches a transaction made for the block, if any.
+     * An entry of the grip's menu that dispatches a transaction made for the block, if any. It is unavailable
+     * where the schema refuses the change and where the block caps would (editor/limits.js): duplicating a panel
+     * of a full accordion, a card of a full run, a block of a full body.
      *
      * @param {string} label Its name.
      * @param {string} name Its icon.
@@ -149,7 +152,7 @@ export const blockHandles = (host, strings) => {
     const blockAction = (label, name, make, pos) => ({
         label,
         icon: name,
-        enabled: () => make(editor.state, pos) !== null,
+        enabled: () => allows(editor.state, make(editor.state, pos)),
         run: () => {
             const tr = make(editor.state, pos);
             if (tr) {

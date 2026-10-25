@@ -1128,7 +1128,7 @@ final class document_test extends \advanced_testcase {
     /**
      * A flip card is a details element whose summary is the front (its text, its optional image) and whose body is
      * the back's blocks; consecutive cards share one grid. The front image is decorative beside front text, and named
-     * by its own alternative text without it.
+     * by its own alternative text without it. An image on the back is an image block like any other.
      */
     public function test_render_flipcards(): void {
         $card = function (string $front): array {
@@ -1136,7 +1136,7 @@ final class document_test extends \advanced_testcase {
         };
         $pictured = self::titled('flipcard', '', [self::p('Back')]);
         array_splice($pictured['content'], 1, 0, [self::image('@@PLUGINFILE@@/f.png', ['alt' => 'A heart'])]);
-        $both = self::titled('flipcard', 'Heart', [self::p('Back')]);
+        $both = self::titled('flipcard', 'Heart', [self::p('Back'), self::image('@@PLUGINFILE@@/h.png', ['alt' => 'Valves'])]);
         array_splice($both['content'], 1, 0, [self::image('@@PLUGINFILE@@/g.png', ['alt' => 'Unused'])]);
         $html = $this->render(self::doc($card('One'), $card('Two'), self::p('p'), $pictured, $both));
 
@@ -1162,6 +1162,15 @@ final class document_test extends \advanced_testcase {
                 . '<span class="local-ivblocks-flipcard-text">Heart</span>~',
             $html
         );
+        $this->assertMatchesRegularExpression(
+            '~<div class="local-ivblocks-flipcard-back">' . preg_quote($back, '~') . '<p>Back</p>'
+                . '<figure class="local-ivblocks-figure"><img src="[^"]*/h\.png" alt="Valves" class="img-fluid"></figure>'
+                . '</div></details></div>~',
+            $html,
+            'The back image renders as an image block, last in the last card of the grid.'
+        );
+        // The back's image is not taken for a second front image.
+        $this->assertSame(2, substr_count($html, 'class="local-ivblocks-flipcard-image"'));
     }
 
     /**

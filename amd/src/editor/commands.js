@@ -20,14 +20,16 @@
  * Every change that moves content is checked against the schema before it is dispatched (moveNodeAt(),
  * duplicateNodeAt(), deleteNodeAt()), so a block never lands where the schema refuses it: an accordion, reveal,
  * flip card or callout never goes into an ivBody, and nothing but text goes into an ivTitle. The server applies
- * the same schema again on save (document::normalise()).
+ * the same schema again on save (document::normalise()). The block caps are editor/limits.js's guard, which
+ * refuses any transaction past one; the menus ask it first (refusalOf()) to show an entry as unavailable.
  *
  * @module     local_ivblocks/editor/commands
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {Extension, Fragment, NodeSelection, TextSelection} from 'local_ivblocks/libraries/tiptap';
-import {NEW_CONTAINERS, insertContainer, leaveTitle} from 'local_ivblocks/editor/nodes';
+import {Extension, Fragment, NodeSelection, Slice, TextSelection} from 'local_ivblocks/libraries/tiptap';
+import {NEW_CONTAINERS, bodyAfterTitle, containerTransaction} from 'local_ivblocks/editor/nodes';
+import {refusalOf} from 'local_ivblocks/editor/limits';
 
 /** @type {string[]} The kinds of "turn into", in the order the menus list them. */
 export const TURN_INTO = ['paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote'];
@@ -184,10 +186,57 @@ export const isKind = (editor, kind) => {
 };
 
 /**
+ * The text alignment of each text block in a range, in document order (null for none).
+ *
+ * @param {Object} doc The document.
+ * @param {number} from The range's start.
+ * @param {number} to The range's end.
+ * @returns {Array}
+ */
+const alignmentsBetween = (doc, from, to) => {
+    const found = [];
+    doc.nodesBetween(from, to, (node) => {
+        if (node.isTextblock) {
+            found.push(node.attrs.textAlign === undefined ? null : node.attrs.textAlign);
+            return false;
+        }
+        return true;
+    });
+    return found;
+};
+
+/**
+ * A chain step that gives the text blocks of the selection back their alignments, in order.
+ *
+ * Every kind of "turn into" keeps the selection's text blocks and their order, but resets their attributes:
+ * clearNodes() makes each a plain paragraph and setHeading() a heading of the level alone. A block of a type with
+ * no alignment (none in this schema) is passed over.
+ *
+ * @param {Array} saved What alignmentsBetween() read before the change.
+ * @returns {Function} A command for chain().command().
+ */
+const restoreAlignments = (saved) => ({tr}) => {
+    let index = 0;
+    const {from, to} = tr.selection;
+    tr.doc.nodesBetween(from, to, (node, pos) => {
+        if (!node.isTextblock) {
+            return true;
+        }
+        const align = saved[index++];
+        if (align !== undefined && node.attrs.textAlign !== undefined && node.attrs.textAlign !== align) {
+            tr.setNodeMarkup(pos, undefined, {...node.attrs, textAlign: align});
+        }
+        return false;
+    });
+    return true;
+};
+
+/**
  * The chain that turns the selection's blocks into a kind, or null when they already are.
  *
  * A text style lifts the blocks out of a list or a quote first, as Notion does; a list of the other kind is
- * switched in place. The lift stops at a container's body and at a table cell, which are isolating.
+ * switched in place. The lift stops at a container's body and at a table cell, which are isolating. Each block
+ * keeps its text alignment.
  *
  * @param {Object} chain A chain of the editor's.
  * @param {Object} editor The editor.
@@ -198,27 +247,57 @@ const turnChain = (chain, editor, kind) => {
     if (isKind(editor, kind)) {
         return null;
     }
+    const {from, to} = editor.state.selection;
+    const saved = alignmentsBetween(editor.state.doc, from, to);
+    let turned;
     switch (kind) {
         case 'paragraph':
             // Lifting resets every text block to the paragraph, its container's default.
-            return chain.clearNodes();
+            turned = chain.clearNodes();
+            break;
         case 'heading2':
         case 'heading3':
         case 'heading4':
-            return chain.clearNodes().setHeading({level: Number(kind.slice(-1))});
+            turned = chain.clearNodes().setHeading({level: Number(kind.slice(-1))});
+            break;
         case 'bulletList':
-            return editor.isActive('orderedList') ? chain.toggleBulletList() : chain.clearNodes().toggleBulletList();
+            turned = editor.isActive('orderedList') ? chain.toggleBulletList() : chain.clearNodes().toggleBulletList();
+            break;
         case 'orderedList':
-            return editor.isActive('bulletList') ? chain.toggleOrderedList() : chain.clearNodes().toggleOrderedList();
+            turned = editor.isActive('bulletList') ? chain.toggleOrderedList() : chain.clearNodes().toggleOrderedList();
+            break;
         case 'quote':
-            return chain.clearNodes().toggleBlockquote();
+            turned = chain.clearNodes().toggleBlockquote();
+            break;
         default:
             return null;
     }
+    return turned.command(restoreAlignments(saved));
 };
 
 /**
- * Whether the selection's blocks can be turned into a kind: never in a title, which holds plain text.
+ * The document a "turn into" would make, or null when it cannot run.
+ *
+ * A dry run of the real chain: can() would test each step on the unchanged document, and wrapping a list's line
+ * in a quote only fits once the line is out of the list.
+ *
+ * @param {Object} editor The editor.
+ * @param {string} kind One of TURN_INTO.
+ * @returns {Object|null}
+ */
+const turnDryRun = (editor, kind) => {
+    let doc = null;
+    const chain = turnChain(editor.chain().setMeta('preventDispatch', true), editor, kind);
+    const ran = chain ? chain.command(({tr}) => {
+        doc = tr.doc;
+        return true;
+    }).run() : false;
+    return ran ? doc : null;
+};
+
+/**
+ * Whether the selection's blocks can be turned into a kind: never in a title, which holds plain text, nor when the
+ * result goes past a cap (a quote is a block of its own around its lines, so wrapping counts one block more).
  *
  * @param {Object} editor The editor.
  * @param {string} kind One of TURN_INTO.
@@ -231,10 +310,8 @@ export const canTurnInto = (editor, kind) => {
     if (isKind(editor, kind)) {
         return true;
     }
-    // A dry run of the real chain: can() would test each step on the unchanged document, and wrapping a list's
-    // line in a quote only fits once the line is out of the list.
-    const chain = turnChain(editor.chain().setMeta('preventDispatch', true), editor, kind);
-    return chain ? chain.run() : false;
+    const doc = turnDryRun(editor, kind);
+    return doc !== null && refusalOf(editor.state, doc) === null;
 };
 
 /**
@@ -268,20 +345,24 @@ const fits = (doc) => {
 };
 
 /**
- * Insert a block at the caret: in place of the caret's empty line, or after the caret's block, going up to the
- * first level that accepts it; then the caret goes into it, or onto a new empty line after a block that holds no
- * text (a divider, an image, a video), as typing would expect.
+ * The transaction that inserts a block at the caret, or null when it does not fit there: in place of the caret's
+ * empty line, or after the caret's block, going up to the first level that accepts it; then the caret goes into
+ * it, or onto a new empty line after a block that holds no text (a divider, an image, a video), as typing would
+ * expect, unless that line alone would go past a block cap. A caret in a title inserts at the start of its
+ * container's body, since a title holds text only.
  *
- * @param {Object} editor The editor.
+ * @param {Object} state The editor state.
  * @param {Object} json The block, as JSON.
- * @returns {boolean} Whether it was inserted.
+ * @returns {Object|null}
  */
-export const insertBlock = (editor, json) => {
-    leaveTitle(editor);
-    const {state, view} = editor;
+export const insertBlockTransaction = (state, json) => {
     const node = state.schema.nodeFromJSON(json);
-    const {$from} = state.selection;
     const tr = state.tr;
+    const body = bodyAfterTitle(state.selection.$from);
+    if (body !== null) {
+        tr.setSelection(TextSelection.near(tr.doc.resolve(body + 1)));
+    }
+    const {$from} = tr.selection;
     let at = null;
     const parent = $from.parent;
     if ($from.depth > 0 && parent.isTextblock && parent.content.size === 0) {
@@ -301,25 +382,50 @@ export const insertBlock = (editor, json) => {
         }
     }
     if (at === null && $from.depth === 0) {
-        at = state.selection.to;
+        at = tr.selection.to;
         tr.insert(at, node);
     }
     if (at === null || !fits(tr.doc)) {
-        return false;
+        return null;
     }
     const $after = tr.doc.resolve(at + node.nodeSize);
     if (node.isAtom || node.isLeaf) {
         const next = $after.nodeAfter;
-        if (!next || !next.isTextblock) {
-            tr.insert(at + node.nodeSize, state.schema.nodes.paragraph.create());
+        const end = at + node.nodeSize;
+        const line = Fragment.from(state.schema.nodes.paragraph.create());
+        if (next && next.isTextblock) {
+            tr.setSelection(TextSelection.create(tr.doc, end + 1));
+        } else if (refusalOf(state, tr.doc.replace(end, end, new Slice(line, 0, 0))) === null
+                || refusalOf(state, tr.doc) !== null) {
+            tr.insert(end, line);
+            tr.setSelection(TextSelection.create(tr.doc, end + 1));
+        } else {
+            // The empty line after it is a courtesy: where a cap leaves it no room, the block goes in alone, selected.
+            tr.setSelection(NodeSelection.create(tr.doc, at));
         }
-        tr.setSelection(TextSelection.create(tr.doc, at + node.nodeSize + 1));
     } else {
         tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1)));
     }
-    view.dispatch(tr.scrollIntoView());
+    return tr.scrollIntoView();
+};
+
+/**
+ * Insert a block at the caret (insertBlockTransaction()). The transaction still meets the block caps' guard,
+ * which refuses it, and tells the author, past a cap.
+ *
+ * @param {Object} editor The editor.
+ * @param {Object} json The block, as JSON.
+ * @returns {boolean} Whether it was inserted.
+ */
+export const insertBlock = (editor, json) => {
+    const {state, view} = editor;
+    const tr = insertBlockTransaction(state, json);
+    if (tr === null) {
+        return false;
+    }
+    view.dispatch(tr);
     view.focus();
-    return true;
+    return editor.state.doc !== state.doc;
 };
 
 /**
@@ -342,12 +448,58 @@ export const newTable = (rows, columns) => ({
 
 /**
  * Insert one of our containers from a menu: after the top-level block holding the caret (nodes.js
- * insertContainer()), since a container sits at the top level only.
+ * containerTransaction()), since a container sits at the top level only. A flip card next to a full run of cards
+ * is refused by the caps' guard: two cards side by side are one run.
  *
  * @param {Object} editor The editor.
  * @param {string} type accordion, reveal, flipcard or callout.
  */
-export const insertNewContainer = (editor, type) => insertContainer(editor, NEW_CONTAINERS[type]());
+export const insertNewContainer = (editor, type) => {
+    editor.view.dispatch(containerTransaction(editor.state, NEW_CONTAINERS[type]()));
+    editor.view.focus();
+};
+
+/**
+ * The cap a "/" menu entry would go past where the caret is, or null when it fits.
+ *
+ * A dry run of the entry's own insert, on the document without the "/query" the menu deletes first, so an entry
+ * picked on a line of its own replaces that line as it will. An image or a video is chosen only after the menu
+ * closes, so a stand-in of the same type takes its place: whatever its source, it counts as one block in the
+ * same spot.
+ *
+ * @param {Object} editor The editor.
+ * @param {Object} item The entry (SLASH_ITEMS).
+ * @param {Object|null} range {from, to}: the "/query", or null.
+ * @returns {string|null} One of limits.js CAPS.
+ */
+export const slashRefusal = (editor, item, range = null) => {
+    const state = range ? editor.state.apply(editor.state.tr.delete(range.from, range.to)) : editor.state;
+    let tr = null;
+    switch (item.kind) {
+        case 'turn':
+            // A "turn into" goes past a cap only by wrapping lines in a quote, which is a block of its own.
+            if (isKind(editor, item.id)) {
+                return null;
+            }
+            return refusalOf(editor.state, turnDryRun(editor, item.id) || editor.state.doc);
+        case 'divider':
+            tr = insertBlockTransaction(state, {type: 'horizontalRule'});
+            break;
+        case 'table':
+            tr = insertBlockTransaction(state, newTable(1, 1));
+            break;
+        case 'image':
+            tr = insertBlockTransaction(state, {type: 'image', attrs: {src: 'about:blank'}});
+            break;
+        case 'embed':
+            tr = insertBlockTransaction(state, {type: 'embed'});
+            break;
+        case 'container':
+            tr = containerTransaction(state, NEW_CONTAINERS[item.id]());
+            break;
+    }
+    return tr === null ? null : refusalOf(state, tr.doc);
+};
 
 /**
  * The block a position is in that a move, a copy or a delete applies to, from the inside out: a title and a

@@ -46,8 +46,8 @@ final class editor_strings_test extends \advanced_testcase {
     public function test_tool_config_shape(): void {
         $config = editor_strings::tool_config();
         $this->assertSame(
-            ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'full', 'nodes', 'image',
-                'highlights'],
+            ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
+                'image', 'highlights'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
@@ -69,11 +69,13 @@ final class editor_strings_test extends \advanced_testcase {
             'label', 'addRowAbove', 'addRowBelow', 'addColumnLeft', 'addColumnRight', 'deleteRow', 'deleteColumn', 'headerRow',
             'merge', 'split', 'delete', 'maxRows', 'maxColumns',
         ], array_keys($config['table']));
+        // The keys are the cap names of fbform::editor_limits(), which amd/src/editor/limits.js reads.
+        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun'], array_keys($config['limits']));
         $this->assertSame(['label', 'undo', 'redo'], array_keys($config['full']));
         $this->assertSame([
             'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
             'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
-            'flipcardFront', 'flipcardBack', 'flipcardImage', 'imageUpload', 'moodleImage', 'embed',
+            'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed',
         ], array_keys($config['nodes']));
         $this->assertSame(['image', 'alt', 'caption', 'wide', 'replace'], array_keys($config['image']));
 
@@ -92,6 +94,23 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(get_string('ed_tablemaxrows', 'local_ivblocks', document::TABLE_MAX_ROWS), $config['table']['maxRows']);
         $this->assertStringContainsString((string) document::TABLE_MAX_ROWS, $config['table']['maxRows']);
         $this->assertStringContainsString((string) document::TABLE_MAX_COLS, $config['table']['maxColumns']);
+        // So do the block caps the editor refuses at.
+        $this->assertSame(get_string('ed_limitblocks', 'local_ivblocks', document::MAX_BLOCKS), $config['limits']['maxBlocks']);
+        $this->assertSame(
+            get_string('ed_limitcontainer', 'local_ivblocks', document::CONTAINER_MAX_BLOCKS),
+            $config['limits']['containerBlocks']
+        );
+        $this->assertSame(
+            get_string('ed_limitpanels', 'local_ivblocks', document::ACCORDION_MAX_PANELS),
+            $config['limits']['accordionPanels']
+        );
+        $this->assertSame(
+            get_string('ed_limitflipcards', 'local_ivblocks', document::FLIPCARD_RUN_MAX),
+            $config['limits']['flipcardRun']
+        );
+        $this->assertStringContainsString((string) document::FLIPCARD_RUN_MAX, $config['limits']['flipcardRun']);
+        $this->assertSame(get_string('ed_front', 'local_ivblocks'), $config['nodes']['front']);
+        $this->assertSame(get_string('ed_back', 'local_ivblocks'), $config['nodes']['back']);
     }
 
     /**
@@ -124,7 +143,8 @@ final class editor_strings_test extends \advanced_testcase {
         $source = file_get_contents(dirname(__DIR__, 2) . '/classes/local/editor_strings.php');
         preg_match_all("~self::str\\('([a-z0-9_]+)'\\)~", $source, $matches);
         $ids = array_merge($matches[1], ['contenterror', 'insertfailed', 'imagetypeunsupported', 'imageuploadfailed',
-            'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns']);
+            'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns',
+            'ed_limitblocks', 'ed_limitcontainer', 'ed_limitpanels', 'ed_limitflipcards']);
         $this->assertGreaterThan(80, count(array_unique($matches[1])));
         $this->assertArrayNotHasKey('ed_toolheading', $en, 'The string of the stage S2 toolbar went with it.');
         foreach (array_unique($ids) as $id) {

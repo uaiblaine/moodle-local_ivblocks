@@ -203,7 +203,9 @@ const menuKeys = (e, entries) => {
  * @param {string} text The button's name: its text, or its aria-label when options.icon is set.
  * @param {Array} items {label, run, icon (optional), active (optional: whether the entry is the current one),
  *     enabled (optional: whether it can run)}.
- * @param {Object} options {icon: the button's icon instead of its text, className: the button's classes}.
+ * @param {Object} options {icon: the button's icon instead of its text, className: the button's classes, boundary:
+ *     an element the open list stays inside, placed by Floating UI as the toolbar holding the button is (without
+ *     it, the list hangs from the button's left edge)}.
  * @returns {Object} {element: the wrapper, toggle: the button, refresh: marks the current and the unavailable
  *     entries}.
  */
@@ -216,7 +218,10 @@ export const menuButton = (text, items, options = {}) => {
     list.setAttribute('aria-label', text);
     list.hidden = true;
 
+    let stopFloating = () => null;
     const close = (focusToggle) => {
+        stopFloating();
+        stopFloating = () => null;
         list.hidden = true;
         toggle.setAttribute('aria-expanded', 'false');
         if (focusToggle) {
@@ -227,6 +232,9 @@ export const menuButton = (text, items, options = {}) => {
     const open = () => {
         list.hidden = false;
         toggle.setAttribute('aria-expanded', 'true');
+        if (options.boundary) {
+            stopFloating = floatAt(list, toggle, 'bottom-start', options.boundary);
+        }
         (entries.find((entry) => entry.getAttribute('aria-disabled') !== 'true') || entries[0]).focus();
     };
     const className = options.className || 'btn btn-sm local-ivblocks-ed-icon';
@@ -280,13 +288,16 @@ export const menuButton = (text, items, options = {}) => {
  * @param {HTMLElement} element The floating element, already in the page.
  * @param {Object} reference An element, or {getBoundingClientRect, contextElement}.
  * @param {string} placement Floating UI's placement.
+ * @param {HTMLElement|undefined} boundary An element it stays 8px inside, as the selection toolbar stays inside the
+ *     editor (bubble.js); without one, the viewport and the clipping ancestors.
  * @returns {Function} Stops following the reference.
  */
-export const floatAt = (element, reference, placement = 'bottom-start') => {
+export const floatAt = (element, reference, placement = 'bottom-start', boundary = undefined) => {
+    const limits = boundary ? {boundary} : {};
     const update = () => computePosition(reference, element, {
         placement,
         strategy: 'absolute',
-        middleware: [offset(6), flip(), shift({padding: 8})],
+        middleware: [offset(6), flip(limits), shift({padding: 8, ...limits})],
     }).then(({x, y}) => {
         element.style.left = `${x}px`;
         element.style.top = `${y}px`;

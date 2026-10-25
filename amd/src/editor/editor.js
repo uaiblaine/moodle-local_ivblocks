@@ -18,6 +18,8 @@
  * image upload by paste, drop and dialogue, and the interface of docs/PLAN-v3.md D6: the "/" menu, the
  * selection and table toolbars, the block handles, the keyboard move, and a small toolbar at full screen.
  *
+ * The server's block caps are held by editor/limits.js, with the numbers the form passes.
+ *
  * Framework-free and without core imports: what needs Moodle (the upload endpoint, the toasts, the strings)
  * comes in as options from local_ivblocks/fbmain, which loads this module only when the edit form opens, so a
  * learner's page never loads the bundle.
@@ -28,7 +30,8 @@
  */
 import {Editor, Placeholder, FileHandler} from 'local_ivblocks/libraries/tiptap';
 import {extensions} from 'local_ivblocks/editor/schema';
-import {blockPosition, leaveTitle, withBehaviour} from 'local_ivblocks/editor/nodes';
+import {blockPosition, frontCardAt, frontImageTransaction, leaveTitle, withBehaviour} from 'local_ivblocks/editor/nodes';
+import {capsOf, limitGuard} from 'local_ivblocks/editor/limits';
 import {chooseFile, focusWhenFree} from 'local_ivblocks/editor/images';
 import {EscapeKeys, createFullToolbar, escapeGuard, toolbarKeys} from 'local_ivblocks/editor/toolbar';
 import {MoveKeys} from 'local_ivblocks/editor/commands';
@@ -42,8 +45,8 @@ import {popover} from 'local_ivblocks/editor/ui';
 /** @type {Object} The document of a new item: one empty paragraph, since a document holds one block at least. */
 export const EMPTY_DOCUMENT = {type: 'doc', content: [{type: 'paragraph'}]};
 
-/** @type {Object} The server's table caps (document::TABLE_MAX_ROWS, TABLE_MAX_COLS) when the form gives none. */
-const DEFAULT_LIMITS = {tableRows: 50, tableColumns: 12};
+/** @type {number} How long the same refusal is not repeated, in milliseconds: a key held down refuses on every repeat. */
+const REFUSAL_QUIET = 2000;
 
 /** @type {number} A counter for the ids of each editor's elements, unique in the page. */
 let serial = 0;
@@ -60,15 +63,33 @@ let serial = 0;
  *     content: a ProseMirror document;
  *     strings: editor_strings::tool_config();
  *     imageTypes: the image mimetypes this site can store (document::image_types());
- *     limits: {tableRows, tableColumns}, the server's table caps (fbform::editor_context());
+ *     limits: the server's caps (fbform::editor_context(); see limits.js capsOf());
  *     upload: (File) => Promise of the draft URL, or null when the upload failed and the author was told;
  *     pickMoodle: () => Promise of the draft URL of a file chosen in core's file picker, or null;
+ *     notify: (text) => void, which shows a short message (a toast), for a change refused at a cap;
  *     onContentError: (error, created) => void.
  * @returns {Object} {editor, settled: () => a promise that resolves when no upload is running}.
  */
 export const mount = (holder, options) => {
     const strings = options.strings || {};
-    const limits = {...DEFAULT_LIMITS, ...(options.limits || {})};
+    const caps = capsOf(options.limits);
+    // The tool config's `limits` section names each cap, its number from the server in the text.
+    const messages = strings.limits || {};
+    let lastRefusal = {text: null, at: 0};
+    /**
+     * Tell the author a change was refused at a cap, once while the same refusal repeats.
+     *
+     * @param {string} cap One of limits.js CAPS.
+     */
+    const refuse = (cap) => {
+        const text = messages[cap];
+        const now = Date.now();
+        if (!text || !options.notify || (lastRefusal.text === text && now - lastRefusal.at < REFUSAL_QUIET)) {
+            return;
+        }
+        lastRefusal = {text, at: now};
+        options.notify(text);
+    };
     holder.textContent = '';
     holder.classList.add('local-ivblocks-ed');
     const id = `local-ivblocks-ed-${++serial}`;
@@ -104,6 +125,8 @@ export const mount = (holder, options) => {
 
     /**
      * Upload files one after the other and insert each image, the first at a position (a drop) or at the caret.
+     * The first one dropped or pasted on a flip card's front (its title, or its image) becomes or replaces the
+     * card's front image, which holds one; the others are inserted as blocks, as anywhere else.
      *
      * @param {File[]} files The files.
      * @param {number|undefined} pos Where the first goes, or undefined for the caret.
@@ -111,14 +134,22 @@ export const mount = (holder, options) => {
      */
     const insertFiles = (files, pos) => {
         const run = files.reduce((previous, file, index) => previous.then(() => options.upload(file)).then((src) => {
-            if (src) {
-                const node = {type: 'image', attrs: {src, alt: '', caption: ''}};
-                if (index === 0 && pos !== undefined) {
-                    editor.chain().insertContentAt(blockPosition(editor.state.doc, pos), node).focus().run();
-                } else {
-                    leaveTitle(editor);
-                    editor.chain().focus().insertContent(node).run();
-                }
+            if (!src) {
+                return null;
+            }
+            const card = index === 0 ? frontCardAt(editor.state.doc, pos === undefined ? editor.state.selection.from : pos)
+                : null;
+            if (card !== null) {
+                editor.view.dispatch(frontImageTransaction(editor.state, card, src));
+                editor.view.focus();
+                return null;
+            }
+            const node = {type: 'image', attrs: {src, alt: '', caption: ''}};
+            if (index === 0 && pos !== undefined) {
+                editor.chain().insertContentAt(blockPosition(editor.state.doc, pos), node).focus().run();
+            } else {
+                leaveTitle(editor);
+                editor.chain().focus().insertContent(node).run();
             }
             return null;
         }), Promise.resolve());
@@ -159,7 +190,7 @@ export const mount = (holder, options) => {
     };
 
     const selection = selectionToolbar(() => editor, holder, strings);
-    const table = tableToolbar(() => editor, strings.table, limits);
+    const table = tableToolbar(() => editor, strings.table, caps);
     const handles = blockHandles(holder, strings);
 
     editor = new Editor({
@@ -171,6 +202,9 @@ export const mount = (holder, options) => {
             ...withBehaviour(extensions(), {
                 strings: {...(strings.nodes || {}), ...(strings.image || {})},
                 chooseImage,
+                caps,
+                messages,
+                refuse,
             }),
             // Every empty line carries the class; styles.css shows the general text on the document's empty line
             // with the caret, and a container's own texts on its title and its body's first line.
@@ -190,11 +224,12 @@ export const mount = (holder, options) => {
                 },
                 onDrop: (instance, files, pos) => insertFiles(files, pos),
             }),
-            slashMenu({host: holder, strings: strings.slash || {}, actions: {chooseImage, askVideo}}),
+            slashMenu({host: holder, strings: strings.slash || {}, actions: {chooseImage, askVideo}, refuse}),
             selection.extension,
             table.extension,
             handles.extension,
             MoveKeys,
+            limitGuard(caps, refuse),
             linkKeys(holder, strings.link || {}),
             EscapeKeys,
         ],

@@ -179,7 +179,7 @@ export const selectionToolbar = (editorOf, host, strings) => {
         label: colour.label,
         run: () => chain().setHighlight({color: colour.color}).run(),
         active: () => editorOf().isActive('highlight', {color: colour.color}),
-    })).concat([{label: s.highlightNone, run: () => chain().unsetHighlight().run()}]), {icon: 'highlight'});
+    })).concat([{label: s.highlightNone, run: () => chain().unsetHighlight().run()}]), {icon: 'highlight', boundary: host});
     refreshers.push(() => {
         highlight.refresh();
         highlight.toggle.setAttribute('aria-pressed', editorOf().isActive('highlight') ? 'true' : 'false');
@@ -210,7 +210,9 @@ export const selectionToolbar = (editorOf, host, strings) => {
         active: () => editorOf().isActive({textAlign: value}),
         enabled: () => editorOf().can().setTextAlign(value),
     })));
-    const more = menuButton(s.more, moreItems, {icon: 'more'});
+    // Its list stays inside the editor like the toolbar (the position options below): the button sits at the row's
+    // end, and the list hanging from its left edge went past a narrow editor's right edge.
+    const more = menuButton(s.more, moreItems, {icon: 'more', boundary: host});
     more.element.hidden = true;
     refreshers.push(() => more.refresh());
 
@@ -220,7 +222,7 @@ export const selectionToolbar = (editorOf, host, strings) => {
         run: () => turnInto(editorOf(), kind),
         active: () => isKind(editorOf(), kind),
         enabled: () => canTurnInto(editorOf(), kind),
-    })), {className: 'btn btn-sm local-ivblocks-ed-text'});
+    })), {className: 'btn btn-sm local-ivblocks-ed-text', boundary: host});
     refreshers.push(() => turn.refresh());
 
     element.append(

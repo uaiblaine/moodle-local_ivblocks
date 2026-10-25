@@ -24,7 +24,9 @@
  *   goes after the top-level block holding the caret;
  * - Enter in a container's title moves to its body, since a title is one line of text;
  * - Enter in an empty last paragraph of a body leaves the container, as in Notion, the only way out of a
- *   container at the end of the document by the keyboard.
+ *   container at the end of the document by the keyboard;
+ * - a flip card's front is its title and an optional image, its back a body of blocks; an image pasted or dropped
+ *   on the front becomes its front image (frontCardAt()).
  *
  * @module     local_ivblocks/editor/nodes
  * @copyright  2026 Anderson Blaine
@@ -72,7 +74,7 @@ const cssString = (text) => `"${String(text || '').replace(/[\\"]/g, '\\$&').rep
  * @param {Object} $pos A resolved position inside an ivTitle.
  * @returns {number|null} The ivBody's position, or null when the position is not in a title.
  */
-const bodyAfterTitle = ($pos) => {
+export const bodyAfterTitle = ($pos) => {
     if ($pos.parent.type.name !== 'ivTitle') {
         return null;
     }
@@ -114,14 +116,14 @@ export const leaveTitle = (editor) => {
 };
 
 /**
- * Insert a container after the top-level block holding the caret, or in its place when that is an empty
- * paragraph, and put the caret in its title.
+ * The transaction that inserts a container after the top-level block holding the caret, or in its place when that
+ * is an empty paragraph, and puts the caret in its title.
  *
- * @param {Object} editor The editor.
+ * @param {Object} state The editor state.
  * @param {Object} json The container, as JSON.
+ * @returns {Object}
  */
-export const insertContainer = (editor, json) => {
-    const {state, view} = editor;
+export const containerTransaction = (state, json) => {
     const node = state.schema.nodeFromJSON(json);
     const {$from, to} = state.selection;
     const tr = state.tr;
@@ -141,8 +143,51 @@ export const insertContainer = (editor, json) => {
         }
     }
     tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1)));
-    view.dispatch(tr.scrollIntoView());
-    view.focus();
+    return tr.scrollIntoView();
+};
+
+/**
+ * The flip card whose front holds a position: the position is in the card's title, or between its parts, where
+ * the front image sits; null anywhere else, its back included.
+ *
+ * @param {Object} doc The document.
+ * @param {number} pos The position.
+ * @returns {number|null} The card's position.
+ */
+export const frontCardAt = (doc, pos) => {
+    const $pos = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
+    for (let depth = $pos.depth; depth > 0; depth--) {
+        const name = $pos.node(depth).type.name;
+        if (name === 'ivBody') {
+            return null;
+        }
+        if (name === 'flipcard') {
+            return $pos.before(depth);
+        }
+    }
+    return null;
+};
+
+/**
+ * The transaction that puts an image on a flip card's front, between its title and its body, or replaces the one
+ * there (its alternative text stays); null when the position holds no flip card.
+ *
+ * @param {Object} state The editor state.
+ * @param {number} pos The flip card's position.
+ * @param {string} src The image's URL.
+ * @returns {Object|null}
+ */
+export const frontImageTransaction = (state, pos, src) => {
+    const card = typeof pos === 'number' ? state.doc.nodeAt(pos) : null;
+    if (!card || card.type.name !== 'flipcard') {
+        return null;
+    }
+    const at = pos + 1 + card.child(0).nodeSize;
+    const current = card.child(1);
+    if (current.type.name === 'image') {
+        return state.tr.setNodeMarkup(at, undefined, {...current.attrs, src}).scrollIntoView();
+    }
+    return state.tr.insert(at, state.schema.nodes.image.create({src, alt: '', caption: ''})).scrollIntoView();
 };
 
 /**
@@ -275,11 +320,14 @@ const deleteButton = (editor, getPos, text) => button(text, () => {
  * The node views, by node type.
  *
  * @param {Object} options {strings: the `nodes` and `image` sections of the tool config, chooseImage: (source)
- *     => Promise of an image URL or null, where source is "upload" or "moodle"}.
+ *     => Promise of an image URL or null, where source is "upload" or "moodle"; caps: limits.js capsOf();
+ *     messages: cap name => the text that names it; refuse: (cap name) => void, which tells the author}.
  * @returns {Object} Node type => node view constructor.
  */
 const views = (options) => {
     const s = options.strings || {};
+    const caps = options.caps || {};
+    const refuse = options.refuse || (() => null);
     return {
         callout: contentView('callout', ({dom, contentDOM, getPos, editor}) => {
             const bar = controlBar(s.callout);
@@ -294,10 +342,22 @@ const views = (options) => {
             bar.append(labelled(s.exclusive, exclusive), deleteButton(editor, getPos, s.delete));
             const foot = controlBar('');
             foot.setAttribute('aria-label', s.accordion);
-            foot.append(button(s.addPanel, () => addPanel(editor, getPos()), 'btn btn-sm btn-outline-secondary'));
+            const add = button(s.addPanel, () => addPanel(editor, getPos()), 'btn btn-sm btn-outline-secondary');
+            // A full accordion's button says why it does nothing (document::ACCORDION_MAX_PANELS): on a click, and in
+            // its tooltip. Bootstrap's `disabled` class would take the pointer from it, and both with it.
+            add.addEventListener('click', () => {
+                if (add.getAttribute('aria-disabled') === 'true') {
+                    refuse('accordionPanels');
+                }
+            });
+            foot.append(add);
             dom.append(bar, contentDOM, foot);
             return (node) => {
                 exclusive.checked = node.attrs.exclusive === true;
+                const full = node.childCount >= caps.accordionPanels;
+                add.setAttribute('aria-disabled', full ? 'true' : 'false');
+                add.classList.toggle('local-ivblocks-ed-unavailable', full);
+                add.title = full ? (options.messages || {}).accordionPanels || '' : '';
             };
         }),
         accordionPanel: contentView('panel', ({dom, contentDOM, getPos, editor}) => {
@@ -327,8 +387,9 @@ const views = (options) => {
         flipcard: contentView('flipcard', ({dom, contentDOM, getPos, editor}) => {
             const bar = controlBar(s.flipcard);
             const choose = (source) => options.chooseImage(source).then((src) => {
-                if (src) {
-                    frontImage(editor, getPos(), src);
+                const tr = src ? frontImageTransaction(editor.state, getPos(), src) : null;
+                if (tr) {
+                    editor.view.dispatch(tr);
                 }
                 return null;
             });
@@ -339,6 +400,9 @@ const views = (options) => {
             bar.append(image.element, deleteButton(editor, getPos, s.delete));
             dom.append(bar, contentDOM);
             placeholders(dom, s.flipcardFront, s.flipcardBack);
+            // The names of the two faces, shown over the front (its title and image) and over the back (its body).
+            dom.style.setProperty('--local-ivblocks-ed-front', cssString(s.front));
+            dom.style.setProperty('--local-ivblocks-ed-back', cssString(s.back));
             return (node) => {
                 let hasImage = false;
                 node.forEach((child) => {
@@ -373,23 +437,6 @@ const addPanel = (editor, pos) => {
     tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1)));
     view.dispatch(tr.scrollIntoView());
     view.focus();
-};
-
-/**
- * Put an image on a flip card's front, between its title and its body.
- *
- * @param {Object} editor The editor.
- * @param {number} pos The flip card's position.
- * @param {string} src The image's URL.
- */
-const frontImage = (editor, pos, src) => {
-    const {state, view} = editor;
-    const card = typeof pos === 'number' ? state.doc.nodeAt(pos) : null;
-    if (!card || card.type.name !== 'flipcard' || card.childCount !== 2) {
-        return;
-    }
-    const at = pos + 1 + card.child(0).nodeSize;
-    view.dispatch(state.tr.insert(at, state.schema.nodes.image.create({src, alt: '', caption: ''})).scrollIntoView());
 };
 
 /**

@@ -183,15 +183,32 @@ class fbform extends \mod_flexbook\form\base_form {
      * document, which travels in the hidden "content" field.
      *
      * @return array toolconfig (every text of the editor, and the highlight colours), filepicker (core's file
-     *     picker options), imagetypes (the image mimetypes this site can store) and limits (the table caps the
-     *     editor's table toolbar enforces, which normalise() applies again), each as JSON.
+     *     picker options), imagetypes (the image mimetypes this site can store) and limits (the caps the editor
+     *     enforces so the author learns of them, which normalise() applies again), each as JSON.
      */
     protected function editor_context(): array {
         return [
             'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
             'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
             'imagetypes' => json_encode(array_keys(document::image_types())),
-            'limits' => json_encode(['tableRows' => document::TABLE_MAX_ROWS, 'tableColumns' => document::TABLE_MAX_COLS]),
+            'limits' => json_encode(self::editor_limits()),
+        ];
+    }
+
+    /**
+     * The caps of document::normalise() that the editor enforces before a save would cut there: the table toolbar
+     * (amd/src/editor/tablebar.js) and the block caps' guard (amd/src/editor/limits.js), which reads each name.
+     *
+     * @return array Cap name => the server's constant.
+     */
+    public static function editor_limits(): array {
+        return [
+            'tableRows' => document::TABLE_MAX_ROWS,
+            'tableColumns' => document::TABLE_MAX_COLS,
+            'maxBlocks' => document::MAX_BLOCKS,
+            'containerBlocks' => document::CONTAINER_MAX_BLOCKS,
+            'accordionPanels' => document::ACCORDION_MAX_PANELS,
+            'flipcardRun' => document::FLIPCARD_RUN_MAX,
         ];
     }
 

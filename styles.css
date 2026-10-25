@@ -234,6 +234,10 @@
     outline-offset: -0.15rem;
 }
 
+.local-ivblocks-editor .local-ivblocks-ed-option.local-ivblocks-ed-refused {
+    opacity: 0.45;
+}
+
 .local-ivblocks-editor .local-ivblocks-ed-option.local-ivblocks-ed-empty {
     color: var(--local-ivblocks-ed-muted);
     cursor: default;
@@ -424,6 +428,11 @@
     user-select: none;
 }
 
+.local-ivblocks-editor .local-ivblocks-ed-bar .btn.local-ivblocks-ed-unavailable {
+    cursor: default;
+    opacity: 0.65;
+}
+
 .local-ivblocks-editor .local-ivblocks-ed-name {
     font-weight: 600;
 }
@@ -451,7 +460,38 @@
 .local-ivblocks-editor .local-ivblocks-ed-flipcard [data-iv-body],
 .local-ivblocks-editor .local-ivblocks-ed-reveal [data-iv-body] {
     padding: 0.5rem;
-    background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
+    color: var(--local-ivblocks-ed-fg);
+    background-color: var(--local-ivblocks-ed-hover);
+}
+
+/* A flip card's two faces, named over each (nodes.js sets the names): the front is the title and the optional
+   image, the back the body. The names are not text of the document, so the pointer and the selection pass them. */
+.local-ivblocks-editor .local-ivblocks-ed-flipcard > .local-ivblocks-ed-inner::before,
+.local-ivblocks-editor .local-ivblocks-ed-flipcard [data-iv-body]::before {
+    display: block;
+    font-size: 0.75em;
+    font-weight: 600;
+    color: var(--local-ivblocks-ed-muted);
+    pointer-events: none;
+    user-select: none;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-flipcard > .local-ivblocks-ed-inner::before {
+    content: var(--local-ivblocks-ed-front, "");
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-flipcard [data-iv-body]::before {
+    margin-bottom: 0.25rem;
+    content: var(--local-ivblocks-ed-back, "");
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-flipcard [data-iv-body] {
+    margin-top: 0.5rem;
+    border-radius: 0.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-flipcard [data-iv-title] {
+    border-bottom: 0;
 }
 
 .local-ivblocks-editor .local-ivblocks-ed-image {
@@ -690,6 +730,7 @@
 .local-ivblocks-content .local-ivblocks-flipcards {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 1rem;
     margin: 1rem 0;
 }
@@ -697,7 +738,8 @@
 /* A flip card (PLAN-v3, D5) is a details element: the summary is the front, the body the back. A summary
    takes phrasing content only, so the back, made of blocks, cannot share its box with the front as a 3D
    turn would need; open, the front shrinks to a bar at the top that turns the card back, and the back
-   turns in under it. Two columns at most, one on a narrow screen. */
+   turns in under it. Two columns at most, one on a narrow screen; a card keeps its own height, so an open one
+   does not stretch the closed card beside it into an empty box. */
 .local-ivblocks-content .local-ivblocks-flipcard {
     flex: 1 1 45%;
     min-width: 14rem;

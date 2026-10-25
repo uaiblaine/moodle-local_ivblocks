@@ -19,13 +19,17 @@
  *
  * The list is a listbox whose active option the editor announces through aria-activedescendant, so the focus and
  * the caret stay in the text: arrows move, Enter picks, Escape closes the list and leaves the typed text as it is.
+ * An entry the block caps would refuse there (a flip card next to a full run, any block in a full body) is listed
+ * as unavailable, and picking it tells the author why and leaves the list and the text as they are.
  *
  * @module     local_ivblocks/editor/slash
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import {Extension, PluginKey, Suggestion as suggestion} from 'local_ivblocks/libraries/tiptap';
-import {insertBlock, insertNewContainer, newTable, placeOf, slashItems, turnInto} from 'local_ivblocks/editor/commands';
+import {
+    insertBlock, insertNewContainer, newTable, placeOf, slashItems, slashRefusal, turnInto,
+} from 'local_ivblocks/editor/commands';
 import {icon} from 'local_ivblocks/editor/icons';
 
 /** @type {number} A counter for the list's id, unique in the page. */
@@ -78,14 +82,28 @@ export const runItem = (editor, item, actions) => {
  * The list's renderer for Suggestion.
  *
  * @param {Object} strings The tool config's `slash` section.
+ * @param {Function} refuse (cap name) => void: tells the author why an unavailable entry does nothing.
  * @returns {Object} The renderer's hooks.
  */
-const renderer = (strings) => {
+const renderer = (strings, refuse) => {
     const id = `local-ivblocks-ed-slash-${++serial}`;
     let list = null;
     let unmount = () => null;
     let active = 0;
     let current = null;
+
+    /**
+     * Run an entry, or say why it cannot run.
+     *
+     * @param {Object} item The entry.
+     */
+    const pick = (item) => {
+        if (item.refused) {
+            refuse(item.refused);
+        } else {
+            current.command(item);
+        }
+    };
 
     const draw = () => {
         const {items} = current;
@@ -97,6 +115,10 @@ const renderer = (strings) => {
             option.className = 'local-ivblocks-ed-option';
             option.setAttribute('role', 'option');
             option.setAttribute('aria-selected', index === active ? 'true' : 'false');
+            if (item.refused) {
+                option.setAttribute('aria-disabled', 'true');
+                option.classList.add('local-ivblocks-ed-refused');
+            }
             const glyph = document.createElement('span');
             glyph.className = 'local-ivblocks-ed-glyph';
             glyph.innerHTML = icon(item.icon);
@@ -106,7 +128,7 @@ const renderer = (strings) => {
             // A press would take the focus, and the selection with it, from the editor.
             option.addEventListener('mousedown', (e) => {
                 e.preventDefault();
-                current.command(item);
+                pick(item);
             });
             list.append(option);
         });
@@ -158,7 +180,7 @@ const renderer = (strings) => {
                 return true;
             }
             if (event.key === 'Enter' && count) {
-                current.command(current.items[active]);
+                pick(current.items[active]);
                 return true;
             }
             if (event.key === 'Escape') {
@@ -186,7 +208,7 @@ const renderer = (strings) => {
  * caret's block (commands.js slashItems()).
  *
  * @param {Object} options {host: the editor's holder, where the list goes; strings: the tool config's `slash`
- *     section; actions: see runItem()}.
+ *     section; actions: see runItem(); refuse: (cap name) => void, see renderer()}.
  * @returns {Object} A Tiptap extension.
  */
 export const slashMenu = (options) => Extension.create({
@@ -198,12 +220,19 @@ export const slashMenu = (options) => Extension.create({
             pluginKey: new PluginKey('ivSlashMenu'),
             container: options.host,
             allow: ({state, range}) => !placeOf(state.doc.resolve(range.from)).inTitle,
-            items: ({editor, query}) => slashItems(options.strings, query, placeOf(editor.state.selection.$from)),
+            items: ({editor, query}) => {
+                // The "/query" ends at the caret; the entry's insert runs once it is deleted.
+                const to = editor.state.selection.from;
+                const from = to - query.length - 1;
+                const range = from >= 0 && editor.state.doc.textBetween(from, to).startsWith('/') ? {from, to} : null;
+                return slashItems(options.strings, query, placeOf(editor.state.selection.$from))
+                    .map((item) => ({...item, refused: slashRefusal(editor, item, range)}));
+            },
             command: ({editor, range, props}) => {
                 editor.chain().focus().deleteRange(range).run();
                 runItem(editor, props, options.actions);
             },
-            render: () => renderer(options.strings),
+            render: () => renderer(options.strings, options.refuse || (() => null)),
         })];
     },
 });

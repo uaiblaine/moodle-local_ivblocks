@@ -38,6 +38,8 @@ class editor_strings {
      * - prompt: the video popover;
      * - block: the block handles and the grip's menu (amd/src/editor/handles.js);
      * - table: the toolbar of a selected cell (amd/src/editor/tablebar.js), with the server's caps in its texts;
+     * - limits: what the editor says when it refuses a change at one of the server's block caps
+     *   (amd/src/editor/limits.js), keyed by the cap's name in fbform::editor_limits(), its number in the text;
      * - full: the small toolbar shown at full screen (amd/src/editor/toolbar.js);
      * - nodes and image: the controls of our node views (amd/src/editor/nodes.js);
      * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
@@ -133,6 +135,12 @@ class editor_strings {
                 'maxRows' => get_string('ed_tablemaxrows', 'local_ivblocks', document::TABLE_MAX_ROWS),
                 'maxColumns' => get_string('ed_tablemaxcolumns', 'local_ivblocks', document::TABLE_MAX_COLS),
             ],
+            'limits' => [
+                'maxBlocks' => get_string('ed_limitblocks', 'local_ivblocks', document::MAX_BLOCKS),
+                'containerBlocks' => get_string('ed_limitcontainer', 'local_ivblocks', document::CONTAINER_MAX_BLOCKS),
+                'accordionPanels' => get_string('ed_limitpanels', 'local_ivblocks', document::ACCORDION_MAX_PANELS),
+                'flipcardRun' => get_string('ed_limitflipcards', 'local_ivblocks', document::FLIPCARD_RUN_MAX),
+            ],
             'full' => [
                 'label' => self::str('ed_fulltoolbar'),
                 'undo' => self::str('ed_undo'),
@@ -159,6 +167,8 @@ class editor_strings {
                 'flipcardFront' => self::str('ed_flipcardfront'),
                 'flipcardBack' => self::str('ed_flipcardback'),
                 'flipcardImage' => self::str('ed_flipcardimage'),
+                'front' => self::str('ed_front'),
+                'back' => self::str('ed_back'),
                 'imageUpload' => self::str('ed_imageupload'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
                 'embed' => self::str('ed_toolembed'),

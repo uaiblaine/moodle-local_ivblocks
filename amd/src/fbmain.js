@@ -168,7 +168,7 @@ export default class Blocks extends Base {
         const filePicker = parseJson(holder.dataset.filepicker);
         // The image types this site can store (document::image_types()): Moodle 4.5 has no webp type.
         const imageTypes = parseJson(holder.dataset.imagetypes);
-        // The server's table caps (document::TABLE_MAX_ROWS and TABLE_MAX_COLS), for the table toolbar.
+        // The server's caps (fbform::editor_context()): the table's, and the blocks' of editor/limits.js.
         const limits = parseJson(holder.dataset.limits);
         const acceptedTypes = Array.isArray(imageTypes) ? imageTypes : [];
         const parsed = parseDocument(contentInput.value);
@@ -181,6 +181,8 @@ export default class Blocks extends Base {
             limits,
             upload: (file) => this.uploadImage(file, draftInput.value, contextInput.value, acceptedTypes),
             pickMoodle: () => pickFromMoodle(filePicker, draftInput, holder),
+            // A change refused at a cap: a short note over the modal, which closes by itself.
+            notify: (text) => addToast(escapeHtml(text), {type: 'warning'}),
             onContentError: (error, created) => {
                 window.console.error(error);
                 if (created) {
