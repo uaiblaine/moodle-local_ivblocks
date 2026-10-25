@@ -281,6 +281,16 @@ export const selectionToolbar = (editorOf, host, strings) => {
     if (typeof ResizeObserver !== 'undefined') {
         new ResizeObserver(fit).observe(host);
     }
+    // Measured again on the frame after it shows: before its first show it is not laid out yet, so the refresh
+    // that runs then sees no overflow.
+    let shown = false;
+    new MutationObserver(() => {
+        const visible = element.style.visibility !== 'hidden' && element.style.display !== 'none';
+        if (visible && !shown) {
+            window.requestAnimationFrame(fit);
+        }
+        shown = visible;
+    }).observe(element, {attributes: true, attributeFilter: ['style']});
 
     const extension = BubbleMenu.configure({
         element,
