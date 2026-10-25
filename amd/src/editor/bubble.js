@@ -263,10 +263,11 @@ export const selectionToolbar = (editorOf, host, strings) => {
     /**
      * Keep the toolbar in one row inside the editor: as wide as the editor at most, and when its controls do not
      * fit, the low-priority groups move to the "More" menu. Skipped while one of its menus is open, whose list
-     * would count in the width.
+     * would count in the width. It runs while the menu is still hidden too: BubbleMenu hides with visibility,
+     * which keeps the layout measurable, and the update that shows it comes after this refresh.
      */
     const fit = () => {
-        if (element.querySelector('[aria-expanded="true"]') || element.style.visibility === 'hidden') {
+        if (element.querySelector('[aria-expanded="true"]')) {
             return;
         }
         // The shift middleware keeps 8px clear on each side (see the position options below).
