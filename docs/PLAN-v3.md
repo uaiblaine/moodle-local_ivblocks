@@ -194,6 +194,16 @@ S6 as built (2026-10-25):
   on the learner's page), `dragdrop.feature` rewritten for the grip (the pointer hovers, the drag events are
   dispatched), `paste.feature` and its converter step on the Tiptap pipeline, and `render.feature` with one row in
   each stored shape and the flip card's new markup.
+- **Checked before the PR**:
+  - Behat on a CI host (5.1, PHP 8.3, pgsql) passed 6 scenarios and 97 steps. Its first run failed one: a
+    Word paste at the end of a non-empty paragraph merged the heading into it. A block-first paste now lands as
+    whole blocks (7e4a32f).
+  - `security-diff-read` found three points, each fixed with a test and a gate:
+    - a link target could carry the highlight tokens (CA);
+    - `cli/migrate.php` could delete the file of an image the conversion dropped (CB);
+    - `cli/migrate.php` trusted the row's `contextid` column over the course module's (CC).
+  - The sweep of CA–CC and of the migration and pruning gates had every named test red, 14 of 14, on pgsql and
+    MariaDB.
 
 ## Stages
 
