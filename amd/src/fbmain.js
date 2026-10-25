@@ -101,6 +101,32 @@ const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').r
  */
 const showError = (message) => addToast(message, {type: 'danger', autohide: false, closeButton: true});
 
+/**
+ * The form's editor holder, once it is one no editor has taken yet, marked as taken.
+ *
+ * After a server validation error mod_flexbook calls back before core's modal form has replaced the
+ * body, so the holder found at once is the old one, already mounted; the new one arrives a few frames
+ * later. A holder that never arrives (the modal closed) resolves null.
+ *
+ * @param {HTMLElement} body The modal body, which outlives its content.
+ * @returns {Promise<HTMLElement|null>}
+ */
+const freshHolder = (body) => new Promise((resolve) => {
+    let frames = 0;
+    const look = () => {
+        const holder = body.querySelector('[data-region="local_ivblocks-holder"]');
+        if (holder && !holder.dataset.mounted) {
+            holder.dataset.mounted = '1';
+            resolve(holder);
+        } else if (++frames > 600) {
+            resolve(null);
+        } else {
+            window.requestAnimationFrame(look);
+        }
+    };
+    look();
+});
+
 export default class Blocks extends Base {
     /**
      * Mount the editor when the modal form arrives, and again after a validation error re-renders it.
@@ -123,11 +149,10 @@ export default class Blocks extends Base {
      * @returns {Promise<void>}
      */
     async mountEditor(form, body) {
-        const holder = body.querySelector('[data-region="local_ivblocks-holder"]');
-        if (!holder || holder.dataset.mounted) {
+        const holder = await freshHolder(body);
+        if (!holder) {
             return;
         }
-        holder.dataset.mounted = '1';
         addFullscreenToggle(holder).catch(Notification.exception);
         const formElement = holder.closest('form');
         const contentInput = formElement.querySelector('input[name="content"]');
