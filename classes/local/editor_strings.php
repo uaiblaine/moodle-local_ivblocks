@@ -19,11 +19,9 @@ namespace local_ivblocks\local;
 /**
  * The editor's interface strings, from this plugin's language packs.
  *
- * Editor.js translates by its English source strings, not by ids: its `i18n.messages` dictionary maps
- * a section path and the English text to the translation. MESSAGES lists every source string the
- * vendored builds pass through i18n (taken from amd/src/libraries, see docs/VENDOR.md), each with the
- * literal id of its lang string. A library upgrade that adds or rewords one shows it in English without
- * any error, which is why docs/VENDOR.md asks for a grep of these strings on every upgrade.
+ * The editor modules (amd/src/editor/) import no core module, so every text they show reaches them in the
+ * tool config, which the form prints in the holder's data-toolconfig attribute (templates/editor.mustache)
+ * and local_ivblocks/fbmain hands to the editor. The messages fbmain shows itself it reads with core/str.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -31,173 +29,114 @@ namespace local_ivblocks\local;
  */
 class editor_strings {
     /**
-     * @var array Section path (dot-separated, as Editor.js nests it) => [English source string => lang string id].
-     */
-    public const MESSAGES = [
-        'ui.blockTunes.toggler' => [
-            'Click to tune' => 'ed_clicktotune',
-            'or drag to move' => 'ed_ordragtomove',
-        ],
-        'ui.inlineToolbar.converter' => [
-            'Convert to' => 'ed_convertto',
-        ],
-        'ui.toolbar.toolbox' => [
-            'Add' => 'ed_add',
-        ],
-        'ui.popover' => [
-            'Filter' => 'ed_filter',
-            'Nothing found' => 'ed_nothingfound',
-            'Convert to' => 'ed_convertto',
-        ],
-        'toolNames' => [
-            'Text' => 'ed_tooltext',
-            'Heading' => 'ed_toolheading',
-            'Unordered List' => 'ed_toolunorderedlist',
-            'Ordered List' => 'ed_toolorderedlist',
-            'Image' => 'ed_toolimage',
-            'Quote' => 'ed_toolquote',
-            'Delimiter' => 'ed_tooldelimiter',
-            'Table' => 'ed_tooltable',
-            'Warning' => 'ed_toolwarning',
-            'Link' => 'ed_toollink',
-            'Bold' => 'ed_toolbold',
-            'Italic' => 'ed_toolitalic',
-            'Underline' => 'ed_toolunderline',
-            'Marker' => 'ed_toolmarker',
-            'InlineCode' => 'ed_toolinlinecode',
-        ],
-        'tools.header' => [
-            'Heading 2' => 'ed_heading2',
-            'Heading 3' => 'ed_heading3',
-            'Heading 4' => 'ed_heading4',
-        ],
-        'tools.list' => [
-            'Unordered' => 'ed_listunordered',
-            'Ordered' => 'ed_listordered',
-            'Checklist' => 'ed_listchecklist',
-            'Start with' => 'ed_liststartwith',
-            'Counter type' => 'ed_listcountertype',
-            'Numeric' => 'ed_listnumeric',
-            'Lower Roman' => 'ed_listlowerroman',
-            'Upper Roman' => 'ed_listupperroman',
-            'Lower Alpha' => 'ed_listloweralpha',
-            'Upper Alpha' => 'ed_listupperalpha',
-        ],
-        'tools.image' => [
-            'Select an Image' => 'ed_imageselect',
-            'Caption' => 'ed_imagecaption',
-            'Couldn’t upload image. Please try another.' => 'ed_imageuploaderror',
-            'With border' => 'ed_imagewithborder',
-            'Stretch image' => 'ed_imagestretch',
-            'With background' => 'ed_imagewithbackground',
-            'With caption' => 'ed_imagewithcaption',
-        ],
-        'tools.quote' => [
-            'Enter a quote' => 'ed_quoteenter',
-            'Enter a caption' => 'ed_entercaption',
-            'Align Left' => 'ed_quotealignleft',
-            'Align Center' => 'ed_quotealigncenter',
-        ],
-        'tools.table' => [
-            'Add column to left' => 'ed_tableaddcolumnleft',
-            'Add column to right' => 'ed_tableaddcolumnright',
-            'Delete column' => 'ed_tabledeletecolumn',
-            'Add row above' => 'ed_tableaddrowabove',
-            'Add row below' => 'ed_tableaddrowbelow',
-            'Delete row' => 'ed_tabledeleterow',
-            'With headings' => 'ed_tablewithheadings',
-            'Without headings' => 'ed_tablewithoutheadings',
-            'Heading' => 'ed_tableheading',
-            'Stretch' => 'ed_tablestretch',
-            'Collapse' => 'ed_tablecollapse',
-        ],
-        'tools.embed' => [
-            'Enter a caption' => 'ed_entercaption',
-        ],
-        'tools.link' => [
-            'Add a link' => 'ed_linkadd',
-        ],
-        'tools.stub' => [
-            'The block can not be displayed correctly.' => 'ed_stub',
-        ],
-        'blockTunes.delete' => [
-            'Delete' => 'ed_delete',
-            'Click to delete' => 'ed_clicktodelete',
-        ],
-        'blockTunes.moveUp' => [
-            'Move up' => 'ed_moveup',
-        ],
-        'blockTunes.moveDown' => [
-            'Move down' => 'ed_movedown',
-        ],
-    ];
-
-    /**
-     * The `i18n.messages` dictionary for Editor.js, in the current language.
+     * Every text the editor shows, in the current language, by the part of the editor that shows it.
      *
-     * @return array Nested sections, each mapping an English source string to its translation.
+     * - label and placeholder: the editor's accessible name and the text of its empty line;
+     * - toolbar: the fixed toolbar's buttons (amd/src/editor/toolbar.js);
+     * - prompt: the link and video prompts;
+     * - nodes and image: the controls of our node views (amd/src/editor/nodes.js);
+     * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
+     *   the value the mark stores and its name.
+     *
+     * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'].
      */
-    public static function messages(): array {
-        $messages = [];
-        foreach (self::MESSAGES as $path => $strings) {
-            $node = &$messages;
-            foreach (explode('.', $path) as $section) {
-                $node[$section] = $node[$section] ?? [];
-                $node = &$node[$section];
-            }
-            foreach ($strings as $source => $id) {
-                $node[$source] = get_string($id, 'local_ivblocks');
-            }
-            unset($node);
+    public static function tool_config(): array {
+        $highlights = [];
+        foreach (document::HIGHLIGHT_COLOURS as $name => $color) {
+            $highlights[] = ['name' => $name, 'color' => $color, 'label' => self::colour_name($name)];
         }
-        return $messages;
+        return [
+            'label' => self::str('content'),
+            'placeholder' => self::str('placeholder'),
+            'toolbar' => [
+                'label' => self::str('ed_formatting'),
+                'heading' => self::str('ed_toolheading'),
+                'paragraph' => self::str('ed_tooltext'),
+                'heading2' => self::str('ed_heading2'),
+                'heading3' => self::str('ed_heading3'),
+                'heading4' => self::str('ed_heading4'),
+                'bold' => self::str('ed_toolbold'),
+                'italic' => self::str('ed_toolitalic'),
+                'highlight' => self::str('ed_toolmarker'),
+                'highlightNone' => self::str('ed_highlightnone'),
+                'link' => self::str('ed_toollink'),
+                'bulletList' => self::str('ed_toolunorderedlist'),
+                'orderedList' => self::str('ed_toolorderedlist'),
+                'image' => self::str('ed_toolimage'),
+                'moodleImage' => self::str('ed_toolmoodleimage'),
+                'table' => self::str('ed_tooltable'),
+                'embed' => self::str('ed_toolembed'),
+                'accordion' => self::str('ed_toolaccordion'),
+                'reveal' => self::str('ed_toolreveal'),
+                'flipcard' => self::str('ed_toolflipcard'),
+                'callout' => self::str('ed_toolwarning'),
+            ],
+            'prompt' => [
+                'link' => self::str('ed_linkadd'),
+                'embed' => self::str('ed_embedurl'),
+                'embedInvalid' => self::str('ed_embedinvalid'),
+                'ok' => get_string('ok'),
+                'cancel' => get_string('cancel'),
+            ],
+            'nodes' => [
+                'delete' => self::str('ed_delete'),
+                'callout' => self::str('ed_toolwarning'),
+                'calloutTitle' => self::str('ed_warningtitle'),
+                'calloutBody' => self::str('ed_warningmessage'),
+                'accordion' => self::str('ed_toolaccordion'),
+                'exclusive' => self::str('ed_accordionexclusive'),
+                'addPanel' => self::str('ed_accordionaddpanel'),
+                'panel' => self::str('ed_accordionpanel'),
+                'panelOpen' => self::str('ed_accordionopen'),
+                'panelTitle' => self::str('ed_accordiontitle'),
+                'panelBody' => self::str('ed_accordionbody'),
+                'reveal' => self::str('ed_toolreveal'),
+                'revealLabel' => self::str('ed_reveallabel'),
+                'revealDefaultLabel' => self::str('revealdefaultlabel'),
+                'revealPrompt' => self::str('ed_revealprompt'),
+                'revealBody' => self::str('ed_revealbody'),
+                'flipcard' => self::str('ed_toolflipcard'),
+                'flipcardFront' => self::str('ed_flipcardfront'),
+                'flipcardBack' => self::str('ed_flipcardback'),
+                'flipcardImage' => self::str('ed_flipcardimage'),
+                'imageUpload' => self::str('ed_imageupload'),
+                'moodleImage' => self::str('ed_toolmoodleimage'),
+                'embed' => self::str('ed_toolembed'),
+            ],
+            'image' => [
+                'image' => self::str('ed_toolimage'),
+                'alt' => self::str('ed_imagealt'),
+                'caption' => self::str('ed_imagecaption'),
+                'wide' => self::str('ed_imagestretch'),
+            ],
+            'highlights' => $highlights,
+        ];
     }
 
     /**
-     * The tool settings that take their text as configuration rather than through Editor.js i18n: the
-     * warning tool's placeholders, and every text of this plugin's own tools.
+     * The name of a highlight colour; a literal string id per colour, since ids are never built.
      *
-     * @return array Tool name => config keys and their text, in the current language.
+     * @param string $name A key of document::HIGHLIGHT_COLOURS.
+     * @return string
      */
-    public static function tool_config(): array {
-        return [
-            'warning' => [
-                'titlePlaceholder' => get_string('ed_warningtitle', 'local_ivblocks'),
-                'messagePlaceholder' => get_string('ed_warningmessage', 'local_ivblocks'),
-            ],
-            'moodleimage' => [
-                'title' => get_string('ed_toolmoodleimage', 'local_ivblocks'),
-                'choose' => get_string('ed_moodleimagechoose', 'local_ivblocks'),
-            ],
-            'accordion' => [
-                'title' => get_string('ed_toolaccordion', 'local_ivblocks'),
-                'titlePlaceholder' => get_string('ed_accordiontitle', 'local_ivblocks'),
-                'bodyPlaceholder' => get_string('ed_accordionbody', 'local_ivblocks'),
-                'open' => get_string('ed_accordionopen', 'local_ivblocks'),
-                'exclusive' => get_string('ed_accordionexclusive', 'local_ivblocks'),
-            ],
-            'reveal' => [
-                'title' => get_string('ed_toolreveal', 'local_ivblocks'),
-                'promptPlaceholder' => get_string('ed_revealprompt', 'local_ivblocks'),
-                'labelPlaceholder' => get_string('ed_reveallabel', 'local_ivblocks'),
-                'bodyPlaceholder' => get_string('ed_revealbody', 'local_ivblocks'),
-                'defaultLabel' => get_string('revealdefaultlabel', 'local_ivblocks'),
-            ],
-            'imageAlt' => [
-                'title' => get_string('ed_imagealt', 'local_ivblocks'),
-                'help' => get_string('ed_imagealthelp', 'local_ivblocks'),
-            ],
-            'flipcard' => [
-                'title' => get_string('ed_toolflipcard', 'local_ivblocks'),
-                'frontPlaceholder' => get_string('ed_flipcardfront', 'local_ivblocks'),
-                'backPlaceholder' => get_string('ed_flipcardback', 'local_ivblocks'),
-            ],
-            'markdown' => [
-                'title' => get_string('ed_toolmarkdown', 'local_ivblocks'),
-                'placeholder' => get_string('ed_markdownplaceholder', 'local_ivblocks'),
-                'open' => get_string('ed_markdownopen', 'local_ivblocks'),
-                'convert' => get_string('ed_markdownconvert', 'local_ivblocks'),
-            ],
-        ];
+    public static function colour_name(string $name): string {
+        return match ($name) {
+            'yellow' => self::str('ed_highlightyellow'),
+            'green' => self::str('ed_highlightgreen'),
+            'blue' => self::str('ed_highlightblue'),
+            'red' => self::str('ed_highlightred'),
+            'grey' => self::str('ed_highlightgrey'),
+            default => $name,
+        };
+    }
+
+    /**
+     * A string of this plugin.
+     *
+     * @param string $id The string id.
+     * @return string
+     */
+    private static function str(string $id): string {
+        return get_string($id, 'local_ivblocks');
     }
 }

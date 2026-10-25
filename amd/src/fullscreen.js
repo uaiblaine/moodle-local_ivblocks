@@ -16,9 +16,9 @@
 /**
  * A full-screen switch for the modal form that holds the block editor.
  *
- * The modal takes the whole window through a class and CSS, not the browser's Fullscreen API: the
- * file picker and the alternative-text dialogue open as further modals on the page, which an element
- * in browser full screen would hide. The choice is remembered in this browser for the next editor.
+ * The modal takes the whole window through a class and CSS, not the browser's Fullscreen API: core's file
+ * picker opens as a further modal on the page, which an element in browser full screen would hide. The
+ * choice is remembered in this browser for the next editor.
  *
  * @module     local_ivblocks/fullscreen
  * @copyright  2026 Anderson Blaine
@@ -100,7 +100,7 @@ export const addFullscreenToggle = async(holder) => {
         button.title = full ? exit : enter;
         button.setAttribute('aria-label', button.title);
         button.innerHTML = full ? ICON_EXIT : ICON_ENTER;
-        // Editor.js chooses its narrow layout from the holder's width, measured again on a window resize.
+        // Floating parts (core's toasts, the file picker) place themselves again on a window resize.
         window.dispatchEvent(new Event('resize'));
     };
     button.addEventListener('click', () => {

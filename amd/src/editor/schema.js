@@ -149,8 +149,8 @@ const ownNodes = () => [
  * The schema-bearing extensions, configured as the editor mounts them.
  *
  * StarterKit's code block is off (D2 has none), and so is its document, which ownNodes() replaces with one
- * that admits the containers. Headings are levels 2 to 4 (the level's default stays StarterKit's 1, which
- * no command of ours writes; the server stores any other level as 2), and text alignment applies to
+ * that admits the containers. Headings are levels 2 to 4, and a heading made without a level is a level 2
+ * one, as the server stores any level outside 2 to 4 (document::HEADER_LEVELS); text alignment applies to
  * paragraphs and headings. A link renders with rel="noopener" and no target, as the learner page draws
  * it. Details, which the bundle carries, is not here: the accordion and the reveal are our own nodes.
  *
@@ -162,6 +162,17 @@ export const extensions = () => [
         codeBlock: false,
         document: false,
         link: {openOnClick: false, HTMLAttributes: {rel: 'noopener', target: null}},
+    }).extend({
+        // The bundle exports StarterKit, not Heading, and Heading writes its level's default (1) in its
+        // attributes rather than in an option: the heading StarterKit adds is extended in place, which keeps
+        // its place in the schema's node order.
+        addExtensions() {
+            return this.parent().map((extension) => (extension.name !== 'heading' ? extension : extension.extend({
+                addAttributes() {
+                    return {...this.parent(), level: {'default': 2, rendered: false}};
+                },
+            })));
+        },
     }),
     IvImage,
     Highlight.configure({multicolor: true}),

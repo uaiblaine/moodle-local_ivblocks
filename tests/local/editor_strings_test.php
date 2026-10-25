@@ -17,8 +17,7 @@
 namespace local_ivblocks\local;
 
 /**
- * Tests for the editor's interface strings: the dictionary's shape, the language packs, and that every
- * English source string still exists in the vendored builds.
+ * Tests for the editor's interface strings: the tool config's shape, the highlight palette, and the language packs.
  *
  * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
  * stays in this docblock.
@@ -29,17 +28,6 @@ namespace local_ivblocks\local;
  * @covers     \local_ivblocks\local\editor_strings
  */
 final class editor_strings_test extends \advanced_testcase {
-    /**
-     * @var string[] Source strings the builds compose at run time, each with the literal stem they come from.
-     */
-    private const COMPOSED = [
-        'Heading 2' => 'Heading ${',
-        'Heading 3' => 'Heading ${',
-        'Heading 4' => 'Heading ${',
-        'Align Left' => 'Align ${',
-        'Align Center' => 'Align ${',
-    ];
-
     /**
      * The `$string` array a language file of this plugin defines.
      *
@@ -53,72 +41,70 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
-     * The dictionary nests as Editor.js expects and every leaf is a non-empty string.
+     * The config has a section per part of the editor (the keys amd/src/editor/ reads) and every text is set.
      */
-    public function test_messages_shape(): void {
-        $messages = editor_strings::messages();
-        $this->assertSame(['ui', 'toolNames', 'tools', 'blockTunes'], array_keys($messages));
-        $this->assertSame(get_string('ed_tooltext', 'local_ivblocks'), $messages['toolNames']['Text']);
-        $this->assertSame(get_string('ed_entercaption', 'local_ivblocks'), $messages['tools']['embed']['Enter a caption']);
+    public function test_tool_config_shape(): void {
+        $config = editor_strings::tool_config();
+        $this->assertSame(['label', 'placeholder', 'toolbar', 'prompt', 'nodes', 'image', 'highlights'], array_keys($config));
+        $this->assertSame([
+            'label', 'heading', 'paragraph', 'heading2', 'heading3', 'heading4', 'bold', 'italic', 'highlight', 'highlightNone',
+            'link', 'bulletList', 'orderedList', 'image', 'moodleImage', 'table', 'embed', 'accordion', 'reveal', 'flipcard',
+            'callout',
+        ], array_keys($config['toolbar']));
+        $this->assertSame(['link', 'embed', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
+        $this->assertSame([
+            'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
+            'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
+            'flipcardFront', 'flipcardBack', 'flipcardImage', 'imageUpload', 'moodleImage', 'embed',
+        ], array_keys($config['nodes']));
+        $this->assertSame(['image', 'alt', 'caption', 'wide'], array_keys($config['image']));
 
-        $leaves = 0;
-        array_walk_recursive($messages, function ($value) use (&$leaves) {
+        $texts = 0;
+        array_walk_recursive($config, function ($value) use (&$texts) {
             $this->assertIsString($value);
             $this->assertNotSame('', trim($value));
-            $leaves++;
+            $texts++;
         });
-        $this->assertSame(array_sum(array_map('count', editor_strings::MESSAGES)), $leaves);
-        $config = editor_strings::tool_config();
-        $this->assertSame(
-            ['warning', 'moodleimage', 'accordion', 'reveal', 'imageAlt', 'flipcard', 'markdown'],
-            array_keys($config)
-        );
-        array_walk_recursive($config, function ($value) {
-            $this->assertNotSame('', trim($value));
-        });
-        $this->assertSame(get_string('revealdefaultlabel', 'local_ivblocks'), $config['reveal']['defaultLabel']);
+        $this->assertGreaterThan(60, $texts);
+        $this->assertSame(get_string('revealdefaultlabel', 'local_ivblocks'), $config['nodes']['revealDefaultLabel']);
+        $this->assertSame(get_string('cancel'), $config['prompt']['cancel']);
     }
 
     /**
-     * Every string id the dictionary names exists in both language packs, and the packs hold the same keys.
+     * The highlight colours are exactly the server's palette, in its order, each with its own name.
+     */
+    public function test_highlights_are_the_server_palette(): void {
+        $highlights = editor_strings::tool_config()['highlights'];
+        $this->assertSame(array_keys(document::HIGHLIGHT_COLOURS), array_column($highlights, 'name'));
+        $this->assertSame(array_values(document::HIGHLIGHT_COLOURS), array_column($highlights, 'color'));
+        $labels = array_column($highlights, 'label');
+        $this->assertSame(count($labels), count(array_unique($labels)), 'Every colour has a name of its own.');
+        foreach ($highlights as $highlight) {
+            $this->assertNotSame($highlight['name'], $highlight['label'], 'A lang string, not the fallback.');
+        }
+        $this->assertSame(get_string('ed_highlightyellow', 'local_ivblocks'), editor_strings::colour_name('yellow'));
+        $this->assertSame('purple', editor_strings::colour_name('purple'), 'An unknown colour keeps its key.');
+    }
+
+    /**
+     * Every string id the editor names exists in both language packs, and the packs hold the same keys.
      */
     public function test_language_packs(): void {
         $en = $this->lang_file('en');
         $ptbr = $this->lang_file('pt_br');
         $this->assertSame(array_keys($en), array_keys($ptbr), 'lang/en and lang/pt_br stay in lockstep.');
+        $sorted = array_keys($en);
+        sort($sorted, SORT_STRING);
+        $this->assertSame($sorted, array_keys($en), 'Sorted.');
 
-        $ids = [
-            'ed_warningtitle', 'ed_warningmessage', 'ed_toolmoodleimage', 'ed_moodleimagechoose', 'ed_toolaccordion',
-            'ed_accordiontitle', 'ed_accordionbody', 'ed_accordionopen', 'ed_accordionexclusive', 'ed_toolreveal',
-            'ed_revealprompt', 'ed_reveallabel', 'ed_revealbody', 'revealdefaultlabel', 'ed_toolflipcard',
-            'ed_flipcardfront', 'ed_flipcardback', 'ed_imagealt', 'ed_imagealthelp', 'ed_toolmarkdown',
-            'ed_markdownplaceholder', 'ed_markdownopen', 'ed_markdownconvert', 'markdowncut', 'markdownfileerror',
-            'markdownimages',
-        ];
-        foreach (editor_strings::MESSAGES as $strings) {
-            $ids = array_merge($ids, array_values($strings));
-        }
+        $source = file_get_contents(dirname(__DIR__, 2) . '/classes/local/editor_strings.php');
+        preg_match_all("~self::str\\('([a-z0-9_]+)'\\)~", $source, $matches);
+        $ids = array_merge($matches[1], ['contenterror', 'insertfailed', 'imagetypeunsupported', 'imageuploadfailed',
+            'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit']);
+        $this->assertGreaterThan(50, count(array_unique($matches[1])));
         foreach (array_unique($ids) as $id) {
             $this->assertArrayHasKey($id, $en, $id);
             $this->assertNotSame('', trim($ptbr[$id]), $id);
-        }
-    }
-
-    /**
-     * Every English source string is still in the vendored builds, so a library upgrade that rewords one
-     * fails here instead of showing English in the editor.
-     */
-    public function test_source_strings_exist_in_the_vendored_builds(): void {
-        $builds = '';
-        foreach (glob(dirname(__DIR__, 2) . '/amd/src/libraries/*.js') as $file) {
-            $builds .= file_get_contents($file);
-        }
-        $this->assertNotSame('', $builds);
-        foreach (editor_strings::MESSAGES as $path => $strings) {
-            foreach (array_keys($strings) as $source) {
-                $needle = self::COMPOSED[$source] ?? $source;
-                $this->assertStringContainsString($needle, $builds, "{$path}: {$source}");
-            }
         }
     }
 }

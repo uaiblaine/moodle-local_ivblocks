@@ -71,6 +71,7 @@ final class bootstrap_compat_test extends \basic_testcase {
         $files = array_merge(
             glob($root . '/templates/*.mustache') ?: [],
             glob($root . '/amd/src/*.js') ?: [],
+            glob($root . '/amd/src/editor/*.js') ?: [],
             glob($root . '/*.php') ?: []
         );
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/classes'));

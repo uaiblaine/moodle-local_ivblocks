@@ -33,7 +33,7 @@
       "defining": true,
       "attrs": {
         "level": {
-          "default": 1
+          "default": 2
         },
         "textAlign": {
           "default": null

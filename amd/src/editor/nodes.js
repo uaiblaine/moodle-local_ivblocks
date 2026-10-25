@@ -1,0 +1,577 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * How our nodes behave in the editor: their node views, the commands that insert and remove them, and the
+ * keys that move the caret through a container.
+ *
+ * The nodes' schema is editor/schema.js's; withBehaviour() extends those extensions with a node view and
+ * nothing else, so the schema the server is checked against (tests/fixtures/schema.json) is the one the
+ * editor runs. The rules here follow the server's (document::normalise()):
+ * - a container (callout, accordion, reveal, flip card) sits at the top level only, so every insert of one
+ *   goes after the top-level block holding the caret;
+ * - Enter in a container's title moves to its body, since a title is one line of text;
+ * - Enter in an empty last paragraph of a body leaves the container, as in Notion, the only way out of a
+ *   container at the end of the document by the keyboard.
+ *
+ * @module     local_ivblocks/editor/nodes
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import {Extension, TextSelection} from 'local_ivblocks/libraries/tiptap';
+import {isVideoId, playerUrl, serviceName} from 'local_ivblocks/editor/embed';
+import {button, checkbox, labelled, menuButton, textInput} from 'local_ivblocks/editor/ui';
+
+/** @type {string[]} The containers: their content starts with an ivTitle and ends with an ivBody. */
+export const CONTAINERS = ['callout', 'accordion', 'reveal', 'flipcard'];
+
+/**
+ * A node with a title and a body holding one empty paragraph, as JSON.
+ *
+ * @param {string} type callout, accordionPanel, reveal or flipcard.
+ * @param {Object|undefined} attrs Its attributes.
+ * @returns {Object}
+ */
+const titled = (type, attrs) => ({
+    type,
+    ...(attrs ? {attrs} : {}),
+    content: [{type: 'ivTitle'}, {type: 'ivBody', content: [{type: 'paragraph'}]}],
+});
+
+/** @type {Object} The JSON of each new container, as the toolbar inserts it. */
+export const NEW_CONTAINERS = {
+    callout: () => titled('callout'),
+    accordion: () => ({type: 'accordion', attrs: {exclusive: false}, content: [titled('accordionPanel', {open: false})]}),
+    reveal: () => titled('reveal', {label: ''}),
+    flipcard: () => titled('flipcard'),
+};
+
+/**
+ * Text as a CSS string, for a custom property read by `content: var(...)`.
+ *
+ * @param {string} text Plain text.
+ * @returns {string}
+ */
+const cssString = (text) => `"${String(text || '').replace(/[\\"]/g, '\\$&').replace(/[\n\r\f]/g, ' ')}"`;
+
+/**
+ * The position of the ivBody of the container whose title holds a position.
+ *
+ * @param {Object} $pos A resolved position inside an ivTitle.
+ * @returns {number|null} The ivBody's position, or null when the position is not in a title.
+ */
+const bodyAfterTitle = ($pos) => {
+    if ($pos.parent.type.name !== 'ivTitle') {
+        return null;
+    }
+    const depth = $pos.depth - 1;
+    const start = $pos.start(depth);
+    let found = null;
+    $pos.node(depth).forEach((child, offset) => {
+        if (child.type.name === 'ivBody') {
+            found = start + offset;
+        }
+    });
+    return found;
+};
+
+/**
+ * Where a block goes when it is inserted at a position: a title holds text only, so a block meant for one goes to
+ * the start of its container's body instead.
+ *
+ * @param {Object} doc The document.
+ * @param {number} pos The position.
+ * @returns {number}
+ */
+export const blockPosition = (doc, pos) => {
+    const body = bodyAfterTitle(doc.resolve(pos));
+    return body === null ? pos : body + 1;
+};
+
+/**
+ * Move the caret out of a title into its container's body, so a block command applies there.
+ *
+ * @param {Object} editor The editor.
+ */
+export const leaveTitle = (editor) => {
+    const {state, view} = editor;
+    const body = bodyAfterTitle(state.selection.$from);
+    if (body !== null) {
+        view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(body + 1))));
+    }
+};
+
+/**
+ * Insert a container after the top-level block holding the caret, or in its place when that is an empty
+ * paragraph, and put the caret in its title.
+ *
+ * @param {Object} editor The editor.
+ * @param {Object} json The container, as JSON.
+ */
+export const insertContainer = (editor, json) => {
+    const {state, view} = editor;
+    const node = state.schema.nodeFromJSON(json);
+    const {$from, to} = state.selection;
+    const tr = state.tr;
+    let at;
+    if ($from.depth === 0) {
+        // A gap cursor or a selected top-level node: after it.
+        at = to;
+        tr.insert(at, node);
+    } else {
+        const top = $from.node(1);
+        at = $from.before(1);
+        if (top.type.name === 'paragraph' && top.content.size === 0) {
+            tr.replaceWith(at, at + top.nodeSize, node);
+        } else {
+            at = $from.after(1);
+            tr.insert(at, node);
+        }
+    }
+    tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1)));
+    view.dispatch(tr.scrollIntoView());
+    view.focus();
+};
+
+/**
+ * Remove a node. A panel alone in its accordion takes the accordion with it, and the last block of a
+ * container that needs one becomes an empty paragraph.
+ *
+ * @param {Object} editor The editor.
+ * @param {number} pos The node's position.
+ */
+export const removeNode = (editor, pos) => {
+    const {state, view} = editor;
+    const node = state.doc.nodeAt(pos);
+    if (!node) {
+        return;
+    }
+    let from = pos;
+    let $from = state.doc.resolve(pos);
+    if (node.type.name === 'accordionPanel' && $from.parent.childCount === 1) {
+        from = $from.before();
+        $from = state.doc.resolve(from);
+    }
+    const to = from + $from.nodeAfter.nodeSize;
+    const tr = $from.parent.childCount === 1
+        ? state.tr.replaceWith(from, to, state.schema.nodes.paragraph.create())
+        : state.tr.delete(from, to);
+    view.dispatch(tr.scrollIntoView());
+    view.focus();
+};
+
+/**
+ * Set one attribute of the node a view draws, when it changed.
+ *
+ * @param {Object} editor The editor.
+ * @param {Function} getPos The view's position getter.
+ * @param {string} name The attribute.
+ * @param {*} value Its value.
+ */
+const setAttribute = (editor, getPos, name, value) => {
+    const pos = getPos();
+    const node = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
+    if (node && node.attrs[name] !== value) {
+        editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, {...node.attrs, [name]: value}));
+    }
+};
+
+/**
+ * A row of controls above or below a node's content: outside the editable text, and a named group, so the
+ * controls of several containers are told apart by a screen reader.
+ *
+ * @param {string} name The node's name, shown and used as the group's name.
+ * @returns {HTMLElement}
+ */
+const controlBar = (name) => {
+    const bar = document.createElement('div');
+    bar.className = 'local-ivblocks-ed-bar';
+    bar.contentEditable = 'false';
+    bar.setAttribute('role', 'group');
+    if (name) {
+        bar.setAttribute('aria-label', name);
+        const label = document.createElement('span');
+        label.className = 'local-ivblocks-ed-name';
+        label.textContent = name;
+        bar.append(label);
+    }
+    return bar;
+};
+
+/**
+ * A node view for a node with editable content and controls around it.
+ *
+ * @param {string} type The node type, which names the view's class.
+ * @param {Function} build Called with ({dom, contentDOM, getPos, editor, node}); it adds the controls and
+ *     returns a function that brings them up to date with the node.
+ * @returns {Function} The node view constructor Tiptap's addNodeView() returns.
+ */
+const contentView = (type, build) => ({node, getPos, editor}) => {
+    const dom = document.createElement('div');
+    dom.className = `local-ivblocks-ed-node local-ivblocks-ed-${type}`;
+    const contentDOM = document.createElement('div');
+    contentDOM.className = 'local-ivblocks-ed-inner';
+    let current = node;
+    const refresh = build({dom, contentDOM, getPos, editor, node});
+    refresh(node);
+    return {
+        dom,
+        contentDOM,
+        update: (updated) => {
+            if (updated.type !== current.type) {
+                return false;
+            }
+            current = updated;
+            refresh(updated);
+            return true;
+        },
+        // The controls handle their own events; the editor handles only what happens in the content.
+        stopEvent: (event) => !contentDOM.contains(event.target),
+        ignoreMutation: (mutation) => !contentDOM.contains(mutation.target),
+    };
+};
+
+/**
+ * Give a container the placeholders of its title and of its body's first line (styles.css reads them).
+ *
+ * @param {HTMLElement} dom The container's element.
+ * @param {string} title The title's placeholder.
+ * @param {string} body The body's placeholder.
+ */
+const placeholders = (dom, title, body) => {
+    dom.style.setProperty('--local-ivblocks-ed-title', cssString(title));
+    dom.style.setProperty('--local-ivblocks-ed-body', cssString(body));
+};
+
+/**
+ * The delete button of a node view.
+ *
+ * @param {Object} editor The editor.
+ * @param {Function} getPos The view's position getter.
+ * @param {string} text The button's text.
+ * @returns {HTMLButtonElement}
+ */
+const deleteButton = (editor, getPos, text) => button(text, () => {
+    const pos = getPos();
+    if (typeof pos === 'number') {
+        removeNode(editor, pos);
+    }
+}, 'btn btn-sm btn-link local-ivblocks-ed-delete');
+
+/**
+ * The node views, by node type.
+ *
+ * @param {Object} options {strings: the `nodes` and `image` sections of the tool config, chooseImage: (source)
+ *     => Promise of an image URL or null, where source is "upload" or "moodle"}.
+ * @returns {Object} Node type => node view constructor.
+ */
+const views = (options) => {
+    const s = options.strings || {};
+    return {
+        callout: contentView('callout', ({dom, contentDOM, getPos, editor}) => {
+            const bar = controlBar(s.callout);
+            bar.append(deleteButton(editor, getPos, s.delete));
+            dom.append(bar, contentDOM);
+            placeholders(dom, s.calloutTitle, s.calloutBody);
+            return () => null;
+        }),
+        accordion: contentView('accordion', ({dom, contentDOM, getPos, editor}) => {
+            const bar = controlBar(s.accordion);
+            const exclusive = checkbox(false, (value) => setAttribute(editor, getPos, 'exclusive', value));
+            bar.append(labelled(s.exclusive, exclusive), deleteButton(editor, getPos, s.delete));
+            const foot = controlBar('');
+            foot.setAttribute('aria-label', s.accordion);
+            foot.append(button(s.addPanel, () => addPanel(editor, getPos()), 'btn btn-sm btn-outline-secondary'));
+            dom.append(bar, contentDOM, foot);
+            return (node) => {
+                exclusive.checked = node.attrs.exclusive === true;
+            };
+        }),
+        accordionPanel: contentView('panel', ({dom, contentDOM, getPos, editor}) => {
+            const bar = controlBar(s.panel);
+            const open = checkbox(false, (value) => setAttribute(editor, getPos, 'open', value));
+            bar.append(labelled(s.panelOpen, open), deleteButton(editor, getPos, s.delete));
+            dom.append(bar, contentDOM);
+            placeholders(dom, s.panelTitle, s.panelBody);
+            return (node) => {
+                open.checked = node.attrs.open === true;
+            };
+        }),
+        reveal: contentView('reveal', ({dom, contentDOM, getPos, editor}) => {
+            const bar = controlBar(s.reveal);
+            // The label is plain text the server caps at document::REVEAL_LABEL_MAX characters.
+            const label = textInput('', s.revealDefaultLabel, (value) => setAttribute(editor, getPos, 'label', value));
+            label.maxLength = 100;
+            bar.append(labelled(s.revealLabel, label), deleteButton(editor, getPos, s.delete));
+            dom.append(bar, contentDOM);
+            placeholders(dom, s.revealPrompt, s.revealBody);
+            return (node) => {
+                if (label.value !== node.attrs.label) {
+                    label.value = node.attrs.label || '';
+                }
+            };
+        }),
+        flipcard: contentView('flipcard', ({dom, contentDOM, getPos, editor}) => {
+            const bar = controlBar(s.flipcard);
+            const choose = (source) => options.chooseImage(source).then((src) => {
+                if (src) {
+                    frontImage(editor, getPos(), src);
+                }
+                return null;
+            });
+            const image = menuButton(s.flipcardImage, [
+                {label: s.imageUpload, run: () => choose('upload')},
+                {label: s.moodleImage, run: () => choose('moodle')},
+            ]);
+            bar.append(image.element, deleteButton(editor, getPos, s.delete));
+            dom.append(bar, contentDOM);
+            placeholders(dom, s.flipcardFront, s.flipcardBack);
+            return (node) => {
+                let hasImage = false;
+                node.forEach((child) => {
+                    hasImage = hasImage || child.type.name === 'image';
+                });
+                // The front holds one image at most (the schema's `image?`); it is removed with its own button.
+                image.element.hidden = hasImage;
+            };
+        }),
+        image: ({node, getPos, editor}) => imageView(node, getPos, editor, s),
+        embed: ({node, getPos, editor}) => embedView(node, getPos, editor, s),
+    };
+};
+
+/**
+ * Add a panel at the end of an accordion and put the caret in its title.
+ *
+ * @param {Object} editor The editor.
+ * @param {number} pos The accordion's position.
+ */
+const addPanel = (editor, pos) => {
+    const {state, view} = editor;
+    const accordion = typeof pos === 'number' ? state.doc.nodeAt(pos) : null;
+    if (!accordion) {
+        return;
+    }
+    const at = pos + accordion.nodeSize - 1;
+    const tr = state.tr.insert(at, state.schema.nodeFromJSON(titled('accordionPanel', {open: false})));
+    tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1)));
+    view.dispatch(tr.scrollIntoView());
+    view.focus();
+};
+
+/**
+ * Put an image on a flip card's front, between its title and its body.
+ *
+ * @param {Object} editor The editor.
+ * @param {number} pos The flip card's position.
+ * @param {string} src The image's URL.
+ */
+const frontImage = (editor, pos, src) => {
+    const {state, view} = editor;
+    const card = typeof pos === 'number' ? state.doc.nodeAt(pos) : null;
+    if (!card || card.type.name !== 'flipcard' || card.childCount !== 2) {
+        return;
+    }
+    const at = pos + 1 + card.child(0).nodeSize;
+    view.dispatch(state.tr.insert(at, state.schema.nodes.image.create({src, alt: '', caption: ''})).scrollIntoView());
+};
+
+/**
+ * The node view of an image: the picture, its alternative text and caption, the wide switch and a delete button.
+ *
+ * A flip card's front image has neither caption nor wide switch: the card draws it at its own size, and its
+ * text is the card's front.
+ *
+ * @param {Object} node The image node.
+ * @param {Function} getPos The position getter.
+ * @param {Object} editor The editor.
+ * @param {Object} s The strings.
+ * @returns {Object} The node view.
+ */
+const imageView = (node, getPos, editor, s) => {
+    const pos = getPos();
+    const front = typeof pos === 'number' && editor.state.doc.resolve(pos).parent.type.name === 'flipcard';
+    const dom = document.createElement('figure');
+    dom.className = 'local-ivblocks-ed-node local-ivblocks-ed-image';
+    const img = document.createElement('img');
+    const bar = controlBar('');
+    bar.setAttribute('aria-label', front ? s.flipcardImage : s.image);
+    const set = (name) => (value) => setAttribute(editor, getPos, name, value);
+    const alt = textInput('', '', set('alt'));
+    alt.maxLength = 250;
+    const caption = textInput('', '', set('caption'));
+    const wide = checkbox(false, set('wide'));
+    bar.append(labelled(s.alt, alt));
+    if (!front) {
+        bar.append(labelled(s.caption, caption), labelled(s.wide, wide));
+    }
+    bar.append(deleteButton(editor, getPos, s.delete));
+    dom.append(img, bar);
+    let current = node;
+    const refresh = (updated) => {
+        img.src = updated.attrs.src || '';
+        img.alt = updated.attrs.alt || '';
+        alt.value = alt.value === updated.attrs.alt ? alt.value : (updated.attrs.alt || '');
+        caption.value = caption.value === updated.attrs.caption ? caption.value : (updated.attrs.caption || '');
+        wide.checked = updated.attrs.wide === true;
+        dom.classList.toggle('local-ivblocks-ed-wide', !front && updated.attrs.wide === true);
+    };
+    refresh(node);
+    return {
+        dom,
+        update: (updated) => {
+            if (updated.type !== current.type) {
+                return false;
+            }
+            current = updated;
+            refresh(updated);
+            return true;
+        },
+        stopEvent: (event) => bar.contains(event.target),
+        ignoreMutation: () => true,
+    };
+};
+
+/**
+ * The node view of an embed: the service's player, framed as the learner page frames it, and its caption.
+ *
+ * @param {Object} node The embed node.
+ * @param {Function} getPos The position getter.
+ * @param {Object} editor The editor.
+ * @param {Object} s The strings.
+ * @returns {Object} The node view.
+ */
+const embedView = (node, getPos, editor, s) => {
+    const dom = document.createElement('figure');
+    dom.className = 'local-ivblocks-ed-node local-ivblocks-ed-embed';
+    const bar = controlBar(s.embed);
+    const service = document.createElement('span');
+    service.className = 'local-ivblocks-ed-service';
+    bar.append(service, deleteButton(editor, getPos, s.delete));
+    const frame = document.createElement('div');
+    frame.className = 'local-ivblocks-ed-frame';
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.setAttribute('loading', 'lazy');
+    frame.append(iframe);
+    const caption = textInput('', '', (value) => setAttribute(editor, getPos, 'caption', value));
+    const captionRow = controlBar('');
+    captionRow.setAttribute('aria-label', s.embed);
+    captionRow.append(labelled(s.caption, caption));
+    dom.append(bar, frame, captionRow);
+    let current = node;
+    const refresh = (updated) => {
+        const {service: name, id} = updated.attrs;
+        // The server keeps only these ids (embed::is_video_id()); anything else is never framed.
+        const src = isVideoId(name, id) ? playerUrl(name, id) : 'about:blank';
+        if (iframe.getAttribute('src') !== src) {
+            iframe.setAttribute('src', src);
+        }
+        iframe.title = `${serviceName(name)} (${id})`;
+        service.textContent = serviceName(name);
+        if (caption.value !== updated.attrs.caption) {
+            caption.value = updated.attrs.caption || '';
+        }
+    };
+    refresh(node);
+    return {
+        dom,
+        update: (updated) => {
+            if (updated.type !== current.type) {
+                return false;
+            }
+            current = updated;
+            refresh(updated);
+            return true;
+        },
+        stopEvent: (event) => bar.contains(event.target) || captionRow.contains(event.target),
+        ignoreMutation: () => true,
+    };
+};
+
+/**
+ * Enter in a title: to the start of the container's body.
+ *
+ * @param {Object} editor The editor.
+ * @returns {boolean} Whether the key was handled.
+ */
+const enterInTitle = (editor) => {
+    const {state, view} = editor;
+    const body = bodyAfterTitle(state.selection.$from);
+    if (body === null) {
+        return false;
+    }
+    view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(body + 1))).scrollIntoView());
+    return true;
+};
+
+/**
+ * Enter in an empty last paragraph of a body: out of the container, into a new paragraph after it. The
+ * empty paragraph goes, unless it is the body's only block, which a body needs.
+ *
+ * @param {Object} editor The editor.
+ * @returns {boolean} Whether the key was handled.
+ */
+const leaveBody = (editor) => {
+    const {state, view} = editor;
+    const {selection} = state;
+    const {$from} = selection;
+    if (!selection.empty || $from.parent.type.name !== 'paragraph' || $from.parent.content.size !== 0 || $from.depth < 2) {
+        return false;
+    }
+    const body = $from.node($from.depth - 1);
+    if (body.type.name !== 'ivBody' || $from.index($from.depth - 1) !== body.childCount - 1) {
+        return false;
+    }
+    const tr = state.tr;
+    if (body.childCount > 1) {
+        tr.delete($from.before(), $from.after());
+    }
+    // A container is a child of the document (the schema's `container` group), so the one to leave is at depth 1.
+    const at = tr.mapping.map($from.after(1));
+    tr.insert(at, state.schema.nodes.paragraph.create());
+    tr.setSelection(TextSelection.create(tr.doc, at + 1));
+    view.dispatch(tr.scrollIntoView());
+    return true;
+};
+
+/**
+ * The keys of the containers, ahead of StarterKit's (a higher priority), since its Enter would split the title.
+ *
+ * @type {Object}
+ */
+const ContainerKeys = Extension.create({
+    name: 'ivContainerKeys',
+    priority: 1000,
+    addKeyboardShortcuts() {
+        return {
+            Enter: ({editor}) => enterInTitle(editor) || leaveBody(editor),
+        };
+    },
+});
+
+/**
+ * The schema's extensions with our node views, and the containers' keys.
+ *
+ * @param {Array} extensions What editor/schema.js extensions() returns.
+ * @param {Object} options See views().
+ * @returns {Array} Tiptap extensions.
+ */
+export const withBehaviour = (extensions, options) => {
+    const byType = views(options);
+    return extensions.map((extension) => (byType[extension.name]
+        ? extension.extend({addNodeView: () => byType[extension.name]})
+        : extension)).concat([ContainerKeys]);
+};

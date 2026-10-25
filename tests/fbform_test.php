@@ -366,6 +366,49 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
+     * The holder hands the Tiptap client everything it reads besides the document: the texts of every part of the
+     * editor, the highlight colours the server keeps, the file picker's options and the image types, and nothing
+     * of the Editor.js line (its i18n dictionary is gone with it).
+     */
+    public function test_editor_gets_what_the_client_needs(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => '', 'blocksdraftitemid' => file_get_unused_draft_itemid()])
+        ));
+        $property = new \ReflectionProperty($form, '_form');
+        $property->setAccessible(true);
+        $html = $property->getValue($form)->getElement('blocksholder')->toHtml();
+        $attribute = function (string $name) use ($html): ?array {
+            if (!preg_match('~data-' . $name . '="([^"]*)"~', $html, $match)) {
+                return null;
+            }
+            return json_decode(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'), true);
+        };
+
+        $this->assertStringContainsString('data-region="local_ivblocks-holder"', $html);
+        $this->assertNull($attribute('messages'), 'No Editor.js dictionary.');
+
+        $config = $attribute('toolconfig');
+        $this->assertSame(['label', 'placeholder', 'toolbar', 'prompt', 'nodes', 'image', 'highlights'], array_keys($config));
+        $this->assertSame(get_string('ed_toolbold', 'local_ivblocks'), $config['toolbar']['bold']);
+        $this->assertSame(get_string('ed_accordionaddpanel', 'local_ivblocks'), $config['nodes']['addPanel']);
+        $this->assertSame(get_string('revealdefaultlabel', 'local_ivblocks'), $config['nodes']['revealDefaultLabel']);
+        $this->assertSame(get_string('ed_imagealt', 'local_ivblocks'), $config['image']['alt']);
+        $this->assertSame(
+            array_keys(document::HIGHLIGHT_COLOURS),
+            array_column($config['highlights'], 'name'),
+            'The editor offers exactly the colours the server keeps.'
+        );
+        $this->assertSame(array_values(document::HIGHLIGHT_COLOURS), array_column($config['highlights'], 'color'));
+
+        $picker = $attribute('filepicker');
+        $this->assertNotEmpty($picker['client_id']);
+        $this->assertSame(['id' => (int) $context->id], $picker['context']);
+        $this->assertSame(array_keys(document::image_types()), $attribute('imagetypes'));
+    }
+
+    /**
      * A document with no content, in either shape, is refused by validation; one with content passes.
      */
     public function test_empty_document_is_refused(): void {

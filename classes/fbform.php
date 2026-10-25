@@ -24,9 +24,9 @@ use local_ivblocks\local\editor_strings;
  *
  * The editor itself is mounted by local_ivblocks/fbmain into the holder this form prints. The
  * document travels in the hidden "content" field, which the JavaScript fills when the save button is
- * pressed, and the images in the user draft area named by "blocksdraftitemid". The field may hold a
- * ProseMirror document or an Editor.js one (the client of the Editor.js line posts that shape until the
- * Tiptap editor replaces it): document::decode() converts the second, and the row stores the first.
+ * pressed, and the images in the user draft area named by "blocksdraftitemid". The editor posts a ProseMirror
+ * document; an Editor.js one (a client of the Editor.js line still open in a browser) is converted by
+ * document::decode(), and the row stores the first shape either way.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -159,12 +159,7 @@ class fbform extends \mod_flexbook\form\base_form {
             'static',
             'blocksholder',
             get_string('content', 'local_ivblocks'),
-            $OUTPUT->render_from_template('local_ivblocks/editor', [
-                'messages' => json_encode(editor_strings::messages(), JSON_UNESCAPED_UNICODE),
-                'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
-                'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
-                'imagetypes' => json_encode(array_keys(document::image_types())),
-            ])
+            $OUTPUT->render_from_template('local_ivblocks/editor', $this->editor_context())
         );
 
         $this->completion_tracking_field('none', [
@@ -184,7 +179,22 @@ class fbform extends \mod_flexbook\form\base_form {
     }
 
     /**
-     * The options of core's file picker for the "Image from Moodle files" tool.
+     * The context of the editor's holder (templates/editor.mustache): what local_ivblocks/fbmain needs besides the
+     * document, which travels in the hidden "content" field.
+     *
+     * @return array toolconfig (every text of the editor, and the highlight colours), filepicker (core's file
+     *     picker options) and imagetypes (the image mimetypes this site can store), each as JSON.
+     */
+    protected function editor_context(): array {
+        return [
+            'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
+            'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
+            'imagetypes' => json_encode(array_keys(document::image_types())),
+        ];
+    }
+
+    /**
+     * The options of core's file picker for "Image from Moodle files".
      *
      * The same call lib/form/editor.php makes for Tiny's image dialogue: every repository the site
      * enables, offered only the image types the image block accepts (document::image_types(), so no SVG,
