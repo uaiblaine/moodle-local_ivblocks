@@ -14,16 +14,23 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The editor's small DOM controls: buttons, a menu button, an inline prompt and a roving toolbar.
+ * The editor's small DOM controls: buttons, a menu button, a roving toolbar, and the floating parts (a popover
+ * with one field, a menu of actions) placed by Floating UI.
  *
  * Framework-free and without core imports, like every editor module: the text comes in as arguments, from
  * editor_strings::tool_config(). Every control lives inside the modal form, so Enter in one of its inputs
- * is stopped before the form sees it and submits.
+ * is stopped before the form sees it and submits, and Escape in a floating part closes that part only: core's
+ * modal closes on any Escape that reaches its root.
  *
  * @module     local_ivblocks/editor/ui
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import {autoUpdate, computePosition, flip, offset, shift} from 'local_ivblocks/libraries/tiptap';
+import {icon} from 'local_ivblocks/editor/icons';
+
+/** @type {number} A counter for the ids of the floating parts' elements, unique in the page. */
+let serial = 0;
 
 /**
  * A button that runs an action, without taking the focus from the editor on a mouse press.
@@ -120,18 +127,93 @@ export const checkbox = (checked, onChange) => {
 };
 
 /**
+ * A button named by an icon: the name is its aria-label, and its title for the mouse.
+ *
+ * @param {string} label The accessible name.
+ * @param {string} name The icon's name (editor/icons.js).
+ * @param {Function} run What a click does.
+ * @param {string} className Extra classes.
+ * @returns {HTMLButtonElement}
+ */
+export const iconButton = (label, name, run, className = 'btn btn-sm local-ivblocks-ed-icon') => {
+    const element = button('', run, className);
+    element.innerHTML = icon(name);
+    element.setAttribute('aria-label', label);
+    element.title = label;
+    return element;
+};
+
+/**
+ * Stop a key at a floating part: Escape would otherwise reach the modal and close it.
+ *
+ * @param {KeyboardEvent} e The event.
+ */
+export const stopKey = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+};
+
+/**
+ * A menu entry: an optional icon and its name.
+ *
+ * @param {Object} item {label, icon (optional), run}.
+ * @param {Function} close Closes the menu before the entry runs.
+ * @returns {HTMLButtonElement}
+ */
+const menuEntry = (item, close) => {
+    const entry = button('', () => {
+        close();
+        item.run();
+    }, 'local-ivblocks-ed-menu-item');
+    if (item.icon) {
+        const glyph = document.createElement('span');
+        glyph.className = 'local-ivblocks-ed-glyph';
+        glyph.innerHTML = icon(item.icon);
+        entry.append(glyph);
+    }
+    const text = document.createElement('span');
+    text.textContent = item.label;
+    entry.append(text);
+    entry.setAttribute('role', 'menuitem');
+    entry.tabIndex = -1;
+    return entry;
+};
+
+/**
+ * Arrow keys, Home and End between a menu's entries, the ARIA menu pattern; unavailable entries keep their stop.
+ *
+ * @param {KeyboardEvent} e The event.
+ * @param {HTMLElement[]} entries The entries.
+ * @returns {boolean} Whether the key moved the focus.
+ */
+const menuKeys = (e, entries) => {
+    const index = entries.indexOf(document.activeElement);
+    const moves = {ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: entries.length - 1};
+    if (!(e.key in moves) || !entries.length) {
+        return false;
+    }
+    e.preventDefault();
+    entries[(moves[e.key] + entries.length) % entries.length].focus();
+    return true;
+};
+
+/**
  * A button that opens a menu of actions, following the ARIA menu button pattern.
  *
- * @param {string} text The button's text.
- * @param {Array} items {label, run, active (optional: a function telling whether the entry is the current one)}.
- * @returns {Object} {element: the wrapper, toggle: the button, refresh: marks the current entry}.
+ * @param {string} text The button's name: its text, or its aria-label when options.icon is set.
+ * @param {Array} items {label, run, icon (optional), active (optional: whether the entry is the current one),
+ *     enabled (optional: whether it can run)}.
+ * @param {Object} options {icon: the button's icon instead of its text, className: the button's classes}.
+ * @returns {Object} {element: the wrapper, toggle: the button, refresh: marks the current and the unavailable
+ *     entries}.
  */
-export const menuButton = (text, items) => {
+export const menuButton = (text, items, options = {}) => {
     const wrapper = document.createElement('div');
     wrapper.className = 'local-ivblocks-ed-menu';
     const list = document.createElement('div');
     list.className = 'local-ivblocks-ed-menu-list';
     list.setAttribute('role', 'menu');
+    list.setAttribute('aria-label', text);
     list.hidden = true;
 
     const close = (focusToggle) => {
@@ -141,35 +223,29 @@ export const menuButton = (text, items) => {
             toggle.focus();
         }
     };
-    const entries = items.map((item) => {
-        const entry = button(item.label, () => {
-            close(false);
-            item.run();
-        }, 'local-ivblocks-ed-menu-item');
-        entry.setAttribute('role', 'menuitem');
-        entry.tabIndex = -1;
-        return entry;
-    });
-    const toggle = button(text, () => {
-        if (list.hidden) {
-            list.hidden = false;
-            toggle.setAttribute('aria-expanded', 'true');
-            entries[0].focus();
-        } else {
-            close(true);
-        }
-    });
+    const entries = items.map((item) => menuEntry(item, () => close(false)));
+    const open = () => {
+        list.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+        (entries.find((entry) => entry.getAttribute('aria-disabled') !== 'true') || entries[0]).focus();
+    };
+    const className = options.className || 'btn btn-sm local-ivblocks-ed-icon';
+    const run = () => (list.hidden ? open() : close(true));
+    const toggle = options.icon ? iconButton(text, options.icon, run, className) : button(text, run, className);
     toggle.setAttribute('aria-haspopup', 'menu');
     toggle.setAttribute('aria-expanded', 'false');
+    toggle.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' && list.hidden) {
+            e.preventDefault();
+            open();
+        }
+    });
     list.addEventListener('keydown', (e) => {
-        const index = entries.indexOf(document.activeElement);
-        const moves = {ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: entries.length - 1};
-        if (e.key in moves) {
-            e.preventDefault();
-            entries[(moves[e.key] + entries.length) % entries.length].focus();
-        } else if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
+        if (menuKeys(e, entries)) {
+            return;
+        }
+        if (e.key === 'Escape') {
+            stopKey(e);
             close(true);
         } else if (e.key === 'Tab') {
             close(false);
@@ -190,46 +266,185 @@ export const menuButton = (text, items) => {
                 entries[index].setAttribute('aria-checked', item.active() ? 'true' : 'false');
                 entries[index].setAttribute('role', 'menuitemradio');
             }
+            if (item.enabled) {
+                setDisabled(entries[index], !item.enabled());
+            }
         }),
     };
 };
 
 /**
- * Ask for one line of text in a row of the editor, instead of the browser's prompt dialogue, which a
- * modal page cannot style and some browsers block.
+ * Keep a floating element beside a reference while it is open, inside the editor's holder so the modal's focus
+ * lock and stacking keep it usable.
  *
- * @param {HTMLElement} host Where the row goes; a row already there is replaced.
- * @param {Object} options {label, value, ok, cancel}: the input's label, its first value, the two buttons' text.
- * @returns {Promise<string|null>} The text, or null when the author cancels.
+ * @param {HTMLElement} element The floating element, already in the page.
+ * @param {Object} reference An element, or {getBoundingClientRect, contextElement}.
+ * @param {string} placement Floating UI's placement.
+ * @returns {Function} Stops following the reference.
  */
-export const prompt = (host, options) => new Promise((resolve) => {
-    host.textContent = '';
-    const row = document.createElement('div');
-    row.className = 'local-ivblocks-ed-prompt';
-    const input = textInput(options.value || '', '', () => null);
-    const settle = (value) => {
-        row.remove();
-        resolve(value);
+export const floatAt = (element, reference, placement = 'bottom-start') => {
+    const update = () => computePosition(reference, element, {
+        placement,
+        strategy: 'absolute',
+        middleware: [offset(6), flip(), shift({padding: 8})],
+    }).then(({x, y}) => {
+        element.style.left = `${x}px`;
+        element.style.top = `${y}px`;
+        return null;
+    }).catch(() => null);
+    return autoUpdate(reference, element, update);
+};
+
+/**
+ * A popover with one field (a link, a video's address): Enter or its first button applies, Escape or Cancel
+ * closes it without a change, and moving the focus out of it closes it too.
+ *
+ * @param {HTMLElement} host Where it goes: the editor's holder.
+ * @param {Object} reference What it sits under (see floatAt()).
+ * @param {Object} options {title: the popover's name, label: the field's, value, ok, cancel, remove: the
+ *     third button's text, or empty for none; validate: (value) => an error text, or null when it is fine}.
+ * @returns {Promise<Object|null>} {value} when applied, {remove: true} on Remove, null when closed.
+ */
+export const popover = (host, reference, options) => new Promise((resolve) => {
+    const box = document.createElement('div');
+    box.className = 'local-ivblocks-ed-popover local-ivblocks-ed-floating';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', options.title);
+    const error = document.createElement('div');
+    error.className = 'local-ivblocks-ed-error';
+    error.id = `local-ivblocks-ed-error-${++serial}`;
+    error.setAttribute('aria-live', 'polite');
+    const input = textInput(options.value || '', '', () => {
+        error.textContent = '';
+        input.removeAttribute('aria-invalid');
+    });
+    input.setAttribute('aria-describedby', error.id);
+    let stop = () => null;
+    let settled = false;
+    const settle = (result) => {
+        if (settled) {
+            return;
+        }
+        settled = true;
+        stop();
+        box.remove();
+        resolve(result);
+    };
+    const apply = () => {
+        const value = input.value.trim();
+        const problem = options.validate ? options.validate(value) : null;
+        if (problem) {
+            error.textContent = problem;
+            input.setAttribute('aria-invalid', 'true');
+            input.focus();
+            return;
+        }
+        settle({value});
     };
     input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
-            settle(input.value.trim());
-        } else if (e.key === 'Escape') {
-            // The modal closes on Escape too: only the prompt does.
-            e.preventDefault();
-            e.stopPropagation();
+            apply();
+        }
+    });
+    box.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            stopKey(e);
             settle(null);
         }
     });
-    row.append(
-        labelled(options.label, input),
-        button(options.ok, () => settle(input.value.trim()), 'btn btn-sm btn-primary'),
-        button(options.cancel, () => settle(null), 'btn btn-sm btn-secondary'),
-    );
-    host.append(row);
+    box.addEventListener('focusout', (e) => {
+        if (!box.contains(e.relatedTarget)) {
+            settle(null);
+        }
+    });
+    const row = document.createElement('div');
+    row.className = 'local-ivblocks-ed-popover-buttons';
+    row.append(button(options.ok, apply, 'btn btn-sm btn-primary'));
+    if (options.remove) {
+        row.append(button(options.remove, () => settle({remove: true}), 'btn btn-sm btn-outline-danger'));
+    }
+    row.append(button(options.cancel, () => settle(null), 'btn btn-sm btn-secondary'));
+    box.append(labelled(options.label, input), error, row);
+    host.append(box);
+    stop = floatAt(box, reference);
     input.focus();
     input.select();
 });
+
+/**
+ * A menu of actions opened from a point (the block grip), in groups, following the ARIA menu pattern: the focus
+ * goes to its first available entry, arrows move between entries, Escape and Tab close it.
+ *
+ * @param {HTMLElement} host Where it goes: the editor's holder.
+ * @param {Object} reference What it sits beside (see floatAt()).
+ * @param {Object} options {label: the menu's name, groups: [{label (optional), items: [{label, icon, run,
+ *     enabled}]}], onClose: called once it is closed, with true when an entry ran}.
+ * @returns {Object} {element, close}.
+ */
+export const actionMenu = (host, reference, options) => {
+    const list = document.createElement('div');
+    list.className = 'local-ivblocks-ed-menu-list local-ivblocks-ed-floating';
+    list.setAttribute('role', 'menu');
+    list.setAttribute('aria-label', options.label);
+    let stop = () => null;
+    let closed = false;
+    const close = (ran) => {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        stop();
+        list.remove();
+        options.onClose(ran);
+    };
+    const entries = [];
+    options.groups.forEach((group, index) => {
+        if (index > 0) {
+            const line = document.createElement('div');
+            line.className = 'local-ivblocks-ed-menu-separator';
+            line.setAttribute('role', 'separator');
+            list.append(line);
+        }
+        const box = document.createElement('div');
+        box.setAttribute('role', 'group');
+        if (group.label) {
+            box.setAttribute('aria-label', group.label);
+            const heading = document.createElement('div');
+            heading.className = 'local-ivblocks-ed-menu-heading';
+            heading.setAttribute('aria-hidden', 'true');
+            heading.textContent = group.label;
+            box.append(heading);
+        }
+        group.items.forEach((item) => {
+            const entry = menuEntry(item, () => close(true));
+            setDisabled(entry, item.enabled ? !item.enabled() : false);
+            entries.push(entry);
+            box.append(entry);
+        });
+        list.append(box);
+    });
+    list.addEventListener('keydown', (e) => {
+        if (menuKeys(e, entries)) {
+            return;
+        }
+        if (e.key === 'Escape') {
+            stopKey(e);
+            close(false);
+        } else if (e.key === 'Tab') {
+            e.preventDefault();
+            close(false);
+        }
+    });
+    list.addEventListener('focusout', (e) => {
+        if (!list.contains(e.relatedTarget)) {
+            close(false);
+        }
+    });
+    host.append(list);
+    stop = floatAt(list, reference, 'right-start');
+    (entries.find((entry) => entry.getAttribute('aria-disabled') !== 'true') || entries[0]).focus();
+    return {element: list, close};
+};
 
 /**
  * Give a toolbar one tab stop and arrow keys between its controls (the ARIA toolbar pattern).

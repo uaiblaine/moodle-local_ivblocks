@@ -168,6 +168,8 @@ export default class Blocks extends Base {
         const filePicker = parseJson(holder.dataset.filepicker);
         // The image types this site can store (document::image_types()): Moodle 4.5 has no webp type.
         const imageTypes = parseJson(holder.dataset.imagetypes);
+        // The server's table caps (document::TABLE_MAX_ROWS and TABLE_MAX_COLS), for the table toolbar.
+        const limits = parseJson(holder.dataset.limits);
         const acceptedTypes = Array.isArray(imageTypes) ? imageTypes : [];
         const parsed = parseDocument(contentInput.value);
         let blocked = parsed.broken;
@@ -176,9 +178,9 @@ export default class Blocks extends Base {
             content: parsed.doc,
             strings: toolConfig,
             imageTypes: acceptedTypes,
+            limits,
             upload: (file) => this.uploadImage(file, draftInput.value, contextInput.value, acceptedTypes),
             pickMoodle: () => pickFromMoodle(filePicker, draftInput, holder),
-            notify: (text) => showError(escapeHtml(String(text))),
             onContentError: (error, created) => {
                 window.console.error(error);
                 if (created) {

@@ -14,154 +14,120 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The editor's fixed toolbar of stage S2: the text styles and marks, and an insert button per block.
+ * The editor's only fixed toolbar, shown at full screen (owner answer 5 of docs/PLAN-v3.md): undo and redo. The
+ * Markdown import joins it at stage S5. Out of full screen styles.css hides it, and blocks come from the "/"
+ * menu and the "+" handle.
  *
- * It is the minimum for editing by hand until stage S3 of docs/PLAN-v3.md replaces it with the "/" menu, the
- * selection menu and the block handles (owner answer 5 keeps a small fixed toolbar at full screen only).
+ * Also the keyboard way between the text and the toolbars: Alt+F10 goes from the text to the first toolbar on
+ * show (the selection's, the table's, the selected image's, then this one) and on to the next, and Escape in a
+ * toolbar goes back to the text.
  *
  * @module     local_ivblocks/editor/toolbar
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {button, menuButton, prompt, rovingToolbar, setDisabled} from 'local_ivblocks/editor/ui';
-import {NEW_CONTAINERS, insertContainer, leaveTitle} from 'local_ivblocks/editor/nodes';
-import {videoFromLink} from 'local_ivblocks/editor/embed';
+import {Extension, Plugin, TextSelection} from 'local_ivblocks/libraries/tiptap';
+import {iconButton, rovingToolbar, setDisabled, stopKey} from 'local_ivblocks/editor/ui';
 
 /**
- * A separator between groups of the toolbar.
- *
- * @returns {HTMLElement}
- */
-const separator = () => {
-    const element = document.createElement('span');
-    element.className = 'local-ivblocks-ed-separator';
-    element.setAttribute('role', 'separator');
-    return element;
-};
-
-/**
- * Fill the toolbar and keep its state in step with the editor's selection.
+ * Fill the full-screen toolbar and keep undo and redo in step with the history.
  *
  * @param {Object} editor The editor.
- * @param {HTMLElement} toolbar The toolbar element.
- * @param {HTMLElement} prompts Where the link and video prompts open.
- * @param {Object} options {strings: the tool config, highlights: [{name, color, label}], insertImage: (source)
- *     => void, where source is "upload" or "moodle", notify: (text) => void, an error for the author}.
+ * @param {HTMLElement} element The toolbar's element.
+ * @param {Object} strings The tool config's `full` section.
  */
-export const createToolbar = (editor, toolbar, prompts, options) => {
-    const s = options.strings.toolbar || {};
-    const p = options.strings.prompt || {};
-    const chain = () => editor.chain().focus();
-    const refreshers = [];
-
-    /**
-     * A button for a mark or a list: pressed while it applies, unavailable where it cannot (a title holds plain text).
-     *
-     * @param {string} text The button's text.
-     * @param {Function} run What a click does.
-     * @param {Function} active Whether it applies to the selection.
-     * @param {Function} can Whether it can run there.
-     * @returns {HTMLButtonElement}
-     */
-    const toggle = (text, run, active, can) => {
-        const element = button(text, run);
-        refreshers.push(() => {
-            element.setAttribute('aria-pressed', active() ? 'true' : 'false');
-            setDisabled(element, !can());
-        });
-        return element;
+export const createFullToolbar = (editor, element, strings) => {
+    const s = strings || {};
+    element.className = 'local-ivblocks-ed-fulltoolbar local-ivblocks-ed-toolbar';
+    element.setAttribute('role', 'toolbar');
+    element.setAttribute('aria-label', s.label);
+    const undo = iconButton(s.undo, 'undo', () => editor.chain().focus().undo().run());
+    const redo = iconButton(s.redo, 'redo', () => editor.chain().focus().redo().run());
+    element.append(undo, redo);
+    rovingToolbar(element);
+    const refresh = () => {
+        setDisabled(undo, !editor.can().undo());
+        setDisabled(redo, !editor.can().redo());
     };
-
-    /**
-     * Ask for a link in the prompt row, then come back to the editor.
-     *
-     * @param {string} label The input's label.
-     * @param {string} value The first value.
-     * @returns {Promise<string|null>}
-     */
-    const ask = (label, value) => prompt(prompts, {label, value, ok: p.ok, cancel: p.cancel}).then((answer) => {
-        if (answer === null) {
-            editor.commands.focus();
-        }
-        return answer;
-    });
-
-    const styles = menuButton(s.heading, [
-        {label: s.paragraph, run: () => chain().setParagraph().run(), active: () => editor.isActive('paragraph')},
-        {label: s.heading2, run: () => chain().setHeading({level: 2}).run(), active: () => editor.isActive('heading', {level: 2})},
-        {label: s.heading3, run: () => chain().setHeading({level: 3}).run(), active: () => editor.isActive('heading', {level: 3})},
-        {label: s.heading4, run: () => chain().setHeading({level: 4}).run(), active: () => editor.isActive('heading', {level: 4})},
-    ]);
-    refreshers.push(() => {
-        styles.refresh();
-        setDisabled(styles.toggle, !editor.can().setHeading({level: 2}) && !editor.isActive('heading'));
-    });
-
-    // Exactly document::HIGHLIGHT_COLOURS, from the tool config: the server drops any other colour.
-    const highlight = menuButton(s.highlight, (options.highlights || []).map((colour) => ({
-        label: colour.label,
-        run: () => chain().setHighlight({color: colour.color}).run(),
-        active: () => editor.isActive('highlight', {color: colour.color}),
-    })).concat([{label: s.highlightNone, run: () => chain().unsetHighlight().run()}]));
-    refreshers.push(() => {
-        highlight.refresh();
-        setDisabled(highlight.toggle, !editor.can().setHighlight());
-    });
-
-    const link = toggle(s.link, () => ask(p.link, editor.getAttributes('link').href || '').then((href) => {
-        if (href === '') {
-            chain().extendMarkRange('link').unsetLink().run();
-        } else if (href !== null && editor.state.selection.empty && !editor.isActive('link')) {
-            chain().insertContent({type: 'text', text: href, marks: [{type: 'link', attrs: {href}}]}).run();
-        } else if (href !== null) {
-            chain().extendMarkRange('link').setLink({href}).run();
-        }
-        return null;
-    }), () => editor.isActive('link'), () => editor.can().setLink({href: 'https://example.org'}));
-
-    const embed = button(s.embed, () => ask(p.embed, '').then((answer) => {
-        if (answer === null || answer === '') {
-            return null;
-        }
-        const video = videoFromLink(answer);
-        if (!video) {
-            options.notify(p.embedInvalid);
-            return null;
-        }
-        leaveTitle(editor);
-        chain().insertContent({type: 'embed', attrs: {...video, caption: ''}}).run();
-        return null;
-    }));
-
-    toolbar.append(
-        styles.element,
-        toggle(s.bold, () => chain().toggleBold().run(), () => editor.isActive('bold'), () => editor.can().toggleBold()),
-        toggle(s.italic, () => chain().toggleItalic().run(), () => editor.isActive('italic'), () => editor.can().toggleItalic()),
-        highlight.element,
-        link,
-        toggle(s.bulletList, () => chain().toggleBulletList().run(), () => editor.isActive('bulletList'),
-            () => editor.can().toggleBulletList()),
-        toggle(s.orderedList, () => chain().toggleOrderedList().run(), () => editor.isActive('orderedList'),
-            () => editor.can().toggleOrderedList()),
-        separator(),
-        button(s.image, () => options.insertImage('upload')),
-        button(s.moodleImage, () => options.insertImage('moodle')),
-        button(s.table, () => {
-            leaveTitle(editor);
-            chain().insertTable({rows: 2, cols: 3, withHeaderRow: true}).run();
-        }),
-        embed,
-        separator(),
-        button(s.accordion, () => insertContainer(editor, NEW_CONTAINERS.accordion())),
-        button(s.reveal, () => insertContainer(editor, NEW_CONTAINERS.reveal())),
-        button(s.flipcard, () => insertContainer(editor, NEW_CONTAINERS.flipcard())),
-        button(s.callout, () => insertContainer(editor, NEW_CONTAINERS.callout())),
-    );
-    toolbar.setAttribute('role', 'toolbar');
-    toolbar.setAttribute('aria-label', s.label);
-    rovingToolbar(toolbar);
-
-    const refresh = () => refreshers.forEach((update) => update());
     editor.on('transaction', refresh);
     refresh();
 };
+
+/**
+ * Whether a toolbar is on show: in the page, not hidden by the floating menus (visibility) nor by styles.css
+ * (display, the full-screen toolbar out of full screen).
+ *
+ * @param {HTMLElement} element The toolbar.
+ * @returns {boolean}
+ */
+const onShow = (element) => !!element && element.isConnected && element.style.visibility !== 'hidden'
+    && window.getComputedStyle(element).display !== 'none';
+
+/**
+ * Focus a toolbar at its current stop.
+ *
+ * @param {HTMLElement} element The toolbar.
+ */
+const focusToolbar = (element) => {
+    const stop = element.querySelector('button[tabindex="0"]') || element.querySelector('button');
+    if (stop) {
+        stop.focus();
+    }
+};
+
+/**
+ * Alt+F10 and Escape between the text and the toolbars.
+ *
+ * @param {HTMLElement} holder The editor's holder.
+ * @param {Object} editor The editor.
+ * @param {Function} toolbars Returns the toolbars in their order, missing ones as null.
+ */
+export const toolbarKeys = (holder, editor, toolbars) => {
+    holder.addEventListener('keydown', (e) => {
+        const all = toolbars().filter(onShow);
+        const inside = all.find((element) => element.contains(e.target));
+        if (e.key === 'F10' && e.altKey) {
+            if (editor.view.dom.contains(e.target) && all.length) {
+                stopKey(e);
+                focusToolbar(all[0]);
+            } else if (inside) {
+                stopKey(e);
+                const next = all[all.indexOf(inside) + 1];
+                if (next) {
+                    focusToolbar(next);
+                } else {
+                    editor.commands.focus();
+                }
+            }
+        } else if (e.key === 'Escape' && inside && !e.target.closest('[role="menu"]')) {
+            // A menu inside a toolbar closes on its own Escape, which it stops before it gets here.
+            stopKey(e);
+            editor.commands.focus();
+        }
+    });
+};
+
+/**
+ * Escape in the text with text selected: the selection collapses, which closes the selection toolbar, and the
+ * modal does not close. A second Escape reaches the modal as usual.
+ *
+ * @type {Object}
+ */
+export const EscapeKeys = Extension.create({
+    name: 'ivEscapeKeys',
+    addProseMirrorPlugins() {
+        return [new Plugin({
+            props: {
+                handleKeyDown: (view, event) => {
+                    const {selection} = view.state;
+                    if (event.key !== 'Escape' || selection.empty || !(selection instanceof TextSelection)) {
+                        return false;
+                    }
+                    event.stopPropagation();
+                    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, selection.head)));
+                    return true;
+                },
+            },
+        })];
+    },
+});

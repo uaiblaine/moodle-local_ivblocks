@@ -32,7 +32,7 @@
  */
 import {Extension, TextSelection} from 'local_ivblocks/libraries/tiptap';
 import {isVideoId, playerUrl, serviceName} from 'local_ivblocks/editor/embed';
-import {button, checkbox, labelled, menuButton, textInput} from 'local_ivblocks/editor/ui';
+import {button, checkbox, iconButton, labelled, menuButton, rovingToolbar, textInput} from 'local_ivblocks/editor/ui';
 
 /** @type {string[]} The containers: their content starts with an ivTitle and ends with an ivBody. */
 export const CONTAINERS = ['callout', 'accordion', 'reveal', 'flipcard'];
@@ -237,8 +237,9 @@ const contentView = (type, build) => ({node, getPos, editor}) => {
             refresh(updated);
             return true;
         },
-        // The controls handle their own events; the editor handles only what happens in the content.
-        stopEvent: (event) => !contentDOM.contains(event.target),
+        // The controls handle their own events; the editor handles only what happens in the content. The pointer's
+        // moves still reach the block handles, so a container is picked from its bar (handles.js).
+        stopEvent: (event) => event.type !== 'mousemove' && !contentDOM.contains(event.target),
         ignoreMutation: (mutation) => !contentDOM.contains(mutation.target),
     };
 };
@@ -332,9 +333,9 @@ const views = (options) => {
                 return null;
             });
             const image = menuButton(s.flipcardImage, [
-                {label: s.imageUpload, run: () => choose('upload')},
-                {label: s.moodleImage, run: () => choose('moodle')},
-            ]);
+                {label: s.imageUpload, icon: 'image', run: () => choose('upload')},
+                {label: s.moodleImage, icon: 'moodleImage', run: () => choose('moodle')},
+            ], {className: 'btn btn-sm btn-outline-secondary'});
             bar.append(image.element, deleteButton(editor, getPos, s.delete));
             dom.append(bar, contentDOM);
             placeholders(dom, s.flipcardFront, s.flipcardBack);
@@ -345,9 +346,12 @@ const views = (options) => {
                 });
                 // The front holds one image at most (the schema's `image?`); it is removed with its own button.
                 image.element.hidden = hasImage;
+                // The front image's alternative text is the front text when there is one (PLAN-v3, owner answers):
+                // its own field shows only on a card without front text (styles.css).
+                dom.classList.toggle('local-ivblocks-ed-fronttext', node.child(0).textContent.trim() !== '');
             };
         }),
-        image: ({node, getPos, editor}) => imageView(node, getPos, editor, s),
+        image: ({node, getPos, editor}) => imageView(node, getPos, editor, s, options.chooseImage),
         embed: ({node, getPos, editor}) => embedView(node, getPos, editor, s),
     };
 };
@@ -389,43 +393,77 @@ const frontImage = (editor, pos, src) => {
 };
 
 /**
- * The node view of an image: the picture, its alternative text and caption, the wide switch and a delete button.
+ * The node view of an image: the picture, a small toolbar (wide, replace, delete), and the alternative text and
+ * caption fields under it, which stay on show because they are the image's text and the way a screen reader
+ * user finds and edits it.
  *
  * A flip card's front image has neither caption nor wide switch: the card draws it at its own size, and its
- * text is the card's front.
+ * alternative text is the card's front text, so its own field shows only on a card without one (styles.css).
  *
  * @param {Object} node The image node.
  * @param {Function} getPos The position getter.
  * @param {Object} editor The editor.
  * @param {Object} s The strings.
+ * @param {Function} chooseImage (source) => Promise of an image URL or null, where source is "upload" or "moodle".
  * @returns {Object} The node view.
  */
-const imageView = (node, getPos, editor, s) => {
+const imageView = (node, getPos, editor, s, chooseImage) => {
     const pos = getPos();
     const front = typeof pos === 'number' && editor.state.doc.resolve(pos).parent.type.name === 'flipcard';
     const dom = document.createElement('figure');
     dom.className = 'local-ivblocks-ed-node local-ivblocks-ed-image';
     const img = document.createElement('img');
+    const tools = document.createElement('div');
+    tools.className = 'local-ivblocks-ed-imagebar local-ivblocks-ed-toolbar';
+    tools.contentEditable = 'false';
+    tools.setAttribute('role', 'toolbar');
+    tools.setAttribute('aria-label', front ? s.flipcardImage : s.image);
+    const set = (name) => (value) => setAttribute(editor, getPos, name, value);
+    const wide = iconButton(s.wide, 'wide', () => {
+        const at = getPos();
+        const current = typeof at === 'number' ? editor.state.doc.nodeAt(at) : null;
+        set('wide')(!(current && current.attrs.wide === true));
+    });
+    const swap = (source) => chooseImage(source).then((src) => {
+        if (src) {
+            set('src')(src);
+        }
+        return null;
+    }).catch(() => null);
+    const replace = menuButton(s.replace, [
+        {label: s.imageUpload, icon: 'image', run: () => swap('upload')},
+        {label: s.moodleImage, icon: 'moodleImage', run: () => swap('moodle')},
+    ], {icon: 'replace'});
+    const remove = iconButton(s.delete, 'trash', () => {
+        const at = getPos();
+        if (typeof at === 'number') {
+            removeNode(editor, at);
+        }
+    });
+    if (!front) {
+        tools.append(wide);
+    }
+    tools.append(replace.element, remove);
+    rovingToolbar(tools);
     const bar = controlBar('');
     bar.setAttribute('aria-label', front ? s.flipcardImage : s.image);
-    const set = (name) => (value) => setAttribute(editor, getPos, name, value);
     const alt = textInput('', '', set('alt'));
     alt.maxLength = 250;
+    const altLabel = labelled(s.alt, alt);
+    altLabel.classList.add('local-ivblocks-ed-alt');
     const caption = textInput('', '', set('caption'));
-    const wide = checkbox(false, set('wide'));
-    bar.append(labelled(s.alt, alt));
+    bar.append(altLabel);
     if (!front) {
-        bar.append(labelled(s.caption, caption), labelled(s.wide, wide));
+        bar.append(labelled(s.caption, caption));
     }
-    bar.append(deleteButton(editor, getPos, s.delete));
-    dom.append(img, bar);
+    dom.append(tools, img, bar);
     let current = node;
     const refresh = (updated) => {
         img.src = updated.attrs.src || '';
         img.alt = updated.attrs.alt || '';
         alt.value = alt.value === updated.attrs.alt ? alt.value : (updated.attrs.alt || '');
         caption.value = caption.value === updated.attrs.caption ? caption.value : (updated.attrs.caption || '');
-        wide.checked = updated.attrs.wide === true;
+        wide.setAttribute('aria-pressed', updated.attrs.wide === true ? 'true' : 'false');
         dom.classList.toggle('local-ivblocks-ed-wide', !front && updated.attrs.wide === true);
     };
     refresh(node);
@@ -439,7 +477,7 @@ const imageView = (node, getPos, editor, s) => {
             refresh(updated);
             return true;
         },
-        stopEvent: (event) => bar.contains(event.target),
+        stopEvent: (event) => event.type !== 'mousemove' && (bar.contains(event.target) || tools.contains(event.target)),
         ignoreMutation: () => true,
     };
 };
@@ -496,7 +534,7 @@ const embedView = (node, getPos, editor, s) => {
             refresh(updated);
             return true;
         },
-        stopEvent: (event) => bar.contains(event.target) || captionRow.contains(event.target),
+        stopEvent: (event) => event.type !== 'mousemove' && (bar.contains(event.target) || captionRow.contains(event.target)),
         ignoreMutation: () => true,
     };
 };

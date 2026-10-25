@@ -23,13 +23,16 @@
     filepicker the options of core's file picker, JSON built by \local_ivblocks\fbform::filepicker_options();
     imagetypes the image mimetypes this site can store, a JSON list from
     \local_ivblocks\local\document::image_types().
+    limits the table caps the editor enforces, JSON of document::TABLE_MAX_ROWS and TABLE_MAX_COLS.
 
     Example context (json):
     {
-        "toolconfig": "{\"label\": \"Conteúdo\", \"toolbar\": {\"bold\": \"Negrito\"} }",
+        "toolconfig": "{\"label\": \"Conteúdo\", \"selection\": {\"bold\": \"Negrito\"} }",
         "filepicker": "{\"client_id\": \"abc\", \"env\": \"editor\"}",
-        "imagetypes": "[\"image/png\", \"image/jpeg\"]"
+        "imagetypes": "[\"image/png\", \"image/jpeg\"]",
+        "limits": "{\"tableRows\": 50, \"tableColumns\": 12 }"
     }
 }}
 <div class="local-ivblocks-editor border rounded p-2" data-region="local_ivblocks-holder"
-    data-toolconfig="{{toolconfig}}" data-filepicker="{{filepicker}}" data-imagetypes="{{imagetypes}}"></div>
+    data-toolconfig="{{toolconfig}}" data-filepicker="{{filepicker}}" data-imagetypes="{{imagetypes}}"
+    data-limits="{{limits}}"></div>

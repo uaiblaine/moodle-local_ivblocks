@@ -367,8 +367,8 @@ final class fbform_test extends \advanced_testcase {
 
     /**
      * The holder hands the Tiptap client everything it reads besides the document: the texts of every part of the
-     * editor, the highlight colours the server keeps, the file picker's options and the image types, and nothing
-     * of the Editor.js line (its i18n dictionary is gone with it).
+     * editor, the highlight colours the server keeps, the file picker's options, the image types and the table caps,
+     * and nothing of the Editor.js line (its i18n dictionary is gone with it).
      */
     public function test_editor_gets_what_the_client_needs(): void {
         $this->resetAfterTest();
@@ -390,8 +390,13 @@ final class fbform_test extends \advanced_testcase {
         $this->assertNull($attribute('messages'), 'No Editor.js dictionary.');
 
         $config = $attribute('toolconfig');
-        $this->assertSame(['label', 'placeholder', 'toolbar', 'prompt', 'nodes', 'image', 'highlights'], array_keys($config));
-        $this->assertSame(get_string('ed_toolbold', 'local_ivblocks'), $config['toolbar']['bold']);
+        $this->assertSame(
+            ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'full', 'nodes', 'image',
+                'highlights'],
+            array_keys($config)
+        );
+        $this->assertSame(get_string('ed_toolbold', 'local_ivblocks'), $config['selection']['bold']);
+        $this->assertSame(get_string('ed_slashlabel', 'local_ivblocks'), $config['slash']['label']);
         $this->assertSame(get_string('ed_accordionaddpanel', 'local_ivblocks'), $config['nodes']['addPanel']);
         $this->assertSame(get_string('revealdefaultlabel', 'local_ivblocks'), $config['nodes']['revealDefaultLabel']);
         $this->assertSame(get_string('ed_imagealt', 'local_ivblocks'), $config['image']['alt']);
@@ -406,6 +411,11 @@ final class fbform_test extends \advanced_testcase {
         $this->assertNotEmpty($picker['client_id']);
         $this->assertSame(['id' => (int) $context->id], $picker['context']);
         $this->assertSame(array_keys(document::image_types()), $attribute('imagetypes'));
+        $this->assertSame(
+            ['tableRows' => document::TABLE_MAX_ROWS, 'tableColumns' => document::TABLE_MAX_COLS],
+            $attribute('limits'),
+            'The table toolbar stops where normalise() cuts.'
+        );
     }
 
     /**

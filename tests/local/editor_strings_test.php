@@ -45,19 +45,37 @@ final class editor_strings_test extends \advanced_testcase {
      */
     public function test_tool_config_shape(): void {
         $config = editor_strings::tool_config();
-        $this->assertSame(['label', 'placeholder', 'toolbar', 'prompt', 'nodes', 'image', 'highlights'], array_keys($config));
+        $this->assertSame(
+            ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'full', 'nodes', 'image',
+                'highlights'],
+            array_keys($config)
+        );
+        // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
-            'label', 'heading', 'paragraph', 'heading2', 'heading3', 'heading4', 'bold', 'italic', 'highlight', 'highlightNone',
-            'link', 'bulletList', 'orderedList', 'image', 'moodleImage', 'table', 'embed', 'accordion', 'reveal', 'flipcard',
-            'callout',
-        ], array_keys($config['toolbar']));
-        $this->assertSame(['link', 'embed', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
+            'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
+            'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout',
+        ], array_keys($config['slash']));
+        $this->assertSame([
+            'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'link', 'subscript',
+            'superscript', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'turnInto',
+        ], array_keys($config['selection']));
+        $this->assertSame(['add', 'edit', 'url', 'remove', 'invalid', 'ok', 'cancel'], array_keys($config['link']));
+        $this->assertSame(['embed', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
+        $this->assertSame(
+            ['label', 'insert', 'grip', 'turnInto', 'duplicate', 'moveUp', 'moveDown', 'delete'],
+            array_keys($config['block'])
+        );
+        $this->assertSame([
+            'label', 'addRowAbove', 'addRowBelow', 'addColumnLeft', 'addColumnRight', 'deleteRow', 'deleteColumn', 'headerRow',
+            'merge', 'split', 'delete', 'maxRows', 'maxColumns',
+        ], array_keys($config['table']));
+        $this->assertSame(['label', 'undo', 'redo'], array_keys($config['full']));
         $this->assertSame([
             'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
             'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
             'flipcardFront', 'flipcardBack', 'flipcardImage', 'imageUpload', 'moodleImage', 'embed',
         ], array_keys($config['nodes']));
-        $this->assertSame(['image', 'alt', 'caption', 'wide'], array_keys($config['image']));
+        $this->assertSame(['image', 'alt', 'caption', 'wide', 'replace'], array_keys($config['image']));
 
         $texts = 0;
         array_walk_recursive($config, function ($value) use (&$texts) {
@@ -65,9 +83,15 @@ final class editor_strings_test extends \advanced_testcase {
             $this->assertNotSame('', trim($value));
             $texts++;
         });
-        $this->assertGreaterThan(60, $texts);
+        $this->assertGreaterThan(110, $texts);
         $this->assertSame(get_string('revealdefaultlabel', 'local_ivblocks'), $config['nodes']['revealDefaultLabel']);
         $this->assertSame(get_string('cancel'), $config['prompt']['cancel']);
+        $this->assertSame(get_string('placeholder', 'local_ivblocks'), $config['placeholder']);
+        $this->assertStringContainsString('/', $config['placeholder'], 'The empty editor says how to insert a block.');
+        // The caps the table toolbar names are the server's, not a copy of them.
+        $this->assertSame(get_string('ed_tablemaxrows', 'local_ivblocks', document::TABLE_MAX_ROWS), $config['table']['maxRows']);
+        $this->assertStringContainsString((string) document::TABLE_MAX_ROWS, $config['table']['maxRows']);
+        $this->assertStringContainsString((string) document::TABLE_MAX_COLS, $config['table']['maxColumns']);
     }
 
     /**
@@ -100,8 +124,9 @@ final class editor_strings_test extends \advanced_testcase {
         $source = file_get_contents(dirname(__DIR__, 2) . '/classes/local/editor_strings.php');
         preg_match_all("~self::str\\('([a-z0-9_]+)'\\)~", $source, $matches);
         $ids = array_merge($matches[1], ['contenterror', 'insertfailed', 'imagetypeunsupported', 'imageuploadfailed',
-            'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit']);
-        $this->assertGreaterThan(50, count(array_unique($matches[1])));
+            'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns']);
+        $this->assertGreaterThan(80, count(array_unique($matches[1])));
+        $this->assertArrayNotHasKey('ed_toolheading', $en, 'The string of the stage S2 toolbar went with it.');
         foreach (array_unique($ids) as $id) {
             $this->assertArrayHasKey($id, $en, $id);
             $this->assertNotSame('', trim($ptbr[$id]), $id);

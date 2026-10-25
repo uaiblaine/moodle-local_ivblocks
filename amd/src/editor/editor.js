@@ -15,7 +15,8 @@
 
 /**
  * The Tiptap editor of the flexbook modal: the schema of editor/schema.js, our node views, placeholders,
- * image upload by paste, drop and dialogue, and the toolbar.
+ * image upload by paste, drop and dialogue, and the interface of docs/PLAN-v3.md D6: the "/" menu, the
+ * selection and table toolbars, the block handles, the keyboard move, and a small toolbar at full screen.
  *
  * Framework-free and without core imports: what needs Moodle (the upload endpoint, the toasts, the strings)
  * comes in as options from local_ivblocks/fbmain, which loads this module only when the edit form opens, so a
@@ -29,10 +30,23 @@ import {Editor, Placeholder, FileHandler} from 'local_ivblocks/libraries/tiptap'
 import {extensions} from 'local_ivblocks/editor/schema';
 import {blockPosition, leaveTitle, withBehaviour} from 'local_ivblocks/editor/nodes';
 import {chooseFile, focusWhenFree} from 'local_ivblocks/editor/images';
-import {createToolbar} from 'local_ivblocks/editor/toolbar';
+import {EscapeKeys, createFullToolbar, toolbarKeys} from 'local_ivblocks/editor/toolbar';
+import {MoveKeys} from 'local_ivblocks/editor/commands';
+import {slashMenu} from 'local_ivblocks/editor/slash';
+import {linkKeys, rangeReference, selectionToolbar} from 'local_ivblocks/editor/bubble';
+import {tableToolbar} from 'local_ivblocks/editor/tablebar';
+import {blockHandles} from 'local_ivblocks/editor/handles';
+import {videoFromLink} from 'local_ivblocks/editor/embed';
+import {popover} from 'local_ivblocks/editor/ui';
 
 /** @type {Object} The document of a new item: one empty paragraph, since a document holds one block at least. */
 export const EMPTY_DOCUMENT = {type: 'doc', content: [{type: 'paragraph'}]};
+
+/** @type {Object} The server's table caps (document::TABLE_MAX_ROWS, TABLE_MAX_COLS) when the form gives none. */
+const DEFAULT_LIMITS = {tableRows: 50, tableColumns: 12};
+
+/** @type {number} A counter for the ids of each editor's elements, unique in the page. */
+let serial = 0;
 
 /**
  * Create the editor in the holder.
@@ -46,21 +60,27 @@ export const EMPTY_DOCUMENT = {type: 'doc', content: [{type: 'paragraph'}]};
  *     content: a ProseMirror document;
  *     strings: editor_strings::tool_config();
  *     imageTypes: the image mimetypes this site can store (document::image_types());
+ *     limits: {tableRows, tableColumns}, the server's table caps (fbform::editor_context());
  *     upload: (File) => Promise of the draft URL, or null when the upload failed and the author was told;
  *     pickMoodle: () => Promise of the draft URL of a file chosen in core's file picker, or null;
- *     notify: (text) => void, an error for the author;
  *     onContentError: (error, created) => void.
  * @returns {Object} {editor, settled: () => a promise that resolves when no upload is running}.
  */
 export const mount = (holder, options) => {
     const strings = options.strings || {};
+    const limits = {...DEFAULT_LIMITS, ...(options.limits || {})};
     holder.textContent = '';
     holder.classList.add('local-ivblocks-ed');
-    const toolbar = document.createElement('div');
-    toolbar.className = 'local-ivblocks-ed-toolbar';
-    const prompts = document.createElement('div');
+    const id = `local-ivblocks-ed-${++serial}`;
+    const fullbar = document.createElement('div');
     const area = document.createElement('div');
-    holder.append(toolbar, prompts, area);
+    area.className = 'local-ivblocks-ed-area';
+    // The keyboard help, read out as the editor's description.
+    const help = document.createElement('div');
+    help.id = `${id}-help`;
+    help.className = 'local-ivblocks-ed-sr';
+    help.textContent = strings.help || '';
+    holder.append(fullbar, area, help);
 
     let editor = null;
     let created = false;
@@ -121,6 +141,27 @@ export const mount = (holder, options) => {
         return chooseFile(options.imageTypes || []).then((file) => track(options.upload(file)));
     };
 
+    /**
+     * Ask for a video's link in a popover at the caret.
+     *
+     * @returns {Promise<Object|null>} {service, id}, or null when the author cancels.
+     */
+    const askVideo = () => {
+        const p = strings.prompt || {};
+        const {from, to} = editor.state.selection;
+        return popover(holder, rangeReference(editor.view, from, to), {
+            title: p.embed,
+            label: p.embed,
+            ok: p.ok,
+            cancel: p.cancel,
+            validate: (value) => (videoFromLink(value) ? null : p.embedInvalid),
+        }).then((result) => (result ? videoFromLink(result.value) : null));
+    };
+
+    const selection = selectionToolbar(() => editor, holder, strings);
+    const table = tableToolbar(() => editor, strings.table, limits);
+    const handles = blockHandles(holder, strings);
+
     editor = new Editor({
         element: area,
         content: options.content || EMPTY_DOCUMENT,
@@ -149,6 +190,13 @@ export const mount = (holder, options) => {
                 },
                 onDrop: (instance, files, pos) => insertFiles(files, pos),
             }),
+            slashMenu({host: holder, strings: strings.slash || {}, actions: {chooseImage, askVideo}}),
+            selection.extension,
+            table.extension,
+            handles.extension,
+            MoveKeys,
+            linkKeys(holder, strings.link || {}),
+            EscapeKeys,
         ],
         editorProps: {
             attributes: {
@@ -156,23 +204,29 @@ export const mount = (holder, options) => {
                 'role': 'textbox',
                 'aria-multiline': 'true',
                 'aria-label': strings.label || '',
+                'aria-describedby': help.id,
             },
         },
     });
     created = true;
 
-    createToolbar(editor, toolbar, prompts, {
-        strings,
-        highlights: strings.highlights || [],
-        notify: options.notify,
-        insertImage: (source) => chooseImage(source).then((src) => {
-            if (src) {
-                leaveTitle(editor);
-                editor.chain().focus().insertContent({type: 'image', attrs: {src, alt: '', caption: ''}}).run();
-            }
-            return null;
-        }),
-    });
+    handles.bind(editor);
+    // The menus set their own tabindex 0 on their element, a stop of no use beside the roving one.
+    selection.element.tabIndex = -1;
+    table.element.tabIndex = -1;
+    const refresh = () => {
+        selection.refresh();
+        table.refresh();
+    };
+    editor.on('transaction', refresh);
+    refresh();
+    createFullToolbar(editor, fullbar, strings.full);
+    toolbarKeys(holder, editor, () => [
+        selection.element,
+        table.element,
+        area.querySelector('.ProseMirror-selectednode .local-ivblocks-ed-imagebar'),
+        fullbar,
+    ]);
 
     return {
         editor,

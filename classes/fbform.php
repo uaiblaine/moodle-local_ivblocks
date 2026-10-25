@@ -183,13 +183,15 @@ class fbform extends \mod_flexbook\form\base_form {
      * document, which travels in the hidden "content" field.
      *
      * @return array toolconfig (every text of the editor, and the highlight colours), filepicker (core's file
-     *     picker options) and imagetypes (the image mimetypes this site can store), each as JSON.
+     *     picker options), imagetypes (the image mimetypes this site can store) and limits (the table caps the
+     *     editor's table toolbar enforces, which normalise() applies again), each as JSON.
      */
     protected function editor_context(): array {
         return [
             'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
             'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
             'imagetypes' => json_encode(array_keys(document::image_types())),
+            'limits' => json_encode(['tableRows' => document::TABLE_MAX_ROWS, 'tableColumns' => document::TABLE_MAX_COLS]),
         ];
     }
 

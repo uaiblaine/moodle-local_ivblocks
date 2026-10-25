@@ -1,0 +1,209 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * The "/" menu: typing "/" at a line's start or after a space opens a list of every block the author may insert
+ * there, filtered by what follows the "/" (@tiptap/suggestion).
+ *
+ * The list is a listbox whose active option the editor announces through aria-activedescendant, so the focus and
+ * the caret stay in the text: arrows move, Enter picks, Escape closes the list and leaves the typed text as it is.
+ *
+ * @module     local_ivblocks/editor/slash
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import {Extension, PluginKey, Suggestion as suggestion} from 'local_ivblocks/libraries/tiptap';
+import {insertBlock, insertNewContainer, newTable, placeOf, slashItems, turnInto} from 'local_ivblocks/editor/commands';
+import {icon} from 'local_ivblocks/editor/icons';
+
+/** @type {number} A counter for the list's id, unique in the page. */
+let serial = 0;
+
+/**
+ * Run the entry the author picked, once its "/query" is deleted.
+ *
+ * @param {Object} editor The editor.
+ * @param {Object} item The entry (commands.js SLASH_ITEMS).
+ * @param {Object} actions {chooseImage: (source) => Promise of an image URL or null, askVideo: () => Promise of
+ *     {service, id} or null}.
+ */
+export const runItem = (editor, item, actions) => {
+    switch (item.kind) {
+        case 'turn':
+            turnInto(editor, item.id);
+            break;
+        case 'divider':
+            insertBlock(editor, {type: 'horizontalRule'});
+            break;
+        case 'table':
+            insertBlock(editor, newTable(3, 3));
+            break;
+        case 'image':
+            actions.chooseImage(item.id === 'moodleImage' ? 'moodle' : 'upload').then((src) => {
+                if (src) {
+                    insertBlock(editor, {type: 'image', attrs: {src, alt: '', caption: '', wide: false}});
+                }
+                return null;
+            }).catch(() => null);
+            break;
+        case 'embed':
+            actions.askVideo().then((video) => {
+                if (video) {
+                    insertBlock(editor, {type: 'embed', attrs: {...video, caption: ''}});
+                } else {
+                    editor.commands.focus();
+                }
+                return null;
+            }).catch(() => null);
+            break;
+        case 'container':
+            insertNewContainer(editor, item.id);
+            break;
+    }
+};
+
+/**
+ * The list's renderer for Suggestion.
+ *
+ * @param {Object} strings The tool config's `slash` section.
+ * @returns {Object} The renderer's hooks.
+ */
+const renderer = (strings) => {
+    const id = `local-ivblocks-ed-slash-${++serial}`;
+    let list = null;
+    let unmount = () => null;
+    let active = 0;
+    let current = null;
+
+    const draw = () => {
+        const {items} = current;
+        const dom = current.editor.view.dom;
+        list.textContent = '';
+        items.forEach((item, index) => {
+            const option = document.createElement('div');
+            option.id = `${id}-${index}`;
+            option.className = 'local-ivblocks-ed-option';
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', index === active ? 'true' : 'false');
+            const glyph = document.createElement('span');
+            glyph.className = 'local-ivblocks-ed-glyph';
+            glyph.innerHTML = icon(item.icon);
+            const label = document.createElement('span');
+            label.textContent = item.label;
+            option.append(glyph, label);
+            // A press would take the focus, and the selection with it, from the editor.
+            option.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                current.command(item);
+            });
+            list.append(option);
+        });
+        if (items.length) {
+            dom.setAttribute('aria-activedescendant', `${id}-${active}`);
+            const option = list.children[active];
+            if (option.scrollIntoView) {
+                option.scrollIntoView({block: 'nearest'});
+            }
+        } else {
+            dom.removeAttribute('aria-activedescendant');
+            if (!current.loading) {
+                const empty = document.createElement('div');
+                empty.className = 'local-ivblocks-ed-option local-ivblocks-ed-empty';
+                empty.setAttribute('role', 'option');
+                empty.setAttribute('aria-disabled', 'true');
+                empty.setAttribute('aria-selected', 'false');
+                empty.textContent = strings.empty;
+                list.append(empty);
+            }
+        }
+    };
+
+    return {
+        onStart: (props) => {
+            current = props;
+            active = 0;
+            list = document.createElement('div');
+            list.id = id;
+            list.className = 'local-ivblocks-ed-slash local-ivblocks-ed-floating';
+            list.setAttribute('role', 'listbox');
+            list.setAttribute('aria-label', strings.label);
+            props.editor.view.dom.setAttribute('aria-controls', id);
+            unmount = props.mount(list);
+            draw();
+        },
+        onUpdate: (props) => {
+            current = props;
+            active = Math.min(active, Math.max(props.items.length - 1, 0));
+            if (list) {
+                draw();
+            }
+        },
+        onKeyDown: ({event}) => {
+            const count = current ? current.items.length : 0;
+            if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && count) {
+                active = (active + (event.key === 'ArrowDown' ? 1 : count - 1)) % count;
+                draw();
+                return true;
+            }
+            if (event.key === 'Enter' && count) {
+                current.command(current.items[active]);
+                return true;
+            }
+            if (event.key === 'Escape') {
+                // Suggestion closes the list and keeps the text; the modal must not see the key and close too.
+                event.stopPropagation();
+                return true;
+            }
+            return false;
+        },
+        onExit: (props) => {
+            unmount();
+            unmount = () => null;
+            props.editor.view.dom.removeAttribute('aria-activedescendant');
+            props.editor.view.dom.removeAttribute('aria-controls');
+            list = null;
+            current = null;
+        },
+    };
+};
+
+/**
+ * The "/" menu as an extension.
+ *
+ * It does not open in a title, which holds plain text. A container is offered only where it can land next to the
+ * caret's block (commands.js slashItems()).
+ *
+ * @param {Object} options {host: the editor's holder, where the list goes; strings: the tool config's `slash`
+ *     section; actions: see runItem()}.
+ * @returns {Object} A Tiptap extension.
+ */
+export const slashMenu = (options) => Extension.create({
+    name: 'ivSlashMenu',
+    addProseMirrorPlugins() {
+        return [suggestion({
+            editor: this.editor,
+            'char': '/',
+            pluginKey: new PluginKey('ivSlashMenu'),
+            container: options.host,
+            allow: ({state, range}) => !placeOf(state.doc.resolve(range.from)).inTitle,
+            items: ({editor, query}) => slashItems(options.strings, query, placeOf(editor.state.selection.$from)),
+            command: ({editor, range, props}) => {
+                editor.chain().focus().deleteRange(range).run();
+                runItem(editor, props, options.actions);
+            },
+            render: () => renderer(options.strings),
+        })];
+    },
+});

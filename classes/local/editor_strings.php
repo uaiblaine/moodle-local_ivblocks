@@ -31,9 +31,14 @@ class editor_strings {
     /**
      * Every text the editor shows, in the current language, by the part of the editor that shows it.
      *
-     * - label and placeholder: the editor's accessible name and the text of its empty line;
-     * - toolbar: the fixed toolbar's buttons (amd/src/editor/toolbar.js);
-     * - prompt: the link and video prompts;
+     * - label, placeholder and help: the editor's accessible name, the text of its empty line, and the keyboard
+     *   help its description reads out (amd/src/editor/editor.js);
+     * - slash: the "/" menu and its entries (amd/src/editor/slash.js), whose keys are the ids of commands.js SLASH_ITEMS;
+     * - selection and link: the toolbar over selected text and its link popover (amd/src/editor/bubble.js);
+     * - prompt: the video popover;
+     * - block: the block handles and the grip's menu (amd/src/editor/handles.js);
+     * - table: the toolbar of a selected cell (amd/src/editor/tablebar.js), with the server's caps in its texts;
+     * - full: the small toolbar shown at full screen (amd/src/editor/toolbar.js);
      * - nodes and image: the controls of our node views (amd/src/editor/nodes.js);
      * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
      *   the value the mark stores and its name.
@@ -48,35 +53,89 @@ class editor_strings {
         return [
             'label' => self::str('content'),
             'placeholder' => self::str('placeholder'),
-            'toolbar' => [
-                'label' => self::str('ed_formatting'),
-                'heading' => self::str('ed_toolheading'),
+            'help' => self::str('ed_editorhelp'),
+            'slash' => [
+                'label' => self::str('ed_slashlabel'),
+                'empty' => self::str('ed_nothingfound'),
                 'paragraph' => self::str('ed_tooltext'),
                 'heading2' => self::str('ed_heading2'),
                 'heading3' => self::str('ed_heading3'),
                 'heading4' => self::str('ed_heading4'),
-                'bold' => self::str('ed_toolbold'),
-                'italic' => self::str('ed_toolitalic'),
-                'highlight' => self::str('ed_toolmarker'),
-                'highlightNone' => self::str('ed_highlightnone'),
-                'link' => self::str('ed_toollink'),
                 'bulletList' => self::str('ed_toolunorderedlist'),
                 'orderedList' => self::str('ed_toolorderedlist'),
+                'quote' => self::str('ed_toolquote'),
+                'divider' => self::str('ed_tooldelimiter'),
+                'table' => self::str('ed_tooltable'),
                 'image' => self::str('ed_toolimage'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
-                'table' => self::str('ed_tooltable'),
                 'embed' => self::str('ed_toolembed'),
                 'accordion' => self::str('ed_toolaccordion'),
                 'reveal' => self::str('ed_toolreveal'),
                 'flipcard' => self::str('ed_toolflipcard'),
                 'callout' => self::str('ed_toolwarning'),
             ],
+            'selection' => [
+                'label' => self::str('ed_formatting'),
+                'bold' => self::str('ed_toolbold'),
+                'italic' => self::str('ed_toolitalic'),
+                'underline' => self::str('ed_toolunderline'),
+                'strike' => self::str('ed_toolstrike'),
+                'code' => self::str('ed_toolinlinecode'),
+                'highlight' => self::str('ed_toolmarker'),
+                'highlightNone' => self::str('ed_highlightnone'),
+                'link' => self::str('ed_toollink'),
+                'subscript' => self::str('ed_subscript'),
+                'superscript' => self::str('ed_superscript'),
+                'alignLeft' => self::str('ed_alignleft'),
+                'alignCenter' => self::str('ed_aligncenter'),
+                'alignRight' => self::str('ed_alignright'),
+                'alignJustify' => self::str('ed_alignjustify'),
+                'turnInto' => self::str('ed_convertto'),
+            ],
+            'link' => [
+                'add' => self::str('ed_linkadd'),
+                'edit' => self::str('ed_toollink'),
+                'url' => self::str('ed_linkurl'),
+                'remove' => self::str('ed_linkremove'),
+                'invalid' => self::str('ed_linkinvalid'),
+                'ok' => get_string('ok'),
+                'cancel' => get_string('cancel'),
+            ],
             'prompt' => [
-                'link' => self::str('ed_linkadd'),
                 'embed' => self::str('ed_embedurl'),
                 'embedInvalid' => self::str('ed_embedinvalid'),
                 'ok' => get_string('ok'),
                 'cancel' => get_string('cancel'),
+            ],
+            'block' => [
+                'label' => self::str('ed_blockmenu'),
+                'insert' => self::str('ed_insertbelow'),
+                'grip' => self::str('ed_blockgrip'),
+                'turnInto' => self::str('ed_convertto'),
+                'duplicate' => self::str('ed_duplicate'),
+                'moveUp' => self::str('ed_moveup'),
+                'moveDown' => self::str('ed_movedown'),
+                'delete' => self::str('ed_delete'),
+            ],
+            'table' => [
+                'label' => self::str('ed_tooltable'),
+                'addRowAbove' => self::str('ed_tableaddrowabove'),
+                'addRowBelow' => self::str('ed_tableaddrowbelow'),
+                'addColumnLeft' => self::str('ed_tableaddcolumnleft'),
+                'addColumnRight' => self::str('ed_tableaddcolumnright'),
+                'deleteRow' => self::str('ed_tabledeleterow'),
+                'deleteColumn' => self::str('ed_tabledeletecolumn'),
+                'headerRow' => self::str('ed_tableheaderrow'),
+                'merge' => self::str('ed_tablemerge'),
+                'split' => self::str('ed_tablesplit'),
+                'delete' => self::str('ed_tabledelete'),
+                'maxRows' => get_string('ed_tablemaxrows', 'local_ivblocks', document::TABLE_MAX_ROWS),
+                'maxColumns' => get_string('ed_tablemaxcolumns', 'local_ivblocks', document::TABLE_MAX_COLS),
+            ],
+            'full' => [
+                'label' => self::str('ed_fulltoolbar'),
+                'undo' => self::str('ed_undo'),
+                'redo' => self::str('ed_redo'),
             ],
             'nodes' => [
                 'delete' => self::str('ed_delete'),
@@ -108,6 +167,7 @@ class editor_strings {
                 'alt' => self::str('ed_imagealt'),
                 'caption' => self::str('ed_imagecaption'),
                 'wide' => self::str('ed_imagestretch'),
+                'replace' => self::str('ed_imagereplace'),
             ],
             'highlights' => $highlights,
         ];
