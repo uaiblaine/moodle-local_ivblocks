@@ -269,8 +269,9 @@ export const selectionToolbar = (editorOf, host, strings) => {
         if (element.querySelector('[aria-expanded="true"]') || element.style.visibility === 'hidden') {
             return;
         }
-        const width = host.clientWidth;
-        element.style.maxWidth = width ? `${width}px` : '';
+        // The shift middleware keeps 8px clear on each side (see the position options below).
+        const width = host.clientWidth - 16;
+        element.style.maxWidth = width > 0 ? `${width}px` : '';
         collapse(false);
         if (element.scrollWidth > element.clientWidth + 1) {
             collapse(true);
