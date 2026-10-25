@@ -452,7 +452,8 @@ export const actionMenu = (host, reference, options) => {
  * @param {HTMLElement} toolbar The element with role="toolbar"; its controls are its buttons and its menu buttons.
  */
 export const rovingToolbar = (toolbar) => {
-    const controls = () => [...toolbar.querySelectorAll('button:not([role^="menuitem"])')];
+    const controls = () => [...toolbar.querySelectorAll('button:not([role^="menuitem"])')]
+        .filter((control) => !control.closest('[hidden]'));
     const current = (target) => controls().forEach((control) => {
         control.tabIndex = control === target ? 0 : -1;
     });

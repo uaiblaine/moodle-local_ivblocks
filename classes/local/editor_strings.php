@@ -90,6 +90,7 @@ class editor_strings {
                 'alignCenter' => self::str('ed_aligncenter'),
                 'alignRight' => self::str('ed_alignright'),
                 'alignJustify' => self::str('ed_alignjustify'),
+                'more' => self::str('ed_more'),
                 'turnInto' => self::str('ed_convertto'),
             ],
             'link' => [

@@ -108,8 +108,24 @@ export const toolbarKeys = (holder, editor, toolbars) => {
 };
 
 /**
- * Escape in the text with text selected: the selection collapses, which closes the selection toolbar, and the
- * modal does not close. A second Escape reaches the modal as usual.
+ * Escape inside the editor never reaches the modal, which would close and drop the unsaved edits. The inner
+ * parts act first (a menu or a popover closes, the toolbar hands back to the text, the selection collapses);
+ * this stops what is left at the holder, where core's modal has not seen it yet (it listens on the modal's root).
+ * Other fields of the modal are outside the holder and keep their Escape.
+ *
+ * @param {HTMLElement} holder The editor's holder.
+ */
+export const escapeGuard = (holder) => {
+    holder.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            e.stopPropagation();
+        }
+    });
+};
+
+/**
+ * Escape in the text with text selected: the selection collapses, which closes the selection toolbar. With
+ * nothing selected it does nothing (escapeGuard() keeps it from the modal).
  *
  * @type {Object}
  */

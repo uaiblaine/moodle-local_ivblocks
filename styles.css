@@ -59,8 +59,14 @@
     padding: 0.25rem;
 }
 
+/* One row, never wider than the editor: what does not fit moves to the "More" menu (bubble.js fit()). */
 .local-ivblocks-editor .local-ivblocks-ed-bubble {
-    max-width: 36rem;
+    flex-wrap: nowrap;
+    max-width: 100%;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bubble [hidden] {
+    display: none;
 }
 
 .local-ivblocks-editor .local-ivblocks-ed-icon,

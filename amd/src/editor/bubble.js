@@ -134,12 +134,13 @@ export const showsOverText = (editor, element) => {
 };
 
 /**
- * The selection toolbar: marks, highlight, link, subscript and superscript, alignment and "turn into".
+ * The selection toolbar: marks, highlight, link, subscript and superscript, alignment and "turn into". It stays
+ * in one row; what does not fit (sub- and superscript, alignment) goes to a "More" menu.
  *
  * @param {Function} editorOf Returns the editor, which exists only after the extension is made.
  * @param {HTMLElement} host The editor's holder, where the link popover goes.
  * @param {Object} strings The tool config.
- * @returns {Object} {element, extension, refresh}.
+ * @returns {Object} {element, extension, refresh, fit}.
  */
 export const selectionToolbar = (editorOf, host, strings) => {
     const s = strings.selection || {};
@@ -188,6 +189,31 @@ export const selectionToolbar = (editorOf, host, strings) => {
     const link = toggle(s.link, 'link', () => editLink(editorOf(), host, strings.link || {}),
         () => editorOf().isActive('link'), () => editorOf().can().setLink({href: 'https://example.org'}));
 
+    // The groups the toolbar gives up first when it does not fit in one row: sub- and superscript, alignment.
+    const lowPriority = [];
+    const low = (node) => {
+        lowPriority.push(node);
+        return node;
+    };
+    const moreItems = [
+        ['subscript', s.subscript, 'toggleSubscript', 'subscript', 'subscript'],
+        ['superscript', s.superscript, 'toggleSuperscript', 'superscript', 'superscript'],
+    ].map(([name, label, command, markName]) => ({
+        label, icon: name,
+        run: () => chain()[command]().run(),
+        active: () => editorOf().isActive(markName),
+        enabled: () => editorOf().can()[command](),
+    })).concat([['alignLeft', s.alignLeft, 'left'], ['alignCenter', s.alignCenter, 'center'],
+        ['alignRight', s.alignRight, 'right'], ['alignJustify', s.alignJustify, 'justify']].map(([name, label, value]) => ({
+        label, icon: name,
+        run: () => chain().setTextAlign(value).run(),
+        active: () => editorOf().isActive({textAlign: value}),
+        enabled: () => editorOf().can().setTextAlign(value),
+    })));
+    const more = menuButton(s.more, moreItems, {icon: 'more'});
+    more.element.hidden = true;
+    refreshers.push(() => more.refresh());
+
     const turn = menuButton(s.turnInto, TURN_INTO.map((kind) => ({
         label: (strings.slash || {})[kind],
         icon: KIND_ICONS[kind],
@@ -205,29 +231,70 @@ export const selectionToolbar = (editorOf, host, strings) => {
         mark(s.code, 'code', 'toggleCode', 'code'),
         highlight.element,
         link,
-        separator(),
-        mark(s.subscript, 'subscript', 'toggleSubscript', 'subscript'),
-        mark(s.superscript, 'superscript', 'toggleSuperscript', 'superscript'),
-        separator(),
-        align(s.alignLeft, 'alignLeft', 'left'),
-        align(s.alignCenter, 'alignCenter', 'center'),
-        align(s.alignRight, 'alignRight', 'right'),
-        align(s.alignJustify, 'alignJustify', 'justify'),
+        low(separator()),
+        low(mark(s.subscript, 'subscript', 'toggleSubscript', 'subscript')),
+        low(mark(s.superscript, 'superscript', 'toggleSuperscript', 'superscript')),
+        low(separator()),
+        low(align(s.alignLeft, 'alignLeft', 'left')),
+        low(align(s.alignCenter, 'alignCenter', 'center')),
+        low(align(s.alignRight, 'alignRight', 'right')),
+        low(align(s.alignJustify, 'alignJustify', 'justify')),
+        more.element,
         separator(),
         turn.element,
     );
     rovingToolbar(element);
 
+    /**
+     * Put the low-priority groups in the "More" menu, or back in the row.
+     *
+     * @param {boolean} collapsed Whether they go to the menu.
+     */
+    const collapse = (collapsed) => {
+        lowPriority.forEach((node) => {
+            node.hidden = collapsed;
+        });
+        more.element.hidden = !collapsed;
+        if (collapsed && element.contains(document.activeElement) && document.activeElement.closest('[hidden]')) {
+            more.toggle.focus();
+        }
+    };
+
+    /**
+     * Keep the toolbar in one row inside the editor: as wide as the editor at most, and when its controls do not
+     * fit, the low-priority groups move to the "More" menu. Skipped while one of its menus is open, whose list
+     * would count in the width.
+     */
+    const fit = () => {
+        if (element.querySelector('[aria-expanded="true"]') || element.style.visibility === 'hidden') {
+            return;
+        }
+        const width = host.clientWidth;
+        element.style.maxWidth = width ? `${width}px` : '';
+        collapse(false);
+        if (element.scrollWidth > element.clientWidth + 1) {
+            collapse(true);
+        }
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(fit).observe(host);
+    }
+
     const extension = BubbleMenu.configure({
         element,
         pluginKey: 'ivSelectionMenu',
         shouldShow: ({editor}) => showsOverText(editor, element),
-        options: {placement: 'top-start', offset: 8, flip: {}, shift: {padding: 8}},
+        // Both stay inside the editor's holder, so the row never goes past a narrow modal's edge.
+        options: {placement: 'top-start', offset: 8, flip: {boundary: host}, shift: {padding: 8, boundary: host}},
     });
     return {
         element,
         extension,
-        refresh: () => refreshers.forEach((update) => update()),
+        refresh: () => {
+            refreshers.forEach((update) => update());
+            fit();
+        },
+        fit,
     };
 };
 

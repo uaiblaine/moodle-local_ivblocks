@@ -57,7 +57,7 @@ final class editor_strings_test extends \advanced_testcase {
         ], array_keys($config['slash']));
         $this->assertSame([
             'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'link', 'subscript',
-            'superscript', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'turnInto',
+            'superscript', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'more', 'turnInto',
         ], array_keys($config['selection']));
         $this->assertSame(['add', 'edit', 'url', 'remove', 'invalid', 'ok', 'cancel'], array_keys($config['link']));
         $this->assertSame(['embed', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));

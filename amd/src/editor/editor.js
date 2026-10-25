@@ -30,7 +30,7 @@ import {Editor, Placeholder, FileHandler} from 'local_ivblocks/libraries/tiptap'
 import {extensions} from 'local_ivblocks/editor/schema';
 import {blockPosition, leaveTitle, withBehaviour} from 'local_ivblocks/editor/nodes';
 import {chooseFile, focusWhenFree} from 'local_ivblocks/editor/images';
-import {EscapeKeys, createFullToolbar, toolbarKeys} from 'local_ivblocks/editor/toolbar';
+import {EscapeKeys, createFullToolbar, escapeGuard, toolbarKeys} from 'local_ivblocks/editor/toolbar';
 import {MoveKeys} from 'local_ivblocks/editor/commands';
 import {slashMenu} from 'local_ivblocks/editor/slash';
 import {linkKeys, rangeReference, selectionToolbar} from 'local_ivblocks/editor/bubble';
@@ -221,6 +221,7 @@ export const mount = (holder, options) => {
     editor.on('transaction', refresh);
     refresh();
     createFullToolbar(editor, fullbar, strings.full);
+    escapeGuard(holder);
     toolbarKeys(holder, editor, () => [
         selection.element,
         table.element,

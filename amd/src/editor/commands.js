@@ -84,7 +84,56 @@ export const placeOf = ($pos) => {
 };
 
 /**
- * The "/" menu's entries that fit a place, filtered by what the author typed after the "/".
+ * How well a word matches an entry's name or keywords: 0 when a name starts with it, 1 when a word of a name
+ * starts with it, 2 for any other substring, null for no match.
+ *
+ * @param {string[]} names The folded name and keywords of the entry.
+ * @param {string} word The folded word.
+ * @returns {?number}
+ */
+const wordRank = (names, word) => {
+    let best = null;
+    names.forEach((name) => {
+        let rank = null;
+        if (name.startsWith(word)) {
+            rank = 0;
+        } else if (name.split(/[^a-z0-9]+/).some((part) => part.startsWith(word))) {
+            rank = 1;
+        } else if (name.includes(word)) {
+            rank = 2;
+        }
+        if (rank !== null && (best === null || rank < best)) {
+            best = rank;
+        }
+    });
+    return best;
+};
+
+/**
+ * The rank of an entry for a query: the worst rank among the query's words, or null when a word matches
+ * nothing. The name and the keywords rank alike, so "/tab" and "/table" both find the table first.
+ *
+ * @param {Object} item The entry, with its `label`.
+ * @param {string[]} words The query's folded words.
+ * @returns {?number}
+ */
+const matchRank = (item, words) => {
+    const names = [fold(item.label), ...item.keys.split(/\s+/).map(fold)];
+    let rank = 0;
+    for (const word of words) {
+        const found = wordRank(names, word);
+        if (found === null) {
+            return null;
+        }
+        rank = Math.max(rank, found);
+    }
+    return rank;
+};
+
+/**
+ * The "/" menu's entries that fit a place, filtered by what the author typed after the "/", and ranked: names
+ * that start with it, then names with a word that starts with it, then any other match (keywords count like
+ * names; accents and case do not matter); the menu's order within each group.
  *
  * A container (accordion, reveal, flip card, callout) sits at the top level only. From inside a container's body
  * or a table cell it would land outside the block the author is writing in, so it is not offered there; and a
@@ -101,10 +150,10 @@ export const slashItems = (strings, query, place) => {
         .filter((item) => !(item.kind === 'container' && (place.inBody || place.inCell)))
         .filter((item) => !(item.kind === 'table' && place.inCell))
         .map((item) => ({...item, label: strings[item.id] || item.id}))
-        .filter((item) => {
-            const haystack = fold(`${item.label} ${item.keys}`);
-            return words.every((word) => haystack.includes(word));
-        });
+        .map((item, order) => ({item, order, rank: matchRank(item, words)}))
+        .filter((found) => found.rank !== null)
+        .sort((a, b) => (a.rank - b.rank) || (a.order - b.order))
+        .map((found) => found.item);
 };
 
 /**

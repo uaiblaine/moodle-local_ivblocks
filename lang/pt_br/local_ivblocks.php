@@ -72,6 +72,7 @@ $string['ed_linkurl'] = 'Endereço do link';
 $string['ed_markdownconvert'] = 'Converter em blocos';
 $string['ed_markdownopen'] = 'Abrir um arquivo Markdown';
 $string['ed_markdownplaceholder'] = 'Cole ou digite Markdown aqui';
+$string['ed_more'] = 'Mais';
 $string['ed_movedown'] = 'Mover para baixo';
 $string['ed_moveup'] = 'Mover para cima';
 $string['ed_nothingfound'] = 'Nada encontrado';
