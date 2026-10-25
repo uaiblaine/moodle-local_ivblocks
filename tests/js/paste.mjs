@@ -662,5 +662,44 @@ check('fit: content within every cap is unchanged', !fit.fitContent([p('a'), dee
         && editor.getText().replace(/\s/g, '') === '1234' && toasts.join().includes('Lists flattened'), [depth(editor.getJSON()), toasts]);
 }
 
+// 8. A paste that starts with a block other than a paragraph lands as whole blocks beside a non-empty textblock.
+{
+    const heading = {'text/html': '<h2>Head</h2><p>tail</p>'};
+    const run = async(where, types = heading) => {
+        const made = fresh(doc(p('Pasted below')));
+        const {editor} = made;
+        if (where === 'end') {
+            caretAtEnd(editor, 'Pasted below');
+        } else {
+            caretIn(editor, 'Pasted below', where === 'start' ? 0 : 6);
+        }
+        pasteEvent(editor, types);
+        await settle(made);
+        return editor.getJSON().content.map((n) => `${n.type}${n.attrs && n.attrs.level ? n.attrs.level : ''}:${textOf(n)}`);
+    };
+    const end = await run('end');
+    check('heading-first paste at the end of a paragraph: the heading is its own block after it',
+        end.slice(0, 3).join('|') === 'paragraph:Pasted below|heading2:Head|paragraph:tail', end);
+    const start = await run('start');
+    check('heading-first paste at the start of a paragraph: the blocks go before it',
+        start.slice(0, 3).join('|') === 'heading2:Head|paragraph:tail|paragraph:Pasted below', start);
+    const middle = await run('middle');
+    check('heading-first paste in the middle of a paragraph: it is split around the blocks',
+        middle.slice(0, 4).join('|') === 'paragraph:Pasted|heading2:Head|paragraph:tail|paragraph: below', middle);
+    const plain = await run('end', {'text/html': '<p>one</p>'});
+    check('a plain paragraph pasted at the end joins the line', plain[0] === 'paragraph:Pasted belowone', plain);
+    const text = await run('end', {'text/plain': ' more'});
+    check('inline text pasted at the end joins the line', text[0] === 'paragraph:Pasted below more', text);
+    const word = await run('end', {'text/html': readFileSync(`${FIX}word/document-comments-footnotes.synthetic.html`, 'utf8')});
+    check('the Word fixture pasted after a non-empty paragraph keeps its first heading',
+        word[0] === 'paragraph:Pasted below' && word[1] === 'heading2:Guia da unidade', word.slice(0, 3));
+    const made = fresh(doc(p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, heading);
+    await settle(made);
+    check('an empty paragraph is replaced by the pasted heading', made.editor.getJSON().content[0].type === 'heading',
+        made.editor.getJSON().content.map((n) => n.type));
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

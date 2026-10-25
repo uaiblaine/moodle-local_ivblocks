@@ -35,7 +35,7 @@
  */
 import {Extension, Plugin, PluginKey} from 'local_ivblocks/libraries/tiptap';
 import {PENDING, cleanForEditor, officeSource} from 'local_ivblocks/editor/officepaste';
-import {fitContent, fittedInsert, newNotices, sliceOf} from 'local_ivblocks/editor/fit';
+import {blocksFirst, fitContent, fittedInsert, newNotices, sliceOf} from 'local_ivblocks/editor/fit';
 import {isMarkdown, isPlainHtml, loadLexer, markdownNodes, mayBeMarkdown} from 'local_ivblocks/editor/markdown';
 import {placeOf} from 'local_ivblocks/editor/commands';
 import {leaveTitle} from 'local_ivblocks/editor/nodes';
@@ -213,7 +213,7 @@ export const pasteHandler = (options) => {
         const fitted = fitContent(slice.content.toJSON(), caps, listsAround((selection || state.selection).$from));
         if (!fitted.changed) {
             const whole = fittedInsert(state, selection, slice);
-            if (selection === null && whole.dropped === 0) {
+            if (selection === null && whole.dropped === 0 && !blocksFirst(state.selection, slice)) {
                 return false;
             }
             place({slice}, {...newNotices()}, selection, true);

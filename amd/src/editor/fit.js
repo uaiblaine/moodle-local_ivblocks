@@ -35,7 +35,7 @@
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {Fragment, Slice} from 'local_ivblocks/libraries/tiptap';
+import {Fragment, Slice, TextSelection} from 'local_ivblocks/libraries/tiptap';
 import {refusalOf} from 'local_ivblocks/editor/limits';
 
 /** @type {string[]} The list nodes. */
@@ -314,6 +314,22 @@ const headOf = (slice, count) => {
 };
 
 /**
+ * Whether a slice goes in as whole blocks beside the textblock holding the caret, instead of joining its line: the
+ * caret is in a non-empty textblock and the slice starts with a block other than a plain paragraph (ProseMirror
+ * would merge a pasted heading, list or table into that line, losing its kind). A paragraph or inline text joins
+ * the line as ProseMirror does; an empty textblock is replaced.
+ *
+ * @param {Object} selection The selection the slice goes to.
+ * @param {Object} slice The slice.
+ * @returns {boolean}
+ */
+export const blocksFirst = (selection, slice) => {
+    const first = slice.content.firstChild;
+    return selection.empty && selection.$from.parent.isTextblock && selection.$from.parent.content.size > 0
+        && first !== null && first.isBlock && first.type.name !== 'paragraph';
+};
+
+/**
  * The transaction that puts a slice at a selection, as many of its top-level blocks as the caps let in.
  *
  * @param {Object} state The editor state.
@@ -323,12 +339,27 @@ const headOf = (slice, count) => {
  *     whole slice would have gone past, or null}.
  */
 export const fittedInsert = (state, selection, slice) => {
+    const from = (selection || state.selection).$from;
+    const asBlocks = blocksFirst(selection || state.selection, slice);
     const make = (count) => {
         const tr = state.tr;
         if (selection) {
             tr.setSelection(selection);
         }
-        return tr.replaceSelection(headOf(slice, count));
+        const head = headOf(slice, count);
+        if (!asBlocks) {
+            return tr.replaceSelection(head);
+        }
+        // Whole blocks beside the textblock, never merged into it: at its end after it, at its start before it,
+        // in its middle after splitting it.
+        const closed = new Slice(head.content, 0, head.openEnd);
+        let gap = from.parentOffset === 0 ? from.before() : from.after();
+        if (from.parentOffset > 0 && from.parentOffset < from.parent.content.size) {
+            tr.split(from.pos);
+            gap = from.pos + 1;
+        }
+        tr.replaceRange(gap, gap, closed);
+        return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(gap, 1)), -1));
     };
     const total = slice.content.childCount;
     const whole = make(total);
