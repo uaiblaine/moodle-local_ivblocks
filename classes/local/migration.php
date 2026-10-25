@@ -126,7 +126,7 @@ class migration {
                 $this->counts['empty']++;
                 $this->say('cli_migrateempty', $a);
             } else {
-                $a->pruned = $this->store($row, $result['contextid'], $result['document']);
+                $a->pruned = $this->store($row, $result['contextid'], $result['document'], $result['named']);
                 $this->counts['converted']++;
                 $this->counts['pruned'] += $a->pruned;
                 $this->counts['imageskept'] += $a->kept;
@@ -154,7 +154,8 @@ class migration {
      *
      * @param \stdClass $row The row.
      * @param array $editorjs Its decoded Editor.js document.
-     * @return array document (normalised with the file check), contextid, imageskept, imagesdropped.
+     * @return array document (normalised with the file check), contextid, imageskept,
+     *     imagesdropped, named (the files the stored document named, which the prune keeps even for a dropped image).
      * @throws \moodle_exception When the row's course module has no context: without one, normalise() would skip the
      *     file check and keep every image whatever its file.
      */
@@ -172,7 +173,7 @@ class migration {
         $before = count(document::image_sources($converted));
         $kept = count(document::image_sources($document));
         return ['document' => $document, 'contextid' => $contextid, 'imageskept' => $kept,
-            'imagesdropped' => max(0, $before - $kept)];
+            'imagesdropped' => max(0, $before - $kept), 'named' => document::referenced_files($converted)];
     }
 
     /**
@@ -181,15 +182,16 @@ class migration {
      * @param \stdClass $row The row.
      * @param int $contextid The module context id.
      * @param array $document The normalised document.
+     * @param string[] $named The files the stored document named before the conversion: never pruned.
      * @return int The files pruned, or to prune.
      */
-    private function store(\stdClass $row, int $contextid, array $document): int {
+    private function store(\stdClass $row, int $contextid, array $document, array $named): int {
         global $DB;
         if (!$this->execute) {
-            return count(document::orphan_files($document, $contextid, (int) $row->id));
+            return count(document::orphan_files($document, $contextid, (int) $row->id, $named));
         }
         $DB->set_field('flexbook_items', 'content', document::encode($document), ['id' => $row->id]);
-        return document::prune_files($document, $contextid, (int) $row->id);
+        return document::prune_files($document, $contextid, (int) $row->id, $named);
     }
 
     /**

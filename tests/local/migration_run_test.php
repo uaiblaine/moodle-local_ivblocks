@@ -298,6 +298,27 @@ final class migration_run_test extends \advanced_testcase {
     }
 
     /**
+     * An image the conversion drops (here an SVG, refused by type) keeps its file: the migration never deletes a
+     * file the stored document named, while a file nothing names is still pruned.
+     */
+    public function test_dropped_image_keeps_its_file(): void {
+        $this->resetAfterTest();
+        [$flexbook] = $this->activity();
+        $item = $this->item($flexbook, self::editorjs('With a vector', ['icon.svg']));
+        $this->store($item, 'icon.svg');
+        $this->store($item, 'orphan.png');
+
+        $dry = (new migration(false))->run();
+        $this->assertSame(1, $dry['pruned'], 'A dry run counts only the file nothing names.');
+        $counts = (new migration(true))->run();
+
+        $this->assertSame(1, $counts['converted']);
+        $this->assertSame(1, $counts['imagesdropped']);
+        $this->assertSame(1, $counts['pruned']);
+        $this->assertSame(['icon.svg'], $this->area($item));
+    }
+
+    /**
      * A row with no context to check its images against fails instead of keeping every image unchecked.
      */
     public function test_row_without_context_fails(): void {

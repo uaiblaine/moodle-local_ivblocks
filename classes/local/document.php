@@ -1182,11 +1182,12 @@ class document {
      * @param array $document The normalised document as stored.
      * @param int $contextid The module context id.
      * @param int $itemid The interaction id.
+     * @param string[] $also Further paths (filepath . filename) to keep, as referenced_files() gives them.
      * @return int The number of files deleted.
      */
-    public static function prune_files(array $document, int $contextid, int $itemid): int {
+    public static function prune_files(array $document, int $contextid, int $itemid, array $also = []): int {
         $deleted = 0;
-        foreach (self::orphan_files($document, $contextid, $itemid) as $file) {
+        foreach (self::orphan_files($document, $contextid, $itemid, $also) as $file) {
             $file->delete();
             $deleted++;
         }
@@ -1200,10 +1201,11 @@ class document {
      * @param array $document The normalised document.
      * @param int $contextid The module context id.
      * @param int $itemid The interaction id.
+     * @param string[] $also Further paths (filepath . filename) to keep, as referenced_files() gives them.
      * @return \stored_file[]
      */
-    public static function orphan_files(array $document, int $contextid, int $itemid): array {
-        $keep = array_flip(self::referenced_files($document));
+    public static function orphan_files(array $document, int $contextid, int $itemid, array $also = []): array {
+        $keep = array_flip(array_merge(self::referenced_files($document), $also));
         $orphans = [];
         $fs = get_file_storage();
         foreach ($fs->get_area_files($contextid, self::COMPONENT, self::FILEAREA, $itemid, 'id', false) as $file) {
