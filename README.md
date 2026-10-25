@@ -71,11 +71,24 @@ In a Flexbook activity, open the interactions editor, add an interaction and cho
 image. Saving moves the images from your draft area into the interaction, and deletes those the
 document no longer uses.
 
-Markdown works too. Typed at the start of a paragraph, `# ` makes a heading, `- ` or `1. ` a list,
-`> ` a quote and `---` then Enter a delimiter; `**bold**`, `*italic*` and `` `code` `` format text as
-you type the closing mark. Markdown pasted as plain text becomes blocks, and "Markdown" in the block
-menu converts a longer text or a `.md` file read in your browser. Images are not imported: each one
-becomes a button to choose its file from Moodle files, because an interaction shows only its own files.
+Markdown works too. Typed at the start of a paragraph, `# ` or `## ` makes a heading, `- ` or `1. ` a
+list, `> ` a quote and `---` a divider; `**bold**`, `*italic*` and `` `code` `` format text as you type
+the closing mark. Markdown pasted as plain text becomes blocks, and "Import Markdown" in the "/" menu (or
+in the toolbar at full screen) converts a longer text or a `.md` file read in your browser. Images are
+not imported: each one becomes a place to choose its file from Moodle files, because an interaction shows
+only its own files. Whatever is pasted or imported stays within the editor's limits (500 blocks, tables of
+50 rows by 12 columns, lists three levels deep), and the editor says what it left out.
+
+Documents written with the earlier Editor.js version of this plugin open and are converted when they are
+edited. To convert them all at once, run the optional command-line script as the web server user:
+
+    php local/ivblocks/cli/migrate.php --dry-run          # report what would change
+    php local/ivblocks/cli/migrate.php --execute          # convert
+    php local/ivblocks/cli/migrate.php --execute --courseid=2 --cmid=15
+
+(on Moodle 5.1 and later the plugin is under `public/local/ivblocks`). Each document is checked like a
+save: images whose file is not in the interaction's own area are dropped, and files no longer used are
+deleted. Converted documents are skipped, so the script can run again safely.
 
 
 Data stored
@@ -113,7 +126,6 @@ and listed in `thirdpartylibs.xml`:
 | @editorjs/marker | 1.4.0 | MIT |
 | @editorjs/inline-code | 1.5.2 | MIT |
 | @editorjs/underline | 1.2.1 | MIT |
-| marked | 18.1.1 | MIT |
 
 
 License

@@ -1,0 +1,25 @@
+{
+  "fixture": "word-image-offline.safari.word2016",
+  "path": "word/image-offline.safari.word2016.html",
+  "source": "word",
+  "html": "<p>This word contains some pictures:</p><img src=\"local-ivblocks-paste:0\"><img src=\"local-ivblocks-paste:1\">",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "This word contains some pictures:"
+          }
+        ]
+      }
+    ]
+  },
+  "note": "Images skipped: 2.",
+  "uploads": []
+}

@@ -1153,12 +1153,12 @@ class document {
     }
 
     /**
-     * The `src` of every image in a tree.
+     * The `src` of every image in a tree, nested ones included; cli/migrate.php counts an image kept or dropped by it.
      *
-     * @param array $node A normalised node.
+     * @param array $node A node, a document included.
      * @return string[]
      */
-    private static function image_sources(array $node): array {
+    public static function image_sources(array $node): array {
         if (($node['type'] ?? '') === 'image') {
             return [(string) ($node['attrs']['src'] ?? '')];
         }
@@ -1182,16 +1182,33 @@ class document {
      * @return int The number of files deleted.
      */
     public static function prune_files(array $document, int $contextid, int $itemid): int {
-        $keep = array_flip(self::referenced_files($document));
         $deleted = 0;
+        foreach (self::orphan_files($document, $contextid, $itemid) as $file) {
+            $file->delete();
+            $deleted++;
+        }
+        return $deleted;
+    }
+
+    /**
+     * The files of the item's area that a document does not name: what prune_files() deletes, and what a dry run of
+     * cli/migrate.php counts without deleting.
+     *
+     * @param array $document The normalised document.
+     * @param int $contextid The module context id.
+     * @param int $itemid The interaction id.
+     * @return \stored_file[]
+     */
+    public static function orphan_files(array $document, int $contextid, int $itemid): array {
+        $keep = array_flip(self::referenced_files($document));
+        $orphans = [];
         $fs = get_file_storage();
         foreach ($fs->get_area_files($contextid, self::COMPONENT, self::FILEAREA, $itemid, 'id', false) as $file) {
             if (!isset($keep[$file->get_filepath() . $file->get_filename()])) {
-                $file->delete();
-                $deleted++;
+                $orphans[] = $file;
             }
         }
-        return $deleted;
+        return $orphans;
     }
 
     /**

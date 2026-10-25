@@ -24,6 +24,37 @@
 
 $string['blockscontent'] = 'Editor de blocos';
 $string['blocksdescription'] = 'Conteúdo escrito em um editor de blocos: texto, imagens, tabelas, vídeos, sanfonas, revelações e cartões giratórios.';
+$string['cli_migratebadfilter'] = '--{$a} recebe o id de um módulo de curso ou de um curso: um número inteiro.';
+$string['cli_migratebothmodes'] = 'Escolha uma das opções --dry-run e --execute.';
+$string['cli_migrateempty'] = 'Interação {$a->id} (módulo de curso {$a->cmid}): nada dos seus {$a->before} blocos sobrevive à conversão; ficou como estava.';
+$string['cli_migratefailed'] = 'Interação {$a->id} (módulo de curso {$a->cmid}): FALHOU e ficou como estava: {$a->error}';
+$string['cli_migrateheadingdryrun'] = 'Documentos do editor de blocos: simulação, nada é alterado (use --execute para converter)';
+$string['cli_migrateheadingexecute'] = 'Documentos do editor de blocos: convertendo';
+$string['cli_migratehelp'] = 'Converte todos os documentos Editor.js guardados do tipo de conteúdo editor de blocos para o formato atual.
+
+Isto é opcional: um documento Editor.js guardado é convertido sempre que é lido, e salvo no formato atual na próxima
+vez que for editado. Rode este script para converter todos de uma vez. Cada documento passa pela mesma conversão e
+pelas mesmas verificações de um salvamento: uma imagem cujo arquivo não está na área da própria interação é
+descartada, e os arquivos que o documento convertido não usa mais são apagados. Documentos já convertidos são
+pulados, então uma segunda execução não muda nada. Cada documento é convertido sozinho: um que falhe fica como
+estava, é relatado, e os outros continuam.
+
+Opções:
+  -h, --help      Mostra esta ajuda.
+  --dry-run       Relata o que seria convertido e não muda nada.
+  --execute       Converte.
+  --cmid=ID       Só as interações deste módulo de curso.
+  --courseid=ID   Só as interações deste curso.
+
+É obrigatório usar exatamente uma das opções --dry-run e --execute. O código de saída é 1 quando um documento
+falhou, e 0 nos outros casos.
+
+Exemplo:
+  php local/ivblocks/cli/migrate.php --dry-run --courseid=2';
+$string['cli_migratenocontext'] = 'o módulo de curso não tem contexto, então as imagens não podem ser verificadas';
+$string['cli_migraterow'] = 'Interação {$a->id} (módulo de curso {$a->cmid}): {$a->before} blocos do Editor.js, {$a->after} blocos depois; imagens mantidas {$a->kept}, descartadas {$a->dropped}; arquivos sem uso apagados {$a->pruned}.';
+$string['cli_migratesummary'] = 'Interações lidas: {$a->rows}. Convertidas: {$a->converted}. Já convertidas: {$a->skipped}. Deixadas como estavam: {$a->empty} sem nada a manter, {$a->unreadable} ilegíveis, {$a->failed} com falha. Imagens mantidas: {$a->imageskept}, descartadas: {$a->imagesdropped}. Arquivos sem uso apagados: {$a->pruned}.';
+$string['cli_migrateunreadable'] = 'Interação {$a->id} (módulo de curso {$a->cmid}): o conteúdo não é um documento; ficou como estava.';
 $string['content'] = 'Conteúdo';
 $string['contenterror'] = 'O conteúdo guardado não cabe no editor e por isso não foi aberto. Feche este formulário sem salvar para manter o conteúdo como está.';
 $string['ed_accordionaddpanel'] = 'Adicionar painel';
@@ -63,6 +94,7 @@ $string['ed_highlightyellow'] = 'Amarelo';
 $string['ed_imagealt'] = 'Texto alternativo';
 $string['ed_imagealthelp'] = 'Descreva a imagem para quem não pode vê-la. Quando estiver vazio, a legenda é usada.';
 $string['ed_imagecaption'] = 'Legenda';
+$string['ed_imagepending'] = 'Esta imagem ainda não tem arquivo. Escolha um; uma imagem sem arquivo não é salva.';
 $string['ed_imagereplace'] = 'Substituir imagem';
 $string['ed_imagestretch'] = 'Esticar imagem';
 $string['ed_imageupload'] = 'Enviar uma imagem';
@@ -76,12 +108,24 @@ $string['ed_linkinvalid'] = 'Use um endereço da web (http ou https), um link de
 $string['ed_linkremove'] = 'Remover link';
 $string['ed_linkurl'] = 'Endereço do link';
 $string['ed_markdownconvert'] = 'Converter em blocos';
+$string['ed_markdownempty'] = 'Não há Markdown para importar: digite ou cole o texto, ou abra um arquivo.';
+$string['ed_markdownfileerror'] = 'Não foi possível ler o arquivo como texto.';
+$string['ed_markdownfiletoolarge'] = 'O arquivo é maior que {$a}. Importe um documento mais curto, ou cole-o em partes.';
+$string['ed_markdownimport'] = 'Importar Markdown';
 $string['ed_markdownopen'] = 'Abrir um arquivo Markdown';
 $string['ed_markdownplaceholder'] = 'Cole ou digite Markdown aqui';
+$string['ed_markdowntext'] = 'Texto em Markdown';
 $string['ed_more'] = 'Mais';
 $string['ed_movedown'] = 'Mover para baixo';
 $string['ed_moveup'] = 'Mover para cima';
 $string['ed_nothingfound'] = 'Nada encontrado';
+$string['ed_pasteblocksdropped'] = 'Blocos deixados de fora porque o documento, ou o bloco onde entrariam, está cheio: {$a}.';
+$string['ed_pastecolumnsdropped'] = 'Uma tabela comporta no máximo {$a->max} colunas: as últimas {$a->count} colunas ficaram de fora.';
+$string['ed_pasteimagespending'] = 'Imagens não são importadas do Markdown. Imagens encontradas: {$a}; escolha um arquivo para cada uma, ou ela não será salva.';
+$string['ed_pasteimagesskipped'] = 'Imagens que não puderam ser copiadas do conteúdo colado: {$a}. Adicione-as pelo menu "/".';
+$string['ed_pastelistflattened'] = 'As listas se aninham em no máximo {$a} níveis: os itens mais fundos subiram para o último nível.';
+$string['ed_pastelistsplit'] = 'Uma lista comporta no máximo {$a} itens: uma lista maior continua em outra lista.';
+$string['ed_pastetablesplit'] = 'Uma tabela comporta no máximo {$a} linhas: uma tabela maior foi dividida em várias, cada uma com sua linha de cabeçalho.';
 $string['ed_redo'] = 'Refazer';
 $string['ed_revealbody'] = 'Resposta oculta';
 $string['ed_reveallabel'] = 'Texto do botão';
@@ -112,7 +156,6 @@ $string['ed_toolimage'] = 'Imagem';
 $string['ed_toolinlinecode'] = 'Código';
 $string['ed_toolitalic'] = 'Itálico';
 $string['ed_toollink'] = 'Link';
-$string['ed_toolmarkdown'] = 'Markdown';
 $string['ed_toolmarker'] = 'Destaque';
 $string['ed_toolmoodleimage'] = 'Imagem dos arquivos do Moodle';
 $string['ed_toolorderedlist'] = 'Lista numerada';
@@ -133,14 +176,7 @@ $string['fullscreenexit'] = 'Sair da tela cheia';
 $string['imagetypeunsupported'] = 'Este site não guarda imagens {$a->type}. Use um destes tipos: {$a->allowed}.';
 $string['imageuploadfailed'] = 'Não foi possível enviar a imagem: {$a}';
 $string['insertfailed'] = 'O conteúdo não pôde ser inserido aqui.';
-$string['markdowncut'] = 'Parte do Markdown ficou de fora: um documento guarda no máximo 500 blocos, um nível de lista 200 itens e uma tabela 50 linhas por 12 colunas.';
-$string['markdownfileerror'] = 'Não foi possível ler o arquivo como texto.';
-$string['markdownimages'] = 'Imagens não são importadas do Markdown. Imagens encontradas: {$a}; cada uma virou um botão para escolher o arquivo nos arquivos do Moodle.';
 $string['nokeptblocks'] = 'Nenhum bloco pôde ser mantido: uma imagem cujo arquivo falta, ou um bloco sem conteúdo, é descartado.';
-$string['pasteblocksdropped'] = 'O conteúdo colado foi cortado: um documento tem no máximo 500 blocos, e outros {$a} não couberam.';
-$string['pastecolumnsdropped'] = 'Uma tabela colada tinha mais colunas do que uma tabela comporta (12); as últimas {$a} ficaram de fora.';
-$string['pasteimagesskipped'] = 'Imagens que não puderam ser copiadas do conteúdo colado: {$a}. Adicione-as com o botão de imagem.';
-$string['pastetablesplit'] = 'Uma tabela colada tinha mais de 50 linhas e foi dividida em várias tabelas, cada uma com sua linha de cabeçalho.';
 $string['placeholder'] = 'Digite / para inserir blocos';
 $string['pluginname'] = 'Tipo de conteúdo editor de blocos';
 $string['privacy:metadata'] = 'O tipo de conteúdo editor de blocos não armazena dados pessoais; os documentos ficam com a interação do Flexbook.';

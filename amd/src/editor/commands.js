@@ -58,6 +58,7 @@ export const SLASH_ITEMS = [
     {id: 'reveal', icon: 'reveal', keys: 'reveal answer hidden toggle', kind: 'container'},
     {id: 'flipcard', icon: 'flipcard', keys: 'flipcard flip card', kind: 'container'},
     {id: 'callout', icon: 'callout', keys: 'callout warning note alert', kind: 'container'},
+    {id: 'markdown', icon: 'markdown', keys: 'markdown md import file', kind: 'markdown'},
 ];
 
 /**
@@ -497,6 +498,9 @@ export const slashRefusal = (editor, item, range = null) => {
         case 'container':
             tr = containerTransaction(state, NEW_CONTAINERS[item.id]());
             break;
+        case 'markdown':
+            // The import inserts what fits and says what was left out (editor/fit.js): it is never refused whole.
+            return null;
     }
     return tr === null ? null : refusalOf(state, tr.doc);
 };

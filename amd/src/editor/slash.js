@@ -41,7 +41,7 @@ let serial = 0;
  * @param {Object} editor The editor.
  * @param {Object} item The entry (commands.js SLASH_ITEMS).
  * @param {Object} actions {chooseImage: (source) => Promise of an image URL or null, askVideo: () => Promise of
- *     {service, id} or null}.
+ *     {service, id} or null, importMarkdown: () => void, which opens the Markdown import dialogue}.
  */
 export const runItem = (editor, item, actions) => {
     switch (item.kind) {
@@ -74,6 +74,9 @@ export const runItem = (editor, item, actions) => {
             break;
         case 'container':
             insertNewContainer(editor, item.id);
+            break;
+        case 'markdown':
+            actions.importMarkdown();
             break;
     }
 };

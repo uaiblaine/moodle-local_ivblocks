@@ -14,9 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The editor's only fixed toolbar, shown at full screen (owner answer 5 of docs/PLAN-v3.md): undo and redo. The
- * Markdown import joins it at stage S5. Out of full screen styles.css hides it, and blocks come from the "/"
- * menu and the "+" handle.
+ * The editor's only fixed toolbar, shown at full screen (owner answer 5 of docs/PLAN-v3.md): undo, redo and the
+ * Markdown import. Out of full screen styles.css hides it, and blocks come from the "/" menu and the "+" handle.
  *
  * Also the keyboard way between the text and the toolbars: Alt+F10 goes from the text to the first toolbar on
  * show (the selection's, the table's, the selected image's, then this one) and on to the next, and Escape in a
@@ -35,15 +34,17 @@ import {iconButton, rovingToolbar, setDisabled, stopKey} from 'local_ivblocks/ed
  * @param {Object} editor The editor.
  * @param {HTMLElement} element The toolbar's element.
  * @param {Object} strings The tool config's `full` section.
+ * @param {Function} importMarkdown (button) => void: opens the Markdown import dialogue under the button.
  */
-export const createFullToolbar = (editor, element, strings) => {
+export const createFullToolbar = (editor, element, strings, importMarkdown) => {
     const s = strings || {};
     element.className = 'local-ivblocks-ed-fulltoolbar local-ivblocks-ed-toolbar';
     element.setAttribute('role', 'toolbar');
     element.setAttribute('aria-label', s.label);
     const undo = iconButton(s.undo, 'undo', () => editor.chain().focus().undo().run());
     const redo = iconButton(s.redo, 'redo', () => editor.chain().focus().redo().run());
-    element.append(undo, redo);
+    const markdown = iconButton(s.markdown, 'markdown', () => importMarkdown(markdown));
+    element.append(undo, redo, markdown);
     rovingToolbar(element);
     const refresh = () => {
         setDisabled(undo, !editor.can().undo());

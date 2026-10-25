@@ -183,6 +183,8 @@ export default class Blocks extends Base {
             pickMoodle: () => pickFromMoodle(filePicker, draftInput, holder),
             // A change refused at a cap: a short note over the modal, which closes by itself.
             notify: (text) => addToast(escapeHtml(text), {type: 'warning'}),
+            // What a paste or an import left out: a note that stays until the author closes it.
+            inform: (text) => addToast(escapeHtml(text), {type: 'info', autohide: false, closeButton: true}),
             onContentError: (error, created) => {
                 window.console.error(error);
                 if (created) {

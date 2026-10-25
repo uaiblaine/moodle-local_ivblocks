@@ -1,0 +1,49 @@
+{
+  "fixture": "word-image-online-offline.safari.word2016",
+  "path": "word/image-online-offline.safari.word2016.html",
+  "source": "word",
+  "html": "<p>Kitty from internet:</p><img src=\"local-ivblocks-paste:0\"><p>My drawing:</p><img src=\"local-ivblocks-paste:1\"><p>hehehehe :D</p><img src=\"local-ivblocks-paste:2\">",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Kitty from internet:"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "My drawing:"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "hehehehe :D"
+          }
+        ]
+      }
+    ]
+  },
+  "note": "Images skipped: 3.",
+  "uploads": []
+}

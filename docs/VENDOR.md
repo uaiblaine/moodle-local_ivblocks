@@ -4,7 +4,7 @@
 skips them, and each built by grunt into its own AMD module in `amd/build/libraries/`
 (`local_ivblocks/libraries/<name>`):
 
-- the Editor.js files and `marked.js` (13), each the unchanged UMD build of one npm package
+- the Editor.js files (12), each the unchanged UMD build of one npm package
   ("The files" below). They go at stage S6 of `docs/PLAN-v3.md`, with their rows here, their
   `thirdpartylibs.xml` entries and one unit of the grunt cap each;
 - `tiptap.js` and `tiptapmarkdown.js`, our build of exact-pinned npm packages from `vendor/tiptap/`
@@ -29,7 +29,6 @@ is of the file as copied here, so `shasum -a 256 amd/src/libraries/*.js` proves 
 | `marker.js` | `@editorjs/marker` | 1.4.0 | MIT | `dist/marker.umd.js` | `sha512-5ipEXfL44jTTRzgNp/p/YjMO7jT08S5z4V8qA3FFJTfdhKgQyM3mvP1zpdYKw47ZZpVWMCncvk5Nto3BxihEtg==` | `2e00d5c67aa28122f24aecb1c5baf68b9f363fbcd8edb606ea00e0ad64459c39` |
 | `inlinecode.js` | `@editorjs/inline-code` | 1.5.2 | MIT | `dist/inline-code.umd.js` | `sha512-IpEvwMTP3q89T/6vTi3ACoSMOcTdywtMsci1w19+Z/lxQn/NVuVah++ro93wQ/1ZVTyCr+TPUCchxwzY1/xaMg==` | `495eeb674d0848fd07810bd2335fa08c569ee05739bb15756d5774e433e32cd0` |
 | `underline.js` | `@editorjs/underline` | 1.2.1 | MIT | `dist/underline.umd.js` | `sha512-LjJ01ia6Pj0Z/elifycp9+T1bQs0eXNnIcEYKOlk0sGHLy88DPcBOh9oz1i+uWarZ4AjGsvSMaptpWe+yQNsjQ==` | `a77f64bedd8eaee8f9f601ea59300c62bf416e118d7e791200b31957d4a9c4a0` |
-| `marked.js` | `marked` | 18.1.1 | MIT | `lib/marked.umd.js` | `sha512-zEGgrtUG8crk+TrMacJSVABU4DYDDkS8uqgU3ohrn/2fW9C2AEfUrO3m6IhpIpQpl7YcVpiXXC9cSMWDANT3dg==` | `b82b9334406d8bdd16b6236c08de1cb65b2a859873ca9503d9cc0b292ca3c12a` |
 
 ## The Tiptap bundles
 
@@ -77,11 +76,11 @@ T=$(mktemp -d); C=~/dev/moodle-502
 cp $C/phpcs.xml $C/.eslintignore $C/.stylelintignore $T/
 docker run --rm -v $C:/app:ro -v $T/phpcs.xml:/app/phpcs.xml -v $T/.eslintignore:/app/.eslintignore \
     -v $T/.stylelintignore:/app/.stylelintignore -v "$PWD:/app/public/local/ivblocks" -w /app \
-    node:22-bookworm npx grunt amd --root=public/local/ivblocks --max-lint-warnings=15
+    node:22-bookworm npx grunt amd --root=public/local/ivblocks --max-lint-warnings=14
 ```
 
 On 4.5 the plugin path is `local/ivblocks` (no `public/`). Core's grunt of 4.5, 5.2 and 5.3 writes the same
-`amd/build`, byte for byte; each reports 15 warnings, every one "File ignored", and no error.
+`amd/build`, byte for byte; each reports 14 warnings, every one "File ignored", and no error.
 
 To add or upgrade a package: change `package.json` (an exact version), run `npm install --save-exact` in the
 same container to update the lockfile, add the export to `entry.js`, build, and paste `inventory.mjs`'s
@@ -179,18 +178,18 @@ sha512 of the tarball, which `npm ci` checks. All are under the bundle's locatio
 
 ## Rules
 
-- **One package, one file, unchanged** (the Editor.js files and `marked.js`). Moodle's babel plugin names only the first `define()` in a
+- **One package, one file, unchanged** (the Editor.js files). Moodle's babel plugin names only the first `define()` in a
   file, so packages cannot be concatenated, and an edited copy cannot be checked against the registry.
 - **Each build must end in `define(<factory>)` with no dependency list** (`tiptapmarkdown.js` is the one
   exception, below). `amd/src/fbmain.js` loads
   them lazily and reads the module value through `classOf()`, because Moodle's lazy AMD import hands
   back the factory's return value, not a namespace. Check a new package with
   `grep -o 'define\.amd?define([^)]*)' dist/*.umd.js` before adding it. A build that names itself
-  (`marked` calls `define("marked", f)`) is fine: Moodle's babel plugin replaces the name with
-  `local_ivblocks/libraries/<name>`. `marked` is not an Editor.js tool: `amd/src/markdown.js` reads its
-  `lexer()`, and after an upgrade the conversion checks of `docs/PLAN-markdown.md` run again, because
-  the mapping reads its token shapes.
-- **The grunt cap in `.github/workflows/ci.yml` equals the number of files here** (15: the 13 above and
+  is fine: Moodle's babel plugin replaces the name with `local_ivblocks/libraries/<name>`.
+- **The `marked` inside `tiptapmarkdown.js` is read directly**: `amd/src/editor/markdown.js` takes its `lexer()`
+  through `MarkdownManager`'s `instance` and maps the tokens itself, so after an upgrade of either package the
+  Markdown checks of the S5 harness run again, because the mapping reads its token shapes.
+- **The grunt cap in `.github/workflows/ci.yml` equals the number of files here** (14: the 12 above and
   the two Tiptap bundles). Core's grunt
   passes every `amd/src` file to ESLint by name, and ESLint answers "File ignored because of a
   matching ignore pattern" once per vendored file; `mdl ci` reads the same cap. Adding or removing a
@@ -203,9 +202,9 @@ sha512 of the tarball, which `npm ci` checks. All are under the bundle's locatio
 
 ```sh
 mkdir -p /tmp/ivblocks-vendor && cd /tmp/ivblocks-vendor
-npm pack --json @editorjs/editorjs@2.31.7 @editorjs/header@2.8.9 @editorjs/list@2.0.9 @editorjs/image@2.10.3 @editorjs/quote@2.7.6 @editorjs/delimiter@1.4.2 @editorjs/table@2.4.6 @editorjs/warning@1.4.1 @editorjs/embed@2.8.0 @editorjs/marker@1.4.0 @editorjs/inline-code@1.5.2 @editorjs/underline@1.2.1 marked@18.1.1 > pack.json
+npm pack --json @editorjs/editorjs@2.31.7 @editorjs/header@2.8.9 @editorjs/list@2.0.9 @editorjs/image@2.10.3 @editorjs/quote@2.7.6 @editorjs/delimiter@1.4.2 @editorjs/table@2.4.6 @editorjs/warning@1.4.1 @editorjs/embed@2.8.0 @editorjs/marker@1.4.0 @editorjs/inline-code@1.5.2 @editorjs/underline@1.2.1 > pack.json
 for f in *.tgz; do mkdir -p "${f%.tgz}" && tar -xzf "$f" -C "${f%.tgz}"; done
-# Copy each package/dist/*.umd.js (marked: package/lib/marked.umd.js) to amd/src/libraries/<name>.js, then:
+# Copy each package/dist/*.umd.js to amd/src/libraries/<name>.js, then:
 shasum -a 256 ~/dev/moodle-local_ivblocks/amd/src/libraries/*.js
 mdl grunt <stack> local/ivblocks
 ```

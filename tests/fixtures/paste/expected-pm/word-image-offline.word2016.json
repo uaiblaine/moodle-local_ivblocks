@@ -1,0 +1,58 @@
+{
+  "fixture": "word-image-offline.word2016",
+  "path": "word/image-offline.word2016.html",
+  "source": "word",
+  "html": "<p>This word contains some pictures:</p><img src=\"local-ivblocks-paste:0\"><img src=\"local-ivblocks-paste:1\">",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "This word contains some pictures:"
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "http://x/draftfile.php/5/user/draft/1/image-1.png",
+          "alt": null,
+          "title": null,
+          "width": null,
+          "height": null,
+          "caption": "",
+          "wide": false
+        }
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "http://x/draftfile.php/5/user/draft/1/image-2.png",
+          "alt": null,
+          "title": null,
+          "width": null,
+          "height": null,
+          "caption": "",
+          "wide": false
+        }
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        }
+      }
+    ]
+  },
+  "note": "",
+  "uploads": [
+    "image-1.png image/png 652",
+    "image-2.png image/png 651"
+  ]
+}

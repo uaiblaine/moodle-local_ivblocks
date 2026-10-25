@@ -75,7 +75,9 @@ classes/fbform.php          flexbook modal form: draft area, save, normalise
 classes/local/document.php  the document model: decode, normalise, encode, template context, pruning
 classes/local/embed.php     the embed allow-list (YouTube, Vimeo) and the player URL rebuilt from an id
 amd/src/fbmain.js           mounts Editor.js in the modal; image upload; submit hold
-amd/src/markdown.js         Markdown paste and import (mdconvert.js: tokens to blocks; mdshortcuts.js: typing)
+amd/src/editor/paste.js     every paste and the Markdown import, fitted to the caps (fit.js); officepaste.js, markdown.js
+amd/src/paste/              the editor-independent Office cleaner (office.js; filters.js ports Gutenberg, GPL)
+classes/local/migration.php the optional Editor.js -> ProseMirror conversion of cli/migrate.php (PLAN-v3 D3)
 amd/src/tools/              this plugin's own tools: accordion, reveal, flip card, the file picker launcher
 amd/src/libraries/          vendored Editor.js UMD builds and the Tiptap bundles (thirdpartylibs.xml, docs/VENDOR.md)
 amd/src/editor/schema.js    v3: the editor's schema-bearing extensions; vendor/tiptap/schema.mjs dumps them

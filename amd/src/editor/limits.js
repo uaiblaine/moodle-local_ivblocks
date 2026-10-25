@@ -16,7 +16,8 @@
 /**
  * The server's caps on blocks, applied in the editor so the author learns of one before the save cuts there.
  *
- * The caps are document::normalise()'s, passed in by the form (fbform::editor_context(), `data-limits`):
+ * The caps are document::normalise()'s, passed in by the form (fbform::editor_context(), `data-limits`); the table's
+ * and the lists' shape what a paste brings in (editor/fit.js), the others are held here:
  * - maxBlocks: blocks in the whole document, counted where they sit in the document, a container's body or a
  *   quote (document::MAX_BLOCKS); a list's and a table's own blocks belong to their list or table;
  * - containerBlocks: blocks in one body, quote, list item or table cell (document::CONTAINER_MAX_BLOCKS);
@@ -58,10 +59,11 @@ export const limitsKey = new PluginKey('ivLimits');
  */
 export const capsOf = (given) => {
     const caps = {};
-    ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'tableRows', 'tableColumns'].forEach((name) => {
-        const value = given ? Number(given[name]) : NaN;
-        caps[name] = Number.isInteger(value) && value > 0 ? value : Infinity;
-    });
+    ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'tableRows', 'tableColumns', 'listDepth', 'listItems']
+        .forEach((name) => {
+            const value = given ? Number(given[name]) : NaN;
+            caps[name] = Number.isInteger(value) && value > 0 ? value : Infinity;
+        });
     return caps;
 };
 

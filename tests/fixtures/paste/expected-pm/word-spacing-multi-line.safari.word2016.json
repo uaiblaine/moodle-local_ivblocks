@@ -1,0 +1,49 @@
+{
+  "fixture": "word-spacing-multi-line.safari.word2016",
+  "path": "word/spacing-multi-line.safari.word2016.html",
+  "source": "word",
+  "html": "<p>2Foo 3Bar4</p><p>03</p><p>21</p>",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "2Foo 3Bar4"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "03"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "21"
+          }
+        ]
+      }
+    ]
+  },
+  "note": "",
+  "uploads": []
+}

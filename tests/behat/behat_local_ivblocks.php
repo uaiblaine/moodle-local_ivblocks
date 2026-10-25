@@ -123,34 +123,33 @@ class behat_local_ivblocks extends behat_base {
     }
 
     /**
-     * Runs the paste converter (local_ivblocks/paste) over every fixture that has an expected output in
-     * tests/fixtures/paste/expected, and fails with the list of those whose source, clean HTML, blocks or notices
-     * differ.
+     * Runs the paste cleaner (local_ivblocks/editor/officepaste) in the browser over every fixture that has a tree in
+     * tests/fixtures/paste/expected-pm, and fails with the list of those whose source or clean HTML differ. The trees
+     * themselves are pinned by the S5 jsdom harness and, on the server, by tests/local/paste_fixtures_test.php.
      *
      * @Then /^the paste converter turns every fixture into its expected blocks$/
      */
     public function the_paste_converter_turns_every_fixture_into_its_expected_blocks(): void {
-        $this->execute_script("require(['local_ivblocks/paste'], function(paste) {
+        $this->execute_script("require(['local_ivblocks/editor/officepaste'], function(paste) {
             window.localIvblocksPaste = paste;
         });");
         $this->spin(function (): bool {
             return (bool) $this->evaluate_script('return Boolean(window.localIvblocksPaste);');
         });
-        $files = glob(self::FIXTURES . '/expected/*.json');
+        $files = glob(self::FIXTURES . '/expected-pm/*.json');
         if (!$files) {
-            throw new ExpectationException('There are no expected paste outputs.', $this->getSession());
+            throw new ExpectationException('There are no expected paste trees.', $this->getSession());
         }
         $failures = [];
         foreach ($files as $file) {
             $expected = json_decode(file_get_contents($file), true);
-            $data = $this->clipboard($expected['fixture']);
+            $data = $this->clipboard($expected['path']);
             $html = json_encode($data['text/html']);
             $rtf = json_encode($data['text/rtf'] ?? '');
             $actual = json_decode($this->evaluate_script("return JSON.stringify((function(paste, html, rtf) {
-                const result = paste.convert(html, {rtf: rtf});
-                return {source: paste.officeSource(html), html: result.clean, blocks: result.blocks, notices: result.notices};
+                return {source: paste.officeSource(html), html: paste.cleanForEditor(html, {rtf: rtf, uploads: true}).html};
             })(window.localIvblocksPaste, {$html}, {$rtf}));"), true);
-            foreach (['source', 'html', 'blocks', 'notices'] as $key) {
+            foreach (['source', 'html'] as $key) {
                 if ($actual[$key] !== $expected[$key]) {
                     $failures[] = $expected['fixture'] . ': ' . $key . ' is ' . json_encode($actual[$key]);
                 }

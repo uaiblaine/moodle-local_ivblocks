@@ -393,7 +393,7 @@ final class fbform_test extends \advanced_testcase {
         $config = $attribute('toolconfig');
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'highlights'],
+                'image', 'markdown', 'paste', 'highlights'],
             array_keys($config)
         );
         $this->assertSame(get_string('ed_toolbold', 'local_ivblocks'), $config['selection']['bold']);
@@ -421,6 +421,8 @@ final class fbform_test extends \advanced_testcase {
                 'containerBlocks' => document::CONTAINER_MAX_BLOCKS,
                 'accordionPanels' => document::ACCORDION_MAX_PANELS,
                 'flipcardRun' => document::FLIPCARD_RUN_MAX,
+                'listDepth' => document::LIST_MAX_DEPTH,
+                'listItems' => document::LIST_MAX_ITEMS,
             ],
             $limits,
             'The editor stops where normalise() cuts.'

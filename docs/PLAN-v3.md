@@ -164,6 +164,24 @@ Tiptap is headless, so the UI is ours, in plain JavaScript (no React, which 4.5 
 - **Caps on paste** (table size, list depth, block count) are applied in the editor as a courtesy; the
   server applies them again on save.
 
+S5 as built (2026-10-25):
+- **One cleaner, two adapters.** `amd/src/paste/` (office.js with Gutenberg's filters ported in filters.js, rtf.js,
+  styles.js, inline.js) stays editor-independent and now also reads Google Docs, strikethrough, subscript and
+  superscript; `editor/officepaste.js` moves headings one level down into 2–4 and gives the clipboard's images a
+  stand-in source; Tiptap's own parser reads the result (`transformPastedHTML`), and `editor/paste.js`'s
+  `handlePaste` uploads the images through fbmain's `uploadImage()` before the content lands where the caret was.
+  The Editor.js adapter (`paste.js`, `paste/blocks.js`, `paste/table.js`) and the vendored `marked.js` are gone.
+- **Markdown** is lexed by the `marked` inside the lazy `tiptapmarkdown.js` and mapped by `editor/markdown.js`, not by
+  `MarkdownManager.parse()`, which would make markup of HTML, a code block the schema lacks and external images.
+  `#` and `##` type or import a level 2 heading (PLAN-markdown D2's clamp). "Import Markdown" is in the "/" menu
+  and the full-screen toolbar.
+- **Caps on paste and import:** what fits goes in, in order, and a note says what was left out (`editor/fit.js`);
+  a paste is never refused whole unless nothing fits. A list deeper than three levels brings its items up, a list
+  over 200 items continues in another, a table over 50 rows splits with its heading row (PLAN-paste Q4), and
+  columns past 12 go.
+- **`cli/migrate.php`** (`classes/local/migration.php`): `--dry-run` or `--execute`, `--cmid`, `--courseid`; one
+  transaction per row.
+
 ## Stages
 
 | Stage | Content | Done when |

@@ -1,0 +1,19 @@
+{
+  "fixture": "word-image-alternative-text.safari.word2016",
+  "path": "word/image-alternative-text.safari.word2016.html",
+  "source": "word",
+  "html": "<img src=\"local-ivblocks-paste:0\" alt=\"Title: Hello world - Description: Macintosh HD:Users:dev:Desktop:phoca_thumb_l_sample-200x200.png\">",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        }
+      }
+    ]
+  },
+  "note": "Images skipped: 1.",
+  "uploads": []
+}

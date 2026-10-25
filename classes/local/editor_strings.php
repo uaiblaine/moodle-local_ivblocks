@@ -28,6 +28,12 @@ namespace local_ivblocks\local;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class editor_strings {
+    /** @var string Where the editor writes a note's number (amd/src/editor/paste.js noteOf()). */
+    public const COUNT = '{count}';
+
+    /** @var int The largest Markdown file the import reads, in bytes: amd/src/editor/markdown.js FILE_MAX, which must agree. */
+    public const MARKDOWN_FILE_MAX = 2097152;
+
     /**
      * Every text the editor shows, in the current language, by the part of the editor that shows it.
      *
@@ -42,6 +48,9 @@ class editor_strings {
      *   (amd/src/editor/limits.js), keyed by the cap's name in fbform::editor_limits(), its number in the text;
      * - full: the small toolbar shown at full screen (amd/src/editor/toolbar.js);
      * - nodes and image: the controls of our node views (amd/src/editor/nodes.js);
+     * - markdown: the Markdown import dialogue (amd/src/editor/markdown.js);
+     * - paste: the note on what a paste or an import left out or changed (amd/src/editor/paste.js NOTICES), each text
+     *   with `{count}` where the editor puts its number, and the server's caps in it;
      * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
      *   the value the mark stores and its name.
      *
@@ -75,6 +84,7 @@ class editor_strings {
                 'reveal' => self::str('ed_toolreveal'),
                 'flipcard' => self::str('ed_toolflipcard'),
                 'callout' => self::str('ed_toolwarning'),
+                'markdown' => self::str('ed_markdownimport'),
             ],
             'selection' => [
                 'label' => self::str('ed_formatting'),
@@ -145,6 +155,7 @@ class editor_strings {
                 'label' => self::str('ed_fulltoolbar'),
                 'undo' => self::str('ed_undo'),
                 'redo' => self::str('ed_redo'),
+                'markdown' => self::str('ed_markdownimport'),
             ],
             'nodes' => [
                 'delete' => self::str('ed_delete'),
@@ -179,6 +190,31 @@ class editor_strings {
                 'caption' => self::str('ed_imagecaption'),
                 'wide' => self::str('ed_imagestretch'),
                 'replace' => self::str('ed_imagereplace'),
+                'pending' => self::str('ed_imagepending'),
+            ],
+            'markdown' => [
+                'title' => self::str('ed_markdownimport'),
+                'text' => self::str('ed_markdowntext'),
+                'placeholder' => self::str('ed_markdownplaceholder'),
+                'file' => self::str('ed_markdownopen'),
+                'convert' => self::str('ed_markdownconvert'),
+                'cancel' => get_string('cancel'),
+                'empty' => self::str('ed_markdownempty'),
+                'fileError' => self::str('ed_markdownfileerror'),
+                'fileTooLarge' => get_string('ed_markdownfiletoolarge', 'local_ivblocks', display_size(self::MARKDOWN_FILE_MAX)),
+            ],
+            'paste' => [
+                'imagesSkipped' => get_string('ed_pasteimagesskipped', 'local_ivblocks', self::COUNT),
+                'imagesPending' => get_string('ed_pasteimagespending', 'local_ivblocks', self::COUNT),
+                'blocksDropped' => get_string('ed_pasteblocksdropped', 'local_ivblocks', self::COUNT),
+                'columnsDropped' => get_string(
+                    'ed_pastecolumnsdropped',
+                    'local_ivblocks',
+                    (object) ['count' => self::COUNT, 'max' => document::TABLE_MAX_COLS]
+                ),
+                'tablesSplit' => get_string('ed_pastetablesplit', 'local_ivblocks', document::TABLE_MAX_ROWS),
+                'listsSplit' => get_string('ed_pastelistsplit', 'local_ivblocks', document::LIST_MAX_ITEMS),
+                'listsFlattened' => get_string('ed_pastelistflattened', 'local_ivblocks', document::LIST_MAX_DEPTH),
             ],
             'highlights' => $highlights,
         ];

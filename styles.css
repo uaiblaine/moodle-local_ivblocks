@@ -278,6 +278,27 @@
     color: var(--local-ivblocks-ed-danger);
 }
 
+/* The Markdown import dialogue (amd/src/editor/markdown.js): wider than a one-field popover. */
+.local-ivblocks-editor .local-ivblocks-ed-mddialog {
+    width: 32rem;
+    max-width: calc(100% - 1rem);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-dialogtitle {
+    font-weight: 600;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-labelled.local-ivblocks-ed-stacked {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mddialog textarea {
+    resize: vertical;
+}
+
 /* The block handles beside the block under the pointer: "+" and the grip. */
 .local-ivblocks-editor .local-ivblocks-ed-handles {
     display: flex;
@@ -524,6 +545,21 @@
 
 /* A flip card's front image is described by the front text when there is one (nodes.js). */
 .local-ivblocks-editor .local-ivblocks-ed-flipcard.local-ivblocks-ed-fronttext .local-ivblocks-ed-alt {
+    display: none;
+}
+
+/* An image without a file yet (a Markdown image): the place and the two ways to give it one. */
+.local-ivblocks-editor .local-ivblocks-ed-pendingimage {
+    padding: 1rem;
+    margin-bottom: 0.5rem;
+    color: var(--local-ivblocks-ed-fg);
+    background-color: var(--local-ivblocks-ed-hover);
+    border: 1px dashed var(--local-ivblocks-ed-border);
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-pendingimage[hidden],
+.local-ivblocks-editor .local-ivblocks-ed-image img[hidden] {
     display: none;
 }
 

@@ -1,0 +1,37 @@
+{
+  "fixture": "word-page-break.word2016",
+  "path": "word/page-break.word2016.html",
+  "source": "word",
+  "html": "<p>foo</p><p>bar</p>",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "foo"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "bar"
+          }
+        ]
+      }
+    ]
+  },
+  "note": "",
+  "uploads": []
+}

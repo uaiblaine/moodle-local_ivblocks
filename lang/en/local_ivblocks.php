@@ -24,6 +24,35 @@
 
 $string['blockscontent'] = 'Block editor';
 $string['blocksdescription'] = 'Content written in a block editor: text, images, tables, videos, accordions, reveals and flip cards.';
+$string['cli_migratebadfilter'] = '--{$a} takes a course module or course id: a whole number.';
+$string['cli_migratebothmodes'] = 'Choose one of --dry-run and --execute.';
+$string['cli_migrateempty'] = 'Interaction {$a->id} (course module {$a->cmid}): nothing of its {$a->before} blocks survives the conversion; left as it was.';
+$string['cli_migratefailed'] = 'Interaction {$a->id} (course module {$a->cmid}): FAILED and left as it was: {$a->error}';
+$string['cli_migrateheadingdryrun'] = 'Block editor documents: dry run, nothing is changed (use --execute to convert)';
+$string['cli_migrateheadingexecute'] = 'Block editor documents: converting';
+$string['cli_migratehelp'] = 'Convert every stored Editor.js document of the block editor content type to the current format.
+
+This is optional: a stored Editor.js document is converted whenever it is read, and saved in the current format the
+next time it is edited. Run this to convert them all at once. Each document goes through the same conversion and
+checks as a save: an image whose file is not in the interaction\'s own area is dropped, and files the converted
+document no longer uses are deleted. Documents already converted are skipped, so a second run changes nothing. Each
+document is converted on its own: one that fails is left as it was, reported, and the others go on.
+
+Options:
+  -h, --help      Show this help.
+  --dry-run       Report what would be converted, and change nothing.
+  --execute       Convert.
+  --cmid=ID       Only the interactions of this course module.
+  --courseid=ID   Only the interactions of this course.
+
+Exactly one of --dry-run and --execute is required. The exit status is 1 when a document failed, 0 otherwise.
+
+Example:
+  php local/ivblocks/cli/migrate.php --dry-run --courseid=2';
+$string['cli_migratenocontext'] = 'its course module has no context, so its images cannot be checked';
+$string['cli_migraterow'] = 'Interaction {$a->id} (course module {$a->cmid}): {$a->before} Editor.js blocks, {$a->after} blocks after; images kept {$a->kept}, dropped {$a->dropped}; unused files deleted {$a->pruned}.';
+$string['cli_migratesummary'] = 'Interactions read: {$a->rows}. Converted: {$a->converted}. Already converted: {$a->skipped}. Left as they were: {$a->empty} with nothing to keep, {$a->unreadable} unreadable, {$a->failed} failed. Images kept: {$a->imageskept}, dropped: {$a->imagesdropped}. Unused files deleted: {$a->pruned}.';
+$string['cli_migrateunreadable'] = 'Interaction {$a->id} (course module {$a->cmid}): its content is not a document; left as it was.';
 $string['content'] = 'Content';
 $string['contenterror'] = 'The stored content does not fit the editor, so it was not opened. Close this form without saving to keep the content as it is.';
 $string['ed_accordionaddpanel'] = 'Add panel';
@@ -63,6 +92,7 @@ $string['ed_highlightyellow'] = 'Yellow';
 $string['ed_imagealt'] = 'Alternative text';
 $string['ed_imagealthelp'] = 'Describe the image for someone who cannot see it. When this is empty, the caption is used.';
 $string['ed_imagecaption'] = 'Caption';
+$string['ed_imagepending'] = 'This image has no file yet. Choose one; an image without a file is not saved.';
 $string['ed_imagereplace'] = 'Replace image';
 $string['ed_imagestretch'] = 'Stretch image';
 $string['ed_imageupload'] = 'Upload an image';
@@ -76,12 +106,24 @@ $string['ed_linkinvalid'] = 'Use a web address (http or https), an email link (m
 $string['ed_linkremove'] = 'Remove link';
 $string['ed_linkurl'] = 'Link address';
 $string['ed_markdownconvert'] = 'Convert to blocks';
+$string['ed_markdownempty'] = 'There is no Markdown to import: type or paste it, or open a file.';
+$string['ed_markdownfileerror'] = 'The file could not be read as text.';
+$string['ed_markdownfiletoolarge'] = 'The file is larger than {$a}. Import a shorter document, or paste it in parts.';
+$string['ed_markdownimport'] = 'Import Markdown';
 $string['ed_markdownopen'] = 'Open a Markdown file';
 $string['ed_markdownplaceholder'] = 'Paste or type Markdown here';
+$string['ed_markdowntext'] = 'Markdown text';
 $string['ed_more'] = 'More';
 $string['ed_movedown'] = 'Move down';
 $string['ed_moveup'] = 'Move up';
 $string['ed_nothingfound'] = 'Nothing found';
+$string['ed_pasteblocksdropped'] = 'Blocks left out because the document, or the block they went into, is full: {$a}.';
+$string['ed_pastecolumnsdropped'] = 'A table holds at most {$a->max} columns: the last {$a->count} columns were left out.';
+$string['ed_pasteimagespending'] = 'Images are not imported from Markdown. Images found: {$a}; choose a file for each, or it is not saved.';
+$string['ed_pasteimagesskipped'] = 'Images that could not be copied from the pasted content: {$a}. Add them from the "/" menu.';
+$string['ed_pastelistflattened'] = 'Lists nest at most {$a} levels deep: deeper items were moved up to the last level.';
+$string['ed_pastelistsplit'] = 'A list holds at most {$a} items: a longer list continues in another list.';
+$string['ed_pastetablesplit'] = 'A table holds at most {$a} rows: a longer table was split into several, each with its heading row.';
 $string['ed_redo'] = 'Redo';
 $string['ed_revealbody'] = 'Hidden answer';
 $string['ed_reveallabel'] = 'Button label';
@@ -112,7 +154,6 @@ $string['ed_toolimage'] = 'Image';
 $string['ed_toolinlinecode'] = 'Inline code';
 $string['ed_toolitalic'] = 'Italic';
 $string['ed_toollink'] = 'Link';
-$string['ed_toolmarkdown'] = 'Markdown';
 $string['ed_toolmarker'] = 'Highlight';
 $string['ed_toolmoodleimage'] = 'Image from Moodle files';
 $string['ed_toolorderedlist'] = 'Numbered list';
@@ -133,14 +174,7 @@ $string['fullscreenexit'] = 'Exit full screen';
 $string['imagetypeunsupported'] = 'This site cannot keep {$a->type} images. Use one of these types: {$a->allowed}.';
 $string['imageuploadfailed'] = 'The image could not be uploaded: {$a}';
 $string['insertfailed'] = 'The content could not be inserted here.';
-$string['markdowncut'] = 'Part of the Markdown was left out: a document keeps at most 500 blocks, a list level 200 items and a table 50 rows by 12 columns.';
-$string['markdownfileerror'] = 'The file could not be read as text.';
-$string['markdownimages'] = 'Images are not imported from Markdown. Images found: {$a}; each one is now a button to choose its file from Moodle files.';
 $string['nokeptblocks'] = 'None of the blocks could be kept: an image whose file is missing, or a block with no content, is dropped.';
-$string['pasteblocksdropped'] = 'The pasted content was cut short: a document holds at most 500 blocks, and {$a} more would not fit.';
-$string['pastecolumnsdropped'] = 'A pasted table had more columns than a table can hold (12); the last {$a} were left out.';
-$string['pasteimagesskipped'] = 'Images that could not be copied from the pasted content: {$a}. Add them with the image button.';
-$string['pastetablesplit'] = 'A pasted table had more than 50 rows, so it was split into several tables, each with its heading row.';
 $string['placeholder'] = 'Type / for blocks';
 $string['pluginname'] = 'Block editor content type';
 $string['privacy:metadata'] = 'The block editor content type stores no personal data; documents are kept with the Flexbook interaction.';

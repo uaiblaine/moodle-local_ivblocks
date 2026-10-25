@@ -27,7 +27,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import {
-    StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit, Node, mergeAttributes,
+    StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit, Node, mergeAttributes, textblockTypeInputRule,
 } from 'local_ivblocks/libraries/tiptap';
 
 /**
@@ -151,8 +151,11 @@ const ownNodes = () => [
  * StarterKit's code block is off (D2 has none), and so is its document, which ownNodes() replaces with one
  * that admits the containers. Headings are levels 2 to 4, and a heading made without a level is a level 2
  * one, as the server stores any level outside 2 to 4 (document::HEADER_LEVELS); text alignment applies to
- * paragraphs and headings. A link renders with rel="noopener" and no target, as the learner page draws
- * it. Details, which the bundle carries, is not here: the accordion and the reveal are our own nodes.
+ * paragraphs and headings. Typing `#` to `######` and a space at a line's start makes a heading as the Markdown
+ * import maps one (editor/markdown.js headingLevel(), PLAN-markdown.md D2): `#` and `##` level 2, `###` level 3,
+ * deeper level 4; Heading's own rules start at its lowest level, so `# ` would make nothing. A link renders with
+ * rel="noopener" and no target, as the learner page draws it. Details, which the bundle carries, is not here: the
+ * accordion and the reveal are our own nodes.
  *
  * @returns {Array} Tiptap extensions.
  */
@@ -170,6 +173,13 @@ export const extensions = () => [
             return this.parent().map((extension) => (extension.name !== 'heading' ? extension : extension.extend({
                 addAttributes() {
                     return {...this.parent(), level: {'default': 2, rendered: false}};
+                },
+                addInputRules() {
+                    return [textblockTypeInputRule({
+                        find: /^(#{1,6})\s$/,
+                        type: this.type,
+                        getAttributes: (match) => ({level: Math.min(4, Math.max(2, match[1].length))}),
+                    })];
                 },
             })));
         },

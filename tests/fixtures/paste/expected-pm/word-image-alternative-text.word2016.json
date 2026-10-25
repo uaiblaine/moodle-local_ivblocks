@@ -1,0 +1,19 @@
+{
+  "fixture": "word-image-alternative-text.word2016",
+  "path": "word/image-alternative-text.word2016.html",
+  "source": "word",
+  "html": "",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        }
+      }
+    ]
+  },
+  "note": "Images skipped: 1.",
+  "uploads": []
+}

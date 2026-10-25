@@ -1,0 +1,25 @@
+{
+  "fixture": "gdocs-bold-wrapper.chrome",
+  "path": "gdocs/bold-wrapper.chrome.html",
+  "source": "gdocs",
+  "html": "<p>Hello world</p>",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello world"
+          }
+        ]
+      }
+    ]
+  },
+  "note": "",
+  "uploads": []
+}

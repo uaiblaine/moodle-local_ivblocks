@@ -47,13 +47,13 @@ final class editor_strings_test extends \advanced_testcase {
         $config = editor_strings::tool_config();
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'highlights'],
+                'image', 'markdown', 'paste', 'highlights'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout',
+            'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout', 'markdown',
         ], array_keys($config['slash']));
         $this->assertSame([
             'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'link', 'subscript',
@@ -71,13 +71,22 @@ final class editor_strings_test extends \advanced_testcase {
         ], array_keys($config['table']));
         // The keys are the cap names of fbform::editor_limits(), which amd/src/editor/limits.js reads.
         $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun'], array_keys($config['limits']));
-        $this->assertSame(['label', 'undo', 'redo'], array_keys($config['full']));
+        $this->assertSame(['label', 'undo', 'redo', 'markdown'], array_keys($config['full']));
         $this->assertSame([
             'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
             'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
             'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed',
         ], array_keys($config['nodes']));
-        $this->assertSame(['image', 'alt', 'caption', 'wide', 'replace'], array_keys($config['image']));
+        $this->assertSame(['image', 'alt', 'caption', 'wide', 'replace', 'pending'], array_keys($config['image']));
+        $this->assertSame(
+            ['title', 'text', 'placeholder', 'file', 'convert', 'cancel', 'empty', 'fileError', 'fileTooLarge'],
+            array_keys($config['markdown'])
+        );
+        // The keys are amd/src/editor/paste.js NOTICES, in its order.
+        $this->assertSame(
+            ['imagesSkipped', 'imagesPending', 'blocksDropped', 'columnsDropped', 'tablesSplit', 'listsSplit', 'listsFlattened'],
+            array_keys($config['paste'])
+        );
 
         $texts = 0;
         array_walk_recursive($config, function ($value) use (&$texts) {
@@ -109,6 +118,15 @@ final class editor_strings_test extends \advanced_testcase {
             $config['limits']['flipcardRun']
         );
         $this->assertStringContainsString((string) document::FLIPCARD_RUN_MAX, $config['limits']['flipcardRun']);
+        // A note's number is written by the editor where the text says {count}; the caps are the server's.
+        foreach (['imagesSkipped', 'imagesPending', 'blocksDropped', 'columnsDropped'] as $key) {
+            $this->assertStringContainsString(editor_strings::COUNT, $config['paste'][$key], $key);
+        }
+        $this->assertStringContainsString((string) document::TABLE_MAX_COLS, $config['paste']['columnsDropped']);
+        $this->assertStringContainsString((string) document::TABLE_MAX_ROWS, $config['paste']['tablesSplit']);
+        $this->assertStringContainsString((string) document::LIST_MAX_ITEMS, $config['paste']['listsSplit']);
+        $this->assertStringContainsString((string) document::LIST_MAX_DEPTH, $config['paste']['listsFlattened']);
+        $this->assertStringContainsString(display_size(editor_strings::MARKDOWN_FILE_MAX), $config['markdown']['fileTooLarge']);
         $this->assertSame(get_string('ed_front', 'local_ivblocks'), $config['nodes']['front']);
         $this->assertSame(get_string('ed_back', 'local_ivblocks'), $config['nodes']['back']);
     }
@@ -144,7 +162,12 @@ final class editor_strings_test extends \advanced_testcase {
         preg_match_all("~self::str\\('([a-z0-9_]+)'\\)~", $source, $matches);
         $ids = array_merge($matches[1], ['contenterror', 'insertfailed', 'imagetypeunsupported', 'imageuploadfailed',
             'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns',
-            'ed_limitblocks', 'ed_limitcontainer', 'ed_limitpanels', 'ed_limitflipcards']);
+            'ed_limitblocks', 'ed_limitcontainer', 'ed_limitpanels', 'ed_limitflipcards', 'ed_markdownfiletoolarge',
+            'ed_pasteimagesskipped', 'ed_pasteimagespending', 'ed_pasteblocksdropped', 'ed_pastecolumnsdropped',
+            'ed_pastetablesplit', 'ed_pastelistsplit', 'ed_pastelistflattened', 'cli_migratehelp', 'cli_migratebadfilter',
+            'cli_migratebothmodes', 'cli_migrateempty', 'cli_migratefailed', 'cli_migrateheadingdryrun',
+            'cli_migrateheadingexecute', 'cli_migratenocontext', 'cli_migraterow', 'cli_migratesummary',
+            'cli_migrateunreadable']);
         $this->assertGreaterThan(80, count(array_unique($matches[1])));
         $this->assertArrayNotHasKey('ed_toolheading', $en, 'The string of the stage S2 toolbar went with it.');
         foreach (array_unique($ids) as $id) {

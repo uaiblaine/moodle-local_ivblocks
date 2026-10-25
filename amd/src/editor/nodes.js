@@ -447,6 +447,9 @@ const addPanel = (editor, pos) => {
  * A flip card's front image has neither caption nor wide switch: the card draws it at its own size, and its
  * alternative text is the card's front text, so its own field shows only on a card without one (styles.css).
  *
+ * An image without a source is a place waiting for a file: where a Markdown image stood (editor/markdown.js). It
+ * shows why, and the two ways to give it a file, Moodle files first; one left without a file is not saved.
+ *
  * @param {Object} node The image node.
  * @param {Function} getPos The position getter.
  * @param {Object} editor The editor.
@@ -503,10 +506,29 @@ const imageView = (node, getPos, editor, s, chooseImage) => {
     if (!front) {
         bar.append(labelled(s.caption, caption));
     }
-    dom.append(tools, img, bar);
+    // The place of an image without a file, with the two ways to give it one.
+    const pending = document.createElement('div');
+    pending.className = 'local-ivblocks-ed-pendingimage';
+    pending.contentEditable = 'false';
+    const hint = document.createElement('p');
+    hint.textContent = s.pending || '';
+    const choices = document.createElement('div');
+    choices.className = 'local-ivblocks-ed-popover-buttons';
+    choices.append(button(s.moodleImage, () => swap('moodle'), 'btn btn-sm btn-primary'),
+        button(s.imageUpload, () => swap('upload'), 'btn btn-sm btn-secondary'));
+    pending.append(hint, choices);
+    dom.append(tools, pending, img, bar);
     let current = node;
     const refresh = (updated) => {
-        img.src = updated.attrs.src || '';
+        const waiting = !updated.attrs.src;
+        dom.classList.toggle('local-ivblocks-ed-waiting', waiting);
+        pending.hidden = !waiting;
+        img.hidden = waiting;
+        if (waiting) {
+            img.removeAttribute('src');
+        } else {
+            img.src = updated.attrs.src;
+        }
         img.alt = updated.attrs.alt || '';
         alt.value = alt.value === updated.attrs.alt ? alt.value : (updated.attrs.alt || '');
         caption.value = caption.value === updated.attrs.caption ? caption.value : (updated.attrs.caption || '');
@@ -524,7 +546,8 @@ const imageView = (node, getPos, editor, s, chooseImage) => {
             refresh(updated);
             return true;
         },
-        stopEvent: (event) => event.type !== 'mousemove' && (bar.contains(event.target) || tools.contains(event.target)),
+        stopEvent: (event) => event.type !== 'mousemove'
+            && (bar.contains(event.target) || tools.contains(event.target) || pending.contains(event.target)),
         ignoreMutation: () => true,
     };
 };

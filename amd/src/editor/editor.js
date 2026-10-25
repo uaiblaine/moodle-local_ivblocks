@@ -18,7 +18,8 @@
  * image upload by paste, drop and dialogue, and the interface of docs/PLAN-v3.md D6: the "/" menu, the
  * selection and table toolbars, the block handles, the keyboard move, and a small toolbar at full screen.
  *
- * The server's block caps are held by editor/limits.js, with the numbers the form passes.
+ * The server's block caps are held by editor/limits.js, with the numbers the form passes. Pastes from Word, Excel and
+ * Google Docs, Markdown pasted or imported, and every other paste go through editor/paste.js, fitted to those caps.
  *
  * Framework-free and without core imports: what needs Moodle (the upload endpoint, the toasts, the strings)
  * comes in as options from local_ivblocks/fbmain, which loads this module only when the edit form opens, so a
@@ -41,6 +42,8 @@ import {tableToolbar} from 'local_ivblocks/editor/tablebar';
 import {blockHandles} from 'local_ivblocks/editor/handles';
 import {videoFromLink} from 'local_ivblocks/editor/embed';
 import {popover} from 'local_ivblocks/editor/ui';
+import {pasteHandler} from 'local_ivblocks/editor/paste';
+import {askMarkdown} from 'local_ivblocks/editor/markdown';
 
 /** @type {Object} The document of a new item: one empty paragraph, since a document holds one block at least. */
 export const EMPTY_DOCUMENT = {type: 'doc', content: [{type: 'paragraph'}]};
@@ -67,6 +70,8 @@ let serial = 0;
  *     upload: (File) => Promise of the draft URL, or null when the upload failed and the author was told;
  *     pickMoodle: () => Promise of the draft URL of a file chosen in core's file picker, or null;
  *     notify: (text) => void, which shows a short message (a toast), for a change refused at a cap;
+ *     inform: (text) => void, which shows a note that stays until closed, for what a paste or an import left out
+ *         (notify when absent);
  *     onContentError: (error, created) => void.
  * @returns {Object} {editor, settled: () => a promise that resolves when no upload is running}.
  */
@@ -189,6 +194,33 @@ export const mount = (holder, options) => {
         }).then((result) => (result ? videoFromLink(result.value) : null));
     };
 
+    const paste = pasteHandler({
+        strings: strings.paste || {},
+        upload: options.upload,
+        track,
+        inform: options.inform || options.notify,
+        refuse,
+        caps,
+    });
+
+    /**
+     * Ask for Markdown in the import dialogue, under the caret or under the control that opened it, and insert it.
+     *
+     * @param {HTMLElement|undefined} control The button that opened it, or undefined for the caret (the "/" menu).
+     * @returns {Promise<void>}
+     */
+    const importMarkdown = (control) => {
+        const {from, to} = editor.state.selection;
+        const reference = control || rangeReference(editor.view, from, to);
+        return askMarkdown(holder, reference, strings.markdown || {}).then((text) => {
+            if (text === null) {
+                editor.commands.focus();
+                return null;
+            }
+            return paste.insertMarkdown(text);
+        }).catch(() => null);
+    };
+
     const selection = selectionToolbar(() => editor, holder, strings);
     const table = tableToolbar(() => editor, strings.table, caps);
     const handles = blockHandles(holder, strings);
@@ -224,7 +256,8 @@ export const mount = (holder, options) => {
                 },
                 onDrop: (instance, files, pos) => insertFiles(files, pos),
             }),
-            slashMenu({host: holder, strings: strings.slash || {}, actions: {chooseImage, askVideo}, refuse}),
+            paste.extension,
+            slashMenu({host: holder, strings: strings.slash || {}, actions: {chooseImage, askVideo, importMarkdown}, refuse}),
             selection.extension,
             table.extension,
             handles.extension,
@@ -255,7 +288,7 @@ export const mount = (holder, options) => {
     };
     editor.on('transaction', refresh);
     refresh();
-    createFullToolbar(editor, fullbar, strings.full);
+    createFullToolbar(editor, fullbar, strings.full, importMarkdown);
     escapeGuard(holder);
     toolbarKeys(holder, editor, () => [
         selection.element,

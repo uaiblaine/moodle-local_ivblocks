@@ -23,10 +23,10 @@
  *
  * - blocks: `h1`–`h6` (Word's Title is `h1`), `p`, `ul`, `ol` (`type`, `start`), `li`, `blockquote` of `p`,
  *   `table` with `thead`/`tbody`, `tr`, `th`, `td` (`colspan`, `rowspan`), `hr`, `img` (`src`, `alt`);
- * - inline: `b`, `i`, `u`, `mark`, `a` (`href`, web or mail only), `br`.
+ * - inline: `b`, `i`, `u`, `s`, `sub`, `sup`, `mark`, `a` (`href`, web or mail only), `br`.
  *
  * Headings keep Word's levels, lists their full depth and tables their merged cells: limits and level
- * shifts belong to the editor that receives the HTML (local_ivblocks/paste/blocks for Editor.js). See
+ * shifts belong to the editor that receives the HTML (local_ivblocks/editor/officepaste for this plugin's). See
  * docs/PLAN-paste.md, D13.
  *
  * @module     local_ivblocks/paste/office
@@ -40,13 +40,17 @@ import {commentRemover, deepFilter, headRemover, headingMarker, imageCorrector, 
 import {rtfPictures} from 'local_ivblocks/paste/rtf';
 
 /**
- * Where pasted HTML comes from: 'excel', 'word' (Word on Windows, the Mac or the web), or null for
- * anything else, which is left to the editor (D2).
+ * Where pasted HTML comes from: 'excel', 'word' (Word on Windows, the Mac or the web), 'gdocs' (Google Docs,
+ * whose bold wrapper and lists inside lists need the same cleaning), or null for anything else, which is left
+ * to the editor (D2).
  *
  * @param {string} html The clipboard's text/html.
  * @returns {string|null}
  */
 export const officeSource = (html) => {
+    if (/id=["']?docs-internal-guid-/.test(html)) {
+        return 'gdocs';
+    }
     if (/urn:schemas-microsoft-com:office:excel|<meta[^>]+content=["']?Excel\.Sheet/i.test(html)) {
         return 'excel';
     }
@@ -125,17 +129,29 @@ const listHtml = (list, context) => {
         open += /^[1aAiI]$/.test(type) ? attribute('type', type) : '';
         open += start > 1 ? attribute('start', String(start)) : '';
     }
-    const items = Array.from(list.children).map((child) => {
+    const items = [];
+    Array.from(list.children).forEach((child) => {
         if (child.localName === 'ul' || child.localName === 'ol') {
-            // A list right inside a list (Google Docs writes them so) is a list of its own item.
-            return `<li>${listHtml(child, context)}</li>`;
+            // A list right inside a list (Google Docs writes them so) belongs to the item before it, or to an
+            // item of its own when it comes first.
+            const html = listHtml(child, context);
+            if (items.length) {
+                items[items.length - 1].nested += html;
+            } else {
+                items.push({text: '', nested: html});
+            }
+            return;
         }
         const nested = Array.from(child.children).filter((element) => element.localName === 'ul' || element.localName === 'ol');
         nested.forEach((element) => element.remove());
-        const text = inlineHtml(inlineParts(child, context));
-        return `<li>${text}${nested.map((element) => listHtml(element, context)).join('')}</li>`;
-    }).filter((item) => item !== '<li></li>');
-    return items.length ? `<${open}>${items.join('')}</${list.localName}>` : '';
+        items.push({
+            text: inlineHtml(inlineParts(child, context)),
+            nested: nested.map((element) => listHtml(element, context)).join(''),
+        });
+    });
+    const html = items.filter((item) => item.text !== '' || item.nested !== '')
+        .map((item) => `<li>${item.text}${item.nested}</li>`);
+    return html.length ? `<${open}>${html.join('')}</${list.localName}>` : '';
 };
 
 /**
@@ -292,7 +308,6 @@ export const cleanOffice = (html, options = {}) => {
         // already expresses, so they are not read as inline formatting.
         classes: officeSource(html) === 'excel' ? sheets.classes : {},
         lists: sheets.lists,
-        dialect: 'html',
         pictures: options.rtf ? rtfPictures(options.rtf) : [],
         fileIndex: 0,
         notices: {imagesSkipped: 0},

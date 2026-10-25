@@ -17,14 +17,14 @@
 namespace local_ivblocks\local;
 
 /**
- * The server keeps what the Editor.js line's paste converter produced, through the migration.
+ * The server keeps what the editor's paste makes of each Word, Excel and Google Docs fixture.
  *
- * tests/fixtures/paste/expected/ holds the blocks amd/src/paste/convert.js makes of each Word and Excel
- * fixture (tests/behat/paste.feature checks the converter against them). Until the Tiptap editor's paste
- * replaces it (PLAN-v3, S5), the client still posts these blocks, so each set must come through
- * document::decode() and normalise() whole: one node per block, the same text, the same list nesting and
- * numbering, the same table cells and heading row. Image blocks are left out: they are stored only with a
- * file in the item's own area, which document_test covers.
+ * tests/fixtures/paste/expected-pm/ holds the ProseMirror document the Tiptap editor builds from each clipboard
+ * fixture (amd/src/editor/paste.js, generated and checked by the S5 jsdom harness). Each must come through
+ * document::normalise() whole: the same blocks, text, marks, heading levels, list nesting and start numbers, table
+ * cells, heading rows and spans. Images are left out: they are stored only with a file in the item's own area, which
+ * document_test covers (two fixtures hold nothing but an image, so they store nothing). So is the editor's empty
+ * last line, which normalise() drops as it drops any empty paragraph where blocks are counted.
  *
  * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
  * stays in this docblock.
@@ -35,122 +35,110 @@ namespace local_ivblocks\local;
  * @covers     \local_ivblocks\local\document
  */
 final class paste_fixtures_test extends \advanced_testcase {
+    /** @var string[] Where an empty paragraph is dropped by normalise(): the places it counts blocks. */
+    private const COUNTED = ['doc', 'ivBody', 'blockquote'];
+
     /**
-     * The expected converter outputs, one case per fixture.
+     * The editor's trees, one case per fixture.
      *
      * @return array
      */
     public static function expected_provider(): array {
         $cases = [];
-        foreach (glob(__DIR__ . '/../fixtures/paste/expected/*.json') as $file) {
+        foreach (glob(__DIR__ . '/../fixtures/paste/expected-pm/*.json') as $file) {
             $cases[basename($file, '.json')] = [$file];
         }
         return $cases;
     }
 
     /**
-     * Text in one spelling: tags gone, entities decoded, a line break and any run of HTML whitespace one space.
+     * A tree as the test compares it: node types, the attributes the server keeps (heading level, list start, cell
+     * spans), and text runs with their mark types and link targets.
      *
-     * @param string $html Inline HTML, or text.
-     * @return string
-     */
-    private static function canonical(string $html): string {
-        $text = html_entity_decode(strip_tags(preg_replace('~<br\s*/?>~i', ' ', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        return trim(preg_replace('~[ \t\n\r\f]+~', ' ', $text));
-    }
-
-    /**
-     * The text of a normalised textblock, a hard break as a space.
-     *
-     * @param array $node A paragraph or heading.
-     * @return string
-     */
-    private static function text(array $node): string {
-        return self::canonical(implode('', array_map(
-            fn(array $child): string => $child['type'] === 'hardBreak' ? ' ' : htmlspecialchars($child['text']),
-            $node['content'] ?? []
-        )));
-    }
-
-    /**
-     * Editor.js list items as a tree of texts.
-     *
-     * @param array $items Items.
+     * @param array $node A node.
      * @return array
      */
-    private static function editorjs_items(array $items): array {
-        return array_map(
-            fn(array $item): array => [self::canonical($item['content']), self::editorjs_items($item['items'])],
-            $items
-        );
-    }
-
-    /**
-     * ProseMirror list items as a tree of texts.
-     *
-     * @param array $list A normalised list.
-     * @return array
-     */
-    private static function items(array $list): array {
-        return array_map(function (array $item): array {
-            $nested = $item['content'][1] ?? null;
-            return [self::text($item['content'][0]), $nested === null ? [] : self::items($nested)];
-        }, $list['content']);
-    }
-
-    /**
-     * Every converter output survives the migration and normalise() with its blocks, text, lists and tables.
-     *
-     * @dataProvider expected_provider
-     * @param string $file The expected output file.
-     */
-    public function test_converter_output_survives_normalise(string $file): void {
-        $expected = json_decode(file_get_contents($file), true);
-        $blocks = array_values(array_filter($expected['blocks'], fn(array $block): bool => $block['type'] !== 'image'));
-        $stored = document::normalise(document::decode(json_encode(['time' => 1, 'version' => '2.31.7', 'blocks' => $blocks])));
-        $this->assertSame($stored, document::normalise($stored), $expected['fixture']);
-
-        $types = ['paragraph' => 'paragraph', 'header' => 'heading', 'table' => 'table', 'quote' => 'blockquote',
-            'delimiter' => 'horizontalRule'];
-        $this->assertCount(count($blocks), $stored['content'], $expected['fixture']);
-        foreach ($blocks as $i => $block) {
-            $node = $stored['content'][$i];
-            $data = $block['data'];
-            $label = $expected['fixture'] . ', block ' . $i;
-            if ($block['type'] === 'list') {
-                $ordered = $data['style'] === 'ordered';
-                $this->assertSame($ordered ? 'orderedList' : 'bulletList', $node['type'], $label);
-                $start = $ordered ? (int) ($data['meta']['start'] ?? 1) : 1;
-                $this->assertSame($start > 1 ? ['start' => $start] : null, $node['attrs'] ?? null, $label);
-                $this->assertSame(self::editorjs_items($data['items']), self::items($node), $label);
-                continue;
-            }
-            $this->assertSame($types[$block['type']], $node['type'], $label);
-            switch ($block['type']) {
-                case 'paragraph':
-                    $this->assertSame(self::canonical($data['text']), self::text($node), $label);
-                    break;
-                case 'header':
-                    $this->assertSame(max(2, min(4, (int) $data['level'])), $node['attrs']['level'], $label);
-                    $this->assertSame(self::canonical($data['text']), self::text($node), $label);
-                    break;
-                case 'quote':
-                    $this->assertSame(self::canonical($data['text']), self::text($node['content'][0]), $label);
-                    break;
-                case 'table':
-                    $cells = array_map(fn(array $row): array => array_map(
-                        fn(array $cell): string => self::text($cell['content'][0]),
-                        $row['content']
-                    ), $node['content']);
-                    $this->assertSame(
-                        array_map(fn(array $row): array => array_map([self::class, 'canonical'], $row), $data['content']),
-                        $cells,
-                        $label
-                    );
-                    $header = $node['content'][0]['content'][0]['type'] === 'tableHeader';
-                    $this->assertSame(!empty($data['withHeadings']), $header, $label);
-                    break;
+    private static function shape(array $node): array {
+        if ($node['type'] === 'text') {
+            $marks = array_map(
+                fn(array $mark): string => $mark['type'] . ($mark['type'] === 'link' ? '=' . $mark['attrs']['href'] : ''),
+                $node['marks'] ?? []
+            );
+            sort($marks);
+            return ['text' => $node['text'], 'marks' => $marks];
+        }
+        $attrs = $node['attrs'] ?? [];
+        $kept = [];
+        if ($node['type'] === 'heading') {
+            $kept['level'] = $attrs['level'];
+        }
+        if ($node['type'] === 'orderedList' && ($attrs['start'] ?? 1) > 1) {
+            $kept['start'] = $attrs['start'];
+        }
+        foreach (['colspan', 'rowspan'] as $span) {
+            if (($attrs[$span] ?? 1) > 1) {
+                $kept[$span] = $attrs[$span];
             }
         }
+        return ['type' => $node['type'], 'attrs' => $kept,
+            'content' => array_map([self::class, 'shape'], $node['content'] ?? [])];
+    }
+
+    /**
+     * The editor's tree without what the server does not keep from it: images (no file in an area here) and empty
+     * paragraphs where blocks are counted.
+     *
+     * @param array $node A node.
+     * @return array
+     */
+    private static function without_unkept(array $node): array {
+        if (!isset($node['content'])) {
+            return $node;
+        }
+        $content = [];
+        foreach ($node['content'] as $child) {
+            if ($child['type'] === 'image') {
+                continue;
+            }
+            if (in_array($node['type'], self::COUNTED, true) && $child['type'] === 'paragraph' && empty($child['content'])) {
+                continue;
+            }
+            $content[] = self::without_unkept($child);
+        }
+        $node['content'] = $content;
+        return $node;
+    }
+
+    /**
+     * Every pasted tree survives normalise() whole, and normalises to itself again.
+     *
+     * @dataProvider expected_provider
+     * @param string $file The expected tree's file.
+     */
+    public function test_pasted_tree_survives_normalise(string $file): void {
+        $this->resetAfterTest();
+        $expected = json_decode(file_get_contents($file), true);
+        $tree = self::without_unkept($expected['doc']);
+        $stored = document::normalise($expected['doc']);
+        $this->assertSame($stored, document::normalise($stored), $expected['fixture']);
+        $this->assertSame(self::shape($tree), self::shape($stored), $expected['fixture']);
+    }
+
+    /**
+     * The fixtures are all there: every clipboard capture has its tree, and nothing else does.
+     */
+    public function test_every_fixture_has_a_tree(): void {
+        $root = __DIR__ . '/../fixtures/paste/';
+        $names = [];
+        foreach (['word' => 'html', 'excel' => 'json', 'gdocs' => 'html'] as $source => $extension) {
+            foreach (glob("{$root}{$source}/*.{$extension}") as $file) {
+                $names[] = $source . '-' . basename($file, '.' . $extension);
+            }
+        }
+        $trees = array_map(fn(string $file): string => basename($file, '.json'), glob("{$root}expected-pm/*.json"));
+        sort($names);
+        sort($trees);
+        $this->assertSame($names, $trees);
+        $this->assertCount(44, $trees);
     }
 }
