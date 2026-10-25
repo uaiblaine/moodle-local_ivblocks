@@ -174,5 +174,8 @@ final class editor_strings_test extends \advanced_testcase {
             $this->assertArrayHasKey($id, $en, $id);
             $this->assertNotSame('', trim($ptbr[$id]), $id);
         }
+        // An editor string nothing names is a leftover (the Editor.js line's table and image tunes were).
+        $orphans = array_diff(preg_grep('/^ed_/', array_keys($en)), $ids);
+        $this->assertSame([], array_values($orphans), 'Every editor string is named by the editor.');
     }
 }
