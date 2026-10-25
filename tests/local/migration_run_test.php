@@ -319,6 +319,45 @@ final class migration_run_test extends \advanced_testcase {
     }
 
     /**
+     * The context is the row's course module's, never the row's own contextid column: a column naming another
+     * module's context neither redirects the file check nor the prune.
+     */
+    public function test_context_comes_from_the_course_module(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$flexbook] = $this->activity();
+        [$other] = $this->activity();
+        $item = $this->item($flexbook, self::editorjs('Own area', ['own.png']));
+        $this->store($item, 'own.png');
+        $this->store($item, 'orphan.png');
+        $foreign = $this->item($other, self::editorjs('Other'));
+        // The same item id in the other module's area, as a stale column would point at.
+        get_file_storage()->create_file_from_string([
+            'contextid' => $foreign->contextid,
+            'component' => document::COMPONENT,
+            'filearea' => document::FILEAREA,
+            'itemid' => $item->id,
+            'filepath' => '/',
+            'filename' => 'foreign.png',
+        ], 'png bytes');
+        $DB->set_field('flexbook_items', 'contextid', $foreign->contextid, ['id' => $item->id]);
+        $counts = (new migration(true, 0, 0))->run();
+
+        $this->assertSame(0, $counts['failed']);
+        $this->assertSame(1, $counts['imageskept'], 'The image is checked against its own cm area.');
+        $this->assertSame(['own.png'], $this->area($item), 'Its own area is converted against and pruned.');
+        $foreignarea = get_file_storage()->get_area_files(
+            $foreign->contextid,
+            document::COMPONENT,
+            document::FILEAREA,
+            $item->id,
+            'filename',
+            false
+        );
+        $this->assertCount(1, $foreignarea, 'The other module\'s area is untouched.');
+    }
+
+    /**
      * A row with no context to check its images against fails instead of keeping every image unchecked.
      */
     public function test_row_without_context_fails(): void {

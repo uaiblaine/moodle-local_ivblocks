@@ -154,17 +154,15 @@ class migration {
      *
      * @param \stdClass $row The row.
      * @param array $editorjs Its decoded Editor.js document.
-     * @return array document (normalised with the file check), contextid, imageskept,
+     * @return array document (normalised with the file check), contextid (of the course module), imageskept,
      *     imagesdropped, named (the files the stored document named, which the prune keeps even for a dropped image).
      * @throws \moodle_exception When the row's course module has no context: without one, normalise() would skip the
      *     file check and keep every image whatever its file.
      */
     protected function convert_row(\stdClass $row, array $editorjs): array {
-        $contextid = (int) $row->contextid;
-        if ($contextid <= 0) {
-            $context = \context_module::instance((int) $row->cmid, IGNORE_MISSING);
-            $contextid = $context ? (int) $context->id : 0;
-        }
+        // The context comes from the course module, as the form derives it, never from the row's own column.
+        $context = \context_module::instance((int) $row->cmid, IGNORE_MISSING);
+        $contextid = $context ? (int) $context->id : 0;
         if ($contextid <= 0) {
             throw new \moodle_exception('cli_migratenocontext', 'local_ivblocks');
         }
