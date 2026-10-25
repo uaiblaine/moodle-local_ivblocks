@@ -26,7 +26,9 @@
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit} from 'local_ivblocks/libraries/tiptap';
+import {
+    StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit, Node, mergeAttributes,
+} from 'local_ivblocks/libraries/tiptap';
 
 /**
  * The image node with the attributes of D2: the caption, drawn as the figure's figcaption by the learner
@@ -45,19 +47,112 @@ const IvImage = Image.extend({
 }).configure({allowBase64: false});
 
 /**
- * Our own nodes: the accordion, reveal, flip card, callout and embed, added here at stages S1 and S2, so
- * that the editor and the schema dump both take them from this one list.
+ * A node attribute kept as a data attribute of the node's element, so the editor's HTML (copy, paste,
+ * drag) carries it.
+ *
+ * @param {string} name The attribute's name in the data attribute, e.g. "exclusive" for data-exclusive.
+ * @param {*} fallback The default value.
+ * @param {Function} read Turns the data attribute's text, or null when it is missing, into the value.
+ * @returns {object} The attribute's spec.
+ */
+const dataAttribute = (name, fallback, read) => ({
+    'default': fallback,
+    parseHTML: (element) => read(element.getAttribute(`data-${name}`)),
+    renderHTML: (attributes) => ({[`data-${name}`]: String(attributes[name])}),
+});
+
+/**
+ * A flag read from a data attribute: only the text "true" sets it.
+ *
+ * @param {string|null} value The data attribute's text.
+ * @returns {boolean}
+ */
+const flag = (value) => value === 'true';
+
+/**
+ * A text read from a data attribute.
+ *
+ * @param {string|null} value The data attribute's text.
+ * @returns {string}
+ */
+const text = (value) => value || '';
+
+/**
+ * A node rendered as a div marked with a data attribute of its own, which also parses it back.
+ *
+ * @param {string} marker The data attribute naming the node, e.g. "data-iv-callout".
+ * @returns {object} The parseHTML and renderHTML of a node spec.
+ */
+const marked = (marker) => ({
+    parseHTML() {
+        return [{tag: `div[${marker}]`}];
+    },
+    renderHTML({HTMLAttributes}) {
+        return ['div', mergeAttributes(HTMLAttributes, {[marker]: ''}), 0];
+    },
+});
+
+/**
+ * The document: blocks, and the containers that sit at its top level only. A container holds an ivBody,
+ * an ivBody holds blocks, and no block is a container, so the nesting is one level deep by construction
+ * (PLAN-v3, D2; the server's document::CONTAINER_TYPES).
+ *
+ * @type {object}
+ */
+const IvDoc = Node.create({
+    name: 'doc',
+    topNode: true,
+    content: '(block | container)+',
+});
+
+/**
+ * Our own nodes, schema only: name, group, content, attributes and the HTML they parse and render. Their
+ * node views and menus come with the editor UI (PLAN-v3, S2 and S3). Each has a twin in
+ * classes/local/document.php and templates/node.mustache.
+ *
+ * - ivTitle: a container's title, text without marks (an accordion panel's title, a reveal's prompt, a
+ *   callout's title, a flip card's front);
+ * - ivBody: a container's blocks;
+ * - callout, accordion (exclusive) of accordionPanel (open), reveal (label), flipcard (with an optional
+ *   front image): the containers;
+ * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render.
  *
  * @returns {Array} Tiptap node extensions.
  */
-const ownNodes = () => [];
+const ownNodes = () => [
+    IvDoc,
+    Node.create({name: 'ivTitle', content: 'text*', marks: '', defining: true, ...marked('data-iv-title')}),
+    Node.create({name: 'ivBody', content: 'block+', defining: true, ...marked('data-iv-body')}),
+    Node.create({name: 'callout', group: 'container', content: 'ivTitle ivBody', isolating: true,
+        ...marked('data-iv-callout')}),
+    Node.create({name: 'accordion', group: 'container', content: 'accordionPanel+', isolating: true,
+        addAttributes: () => ({exclusive: dataAttribute('exclusive', false, flag)}),
+        ...marked('data-iv-accordion')}),
+    Node.create({name: 'accordionPanel', content: 'ivTitle ivBody', isolating: true,
+        addAttributes: () => ({open: dataAttribute('open', false, flag)}),
+        ...marked('data-iv-panel')}),
+    Node.create({name: 'reveal', group: 'container', content: 'ivTitle ivBody', isolating: true,
+        addAttributes: () => ({label: dataAttribute('label', '', text)}),
+        ...marked('data-iv-reveal')}),
+    Node.create({name: 'flipcard', group: 'container', content: 'ivTitle image? ivBody', isolating: true,
+        ...marked('data-iv-flipcard')}),
+    Node.create({name: 'embed', group: 'block', atom: true,
+        addAttributes: () => ({
+            service: dataAttribute('service', '', text),
+            id: dataAttribute('id', '', text),
+            caption: dataAttribute('caption', '', text),
+        }),
+        ...marked('data-iv-embed')}),
+];
 
 /**
  * The schema-bearing extensions, configured as the editor mounts them.
  *
- * StarterKit's code block is off (D2 has none), headings are levels 2 to 4, and text alignment applies to
- * paragraphs and headings. Details, which the bundle carries, is not here: the accordion and the reveal
- * are our own nodes.
+ * StarterKit's code block is off (D2 has none), and so is its document, which ownNodes() replaces with one
+ * that admits the containers. Headings are levels 2 to 4 (the level's default stays StarterKit's 1, which
+ * no command of ours writes; the server stores any other level as 2), and text alignment applies to
+ * paragraphs and headings. A link renders with rel="noopener" and no target, as the learner page draws
+ * it. Details, which the bundle carries, is not here: the accordion and the reveal are our own nodes.
  *
  * @returns {Array} Tiptap extensions.
  */
@@ -65,7 +160,8 @@ export const extensions = () => [
     StarterKit.configure({
         heading: {levels: [2, 3, 4]},
         codeBlock: false,
-        link: {openOnClick: false},
+        document: false,
+        link: {openOnClick: false, HTMLAttributes: {rel: 'noopener', target: null}},
     }),
     IvImage,
     Highlight.configure({multicolor: true}),

@@ -1,5 +1,7 @@
 # Literal replacement: q!! interpolates nothing, so the PHP variables stay as written.
-my $from = q!        $html = preg_replace('~<mark\b[^>]*>~i', '<span class="local-ivblocks-mark">', $html);
+my $from = q!        if (isset($kept['code'])) {
+            return [$kept['code']];
+        }
 !;
 my $to = q!!;
 my $i = index($_, $from);

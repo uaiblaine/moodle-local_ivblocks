@@ -1,0 +1,138 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_ivblocks/node
+
+    One block of a document as the learner reads it, and through `children` the blocks it holds: this
+    partial calls itself for list items, quotes, table cells and the bodies of callouts, panels, reveals
+    and flip cards. html is inline markup already passed through clean_inline() by
+    \local_ivblocks\local\document and is printed raw; every other value is escaped here. An embed's src
+    is built on the server from an allow-listed service and id.
+
+    Every node context carries every is* flag, false but its own, because Mustache looks a missing key up
+    in the enclosing node: a paragraph inside a quote would find the quote's flag and render it again.
+
+    Accordions and reveals are native <details> elements and need no JavaScript. A panel carries its
+    accordion's name itself (false when it is not exclusive); the examples use non-exclusive accordions
+    because the validator the template lint runs predates `name` on <details>. A flip card is a
+    <details> too: its front (the text and an optional image) is the <summary>, and its back, a sequence
+    of blocks, is the body, so it turns with no script and reads front then back with CSS off.
+
+    Example context (json):
+    {
+        "isparagraph": true, "isheading": false, "isbulletlist": false, "isorderedlist": false,
+        "isblockquote": false, "ishorizontalrule": false, "isimage": false, "isembed": false,
+        "istable": false, "iscallout": false, "isaccordion": false, "isreveal": false, "isflipcards": false,
+        "html": "Some <strong>bold</strong> text.", "align": "center"
+    }
+}}
+{{#isparagraph}}<p{{#align}} class="local-ivblocks-align-{{align}}"{{/align}}>{{{html}}}</p>{{/isparagraph}}
+{{#isheading}}
+    {{#h2}}<h2 class="h4{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h2>{{/h2}}
+    {{#h3}}<h3 class="h5{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h3>{{/h3}}
+    {{#h4}}<h4 class="h6{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h4>{{/h4}}
+{{/isheading}}
+{{#isbulletlist}}
+    <ul class="local-ivblocks-list">
+        {{#items}}<li>{{#children}}{{> local_ivblocks/node }}{{/children}}</li>{{/items}}
+    </ul>
+{{/isbulletlist}}
+{{#isorderedlist}}
+    <ol class="local-ivblocks-list"{{#start}} start="{{start}}"{{/start}}>
+        {{#items}}<li>{{#children}}{{> local_ivblocks/node }}{{/children}}</li>{{/items}}
+    </ol>
+{{/isorderedlist}}
+{{#isblockquote}}
+    <blockquote class="local-ivblocks-quote blockquote">{{#children}}{{> local_ivblocks/node }}{{/children}}</blockquote>
+{{/isblockquote}}
+{{#ishorizontalrule}}<hr class="local-ivblocks-delimiter">{{/ishorizontalrule}}
+{{#isimage}}
+    <figure class="local-ivblocks-figure{{#wide}} local-ivblocks-stretched{{/wide}}">
+        <img src="{{url}}" alt="{{alt}}" class="img-fluid">
+        {{#hascaption}}<figcaption class="text-muted small mt-1">{{caption}}</figcaption>{{/hascaption}}
+    </figure>
+{{/isimage}}
+{{#isembed}}
+    <figure class="local-ivblocks-embed">
+        <div class="local-ivblocks-embed-frame">
+            <iframe src="{{src}}" title="{{title}}" loading="lazy" allowfullscreen
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+                allow="fullscreen; picture-in-picture; encrypted-media"
+                referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        {{#hascaption}}<figcaption class="text-muted small mt-1">{{caption}}</figcaption>{{/hascaption}}
+    </figure>
+{{/isembed}}
+{{#istable}}
+    <div class="local-ivblocks-table">
+        <table class="table table-bordered table-sm">
+            {{#hashead}}{{#head}}
+                <thead><tr>{{#cells}}<th scope="{{scope}}"{{#colspan}} colspan="{{colspan}}"{{/colspan}}{{!
+                }}{{#rowspan}} rowspan="{{rowspan}}"{{/rowspan}}>{{#children}}{{> local_ivblocks/node }}{{/children}}</th>{{/cells}}</tr></thead>
+            {{/head}}{{/hashead}}
+            <tbody>
+                {{#rows}}<tr>{{#cells}}{{#isheader}}<th scope="{{scope}}"{{!
+                }}{{#colspan}} colspan="{{colspan}}"{{/colspan}}{{#rowspan}} rowspan="{{rowspan}}"{{/rowspan}}>{{!
+                }}{{#children}}{{> local_ivblocks/node }}{{/children}}</th>{{/isheader}}{{^isheader}}<td{{!
+                }}{{#colspan}} colspan="{{colspan}}"{{/colspan}}{{#rowspan}} rowspan="{{rowspan}}"{{/rowspan}}>{{!
+                }}{{#children}}{{> local_ivblocks/node }}{{/children}}</td>{{/isheader}}{{/cells}}</tr>{{/rows}}
+            </tbody>
+        </table>
+    </div>
+{{/istable}}
+{{#iscallout}}
+    <div class="local-ivblocks-warning alert alert-warning" role="note">
+        {{#hastitle}}<p class="local-ivblocks-warning-title mb-1">{{title}}</p>{{/hastitle}}
+        <div class="local-ivblocks-warning-body">{{#children}}{{> local_ivblocks/node }}{{/children}}</div>
+    </div>
+{{/iscallout}}
+{{#isaccordion}}
+    <div class="local-ivblocks-accordion">
+        {{#panels}}
+            <details class="local-ivblocks-panel"{{#name}} name="{{name}}"{{/name}}{{#open}} open{{/open}}>
+                <summary class="local-ivblocks-panel-title">{{title}}</summary>
+                <div class="local-ivblocks-panel-body">{{#children}}{{> local_ivblocks/node }}{{/children}}</div>
+            </details>
+        {{/panels}}
+    </div>
+{{/isaccordion}}
+{{#isreveal}}
+    <div class="local-ivblocks-reveal">
+        {{#hasprompt}}<p class="local-ivblocks-reveal-prompt">{{prompt}}</p>{{/hasprompt}}
+        <details class="local-ivblocks-reveal-answer">
+            <summary class="local-ivblocks-reveal-button btn btn-secondary">{{label}}</summary>
+            <div class="local-ivblocks-reveal-body">{{#children}}{{> local_ivblocks/node }}{{/children}}</div>
+        </details>
+    </div>
+{{/isreveal}}
+{{#isflipcards}}
+    <div class="local-ivblocks-flipcards">
+        {{#cards}}
+            <details class="local-ivblocks-flipcard">
+                <summary class="local-ivblocks-flipcard-front">{{!
+                }}<span class="local-ivblocks-sr">{{#str}}ed_flipcardfront, local_ivblocks{{/str}}: </span>{{!
+                }}{{#image}}<img src="{{url}}" alt="{{alt}}" class="local-ivblocks-flipcard-image">{{/image}}{{!
+                }}{{#hasfront}}<span class="local-ivblocks-flipcard-text">{{front}}</span>{{/hasfront}}{{!
+                }}</summary>
+                <div class="local-ivblocks-flipcard-back">
+                    <p class="local-ivblocks-sr">{{#str}}ed_flipcardback, local_ivblocks{{/str}}</p>
+                    {{#children}}{{> local_ivblocks/node }}{{/children}}
+                </div>
+            </details>
+        {{/cards}}
+    </div>
+{{/isflipcards}}

@@ -17,14 +17,14 @@
 namespace local_ivblocks\local;
 
 /**
- * The server keeps what the paste converter produces.
+ * The server keeps what the Editor.js line's paste converter produced, through the migration.
  *
  * tests/fixtures/paste/expected/ holds the blocks amd/src/paste/convert.js makes of each Word and Excel
- * fixture (tests/behat/paste.feature checks the converter against them). Each set must come through
- * document::normalise() whole: same blocks, same text, same list nesting, numbering and counter type,
- * same table cells and heading row. A converter output the server would change or drop is a paste that
- * looks right in the editor and wrong after the save. Image blocks are left out: they are stored only
- * with a file in the item's own area, which document_test covers.
+ * fixture (tests/behat/paste.feature checks the converter against them). Until the Tiptap editor's paste
+ * replaces it (PLAN-v3, S5), the client still posts these blocks, so each set must come through
+ * document::decode() and normalise() whole: one node per block, the same text, the same list nesting and
+ * numbering, the same table cells and heading row. Image blocks are left out: they are stored only with a
+ * file in the item's own area, which document_test covers.
  *
  * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
  * stays in this docblock.
@@ -49,74 +49,108 @@ final class paste_fixtures_test extends \advanced_testcase {
     }
 
     /**
-     * Inline HTML in one spelling: the purifier writes `&nbsp;` as the character and `<br>` as `<br />`,
-     * which the editor reads the same, so entities are decoded and line breaks spelled one way.
+     * Text in one spelling: tags gone, entities decoded, a line break and any run of HTML whitespace one space.
      *
-     * @param string $html Inline HTML.
+     * @param string $html Inline HTML, or text.
      * @return string
      */
     private static function canonical(string $html): string {
-        return preg_replace('~<br\s*/?>~i', '<br>', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $text = html_entity_decode(strip_tags(preg_replace('~<br\s*/?>~i', ' ', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim(preg_replace('~[ \t\n\r\f]+~', ' ', $text));
     }
 
     /**
-     * List items as the server stores them: content and children, the editor's per-item meta left out.
+     * The text of a normalised textblock, a hard break as a space.
+     *
+     * @param array $node A paragraph or heading.
+     * @return string
+     */
+    private static function text(array $node): string {
+        return self::canonical(implode('', array_map(
+            fn(array $child): string => $child['type'] === 'hardBreak' ? ' ' : htmlspecialchars($child['text']),
+            $node['content'] ?? []
+        )));
+    }
+
+    /**
+     * Editor.js list items as a tree of texts.
      *
      * @param array $items Items.
      * @return array
      */
-    private static function items(array $items): array {
-        return array_map(fn(array $item): array => [
-            'content' => self::canonical($item['content']),
-            'items' => self::items($item['items']),
-        ], $items);
+    private static function editorjs_items(array $items): array {
+        return array_map(
+            fn(array $item): array => [self::canonical($item['content']), self::editorjs_items($item['items'])],
+            $items
+        );
     }
 
     /**
-     * A block's data in a form both sides share.
+     * ProseMirror list items as a tree of texts.
      *
-     * @param string $type The block type.
-     * @param array $data The block data.
+     * @param array $list A normalised list.
      * @return array
      */
-    private static function comparable(string $type, array $data): array {
-        switch ($type) {
-            case 'list':
-                return ['style' => $data['style'], 'meta' => $data['meta'], 'items' => self::items($data['items'])];
-            case 'table':
-                $data['content'] = array_map(
-                    fn(array $row): array => array_map([self::class, 'canonical'], $row),
-                    $data['content']
-                );
-                return $data;
-            default:
-                return array_map(fn($value) => is_string($value) ? self::canonical($value) : $value, $data);
-        }
+    private static function items(array $list): array {
+        return array_map(function (array $item): array {
+            $nested = $item['content'][1] ?? null;
+            return [self::text($item['content'][0]), $nested === null ? [] : self::items($nested)];
+        }, $list['content']);
     }
 
     /**
-     * Every converter output survives normalise() unchanged.
+     * Every converter output survives the migration and normalise() with its blocks, text, lists and tables.
      *
      * @dataProvider expected_provider
      * @param string $file The expected output file.
      */
     public function test_converter_output_survives_normalise(string $file): void {
         $expected = json_decode(file_get_contents($file), true);
-        $blocks = [];
-        foreach ($expected['blocks'] as $i => $block) {
-            if ($block['type'] !== 'image') {
-                $blocks[] = ['id' => 'p' . $i, 'type' => $block['type'], 'data' => $block['data']];
-            }
-        }
-        $stored = document::normalise(['time' => 1, 'version' => '2.31.7', 'blocks' => $blocks])['blocks'];
+        $blocks = array_values(array_filter($expected['blocks'], fn(array $block): bool => $block['type'] !== 'image'));
+        $stored = document::normalise(document::decode(json_encode(['time' => 1, 'version' => '2.31.7', 'blocks' => $blocks])));
+        $this->assertSame($stored, document::normalise($stored), $expected['fixture']);
 
-        $this->assertSame(array_column($blocks, 'type'), array_column($stored, 'type'), $expected['fixture']);
+        $types = ['paragraph' => 'paragraph', 'header' => 'heading', 'table' => 'table', 'quote' => 'blockquote',
+            'delimiter' => 'horizontalRule'];
+        $this->assertCount(count($blocks), $stored['content'], $expected['fixture']);
         foreach ($blocks as $i => $block) {
-            $this->assertSame(
-                self::comparable($block['type'], $block['data']),
-                self::comparable($block['type'], $stored[$i]['data']),
-                $expected['fixture'] . ', block ' . $i
-            );
+            $node = $stored['content'][$i];
+            $data = $block['data'];
+            $label = $expected['fixture'] . ', block ' . $i;
+            if ($block['type'] === 'list') {
+                $ordered = $data['style'] === 'ordered';
+                $this->assertSame($ordered ? 'orderedList' : 'bulletList', $node['type'], $label);
+                $start = $ordered ? (int) ($data['meta']['start'] ?? 1) : 1;
+                $this->assertSame($start > 1 ? ['start' => $start] : null, $node['attrs'] ?? null, $label);
+                $this->assertSame(self::editorjs_items($data['items']), self::items($node), $label);
+                continue;
+            }
+            $this->assertSame($types[$block['type']], $node['type'], $label);
+            switch ($block['type']) {
+                case 'paragraph':
+                    $this->assertSame(self::canonical($data['text']), self::text($node), $label);
+                    break;
+                case 'header':
+                    $this->assertSame(max(2, min(4, (int) $data['level'])), $node['attrs']['level'], $label);
+                    $this->assertSame(self::canonical($data['text']), self::text($node), $label);
+                    break;
+                case 'quote':
+                    $this->assertSame(self::canonical($data['text']), self::text($node['content'][0]), $label);
+                    break;
+                case 'table':
+                    $cells = array_map(fn(array $row): array => array_map(
+                        fn(array $cell): string => self::text($cell['content'][0]),
+                        $row['content']
+                    ), $node['content']);
+                    $this->assertSame(
+                        array_map(fn(array $row): array => array_map([self::class, 'canonical'], $row), $data['content']),
+                        $cells,
+                        $label
+                    );
+                    $header = $node['content'][0]['content'][0]['type'] === 'tableHeader';
+                    $this->assertSame(!empty($data['withHeadings']), $header, $label);
+                    break;
+            }
         }
     }
 }

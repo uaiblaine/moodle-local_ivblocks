@@ -19,7 +19,7 @@ namespace local_ivblocks;
 use local_ivblocks\local\document;
 
 /**
- * The Editor.js content type.
+ * The block editor content type.
  *
  * Extends the rich text type, as the other local_iv* types do, for its advanced defaults, drag-and-drop
  * defaults and instance creation. Its files share the rich text file area (mod_flexbook/content/<item id>).
@@ -62,9 +62,12 @@ class main extends \ivplugin_richtext\main {
     /**
      * Render the stored document for the viewer.
      *
-     * Filters run once over the whole rendered HTML, so MathJax, multimedia and glossary links work
-     * across blocks. noclean is safe here because document::export_for_template() cleaned every inline
-     * markup value and the template escaped every other one before format_text() sees them.
+     * A row in the Editor.js shape is converted first (document::decode()), so stored, restored and
+     * service-written rows of the Editor.js line render with no upgrade step. Filters run once over the
+     * whole rendered HTML, so MathJax, multimedia and glossary links work across blocks. noclean is safe
+     * here because document::export_for_template() cleaned every inline markup value and the template
+     * escaped every other one before format_text() sees them; the purifier would also remove the details,
+     * summary, figure and iframe the structure is made of.
      *
      * @param array $arg The arguments, rebuilt from the row by flexbook_output_fragment_getcontent().
      * @return string The content.

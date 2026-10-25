@@ -141,6 +141,28 @@
     background-color: var(--bs-body-bg, #fff);
 }
 
+/* Text alignment of a paragraph or heading: own classes, since Bootstrap 4 and 5 name theirs differently. */
+.local-ivblocks-content .local-ivblocks-align-left {
+    text-align: left;
+}
+
+.local-ivblocks-content .local-ivblocks-align-center {
+    text-align: center;
+}
+
+.local-ivblocks-content .local-ivblocks-align-right {
+    text-align: right;
+}
+
+.local-ivblocks-content .local-ivblocks-align-justify {
+    text-align: justify;
+}
+
+/* A list item holds paragraphs; the first one sits on the bullet's line, as a tight list. */
+.local-ivblocks-content .local-ivblocks-list > li > p:last-child {
+    margin-bottom: 0;
+}
+
 .local-ivblocks-content .local-ivblocks-figure {
     margin: 1rem auto;
     max-width: 40rem;
@@ -151,36 +173,38 @@
     max-width: none;
 }
 
-.local-ivblocks-content .local-ivblocks-border img {
-    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
-}
-
-.local-ivblocks-content .local-ivblocks-background {
-    padding: 1rem;
-    background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
-}
-
+/* The highlight colours of document::HIGHLIGHT_COLOURS, each on the theme's subtle token. */
 .local-ivblocks-content .local-ivblocks-mark {
     padding: 0 0.1em;
     color: inherit;
     background-color: var(--bs-warning-bg-subtle, #fff3cd);
 }
 
+.local-ivblocks-content .local-ivblocks-mark-green {
+    background-color: var(--bs-success-bg-subtle, #d1e7dd);
+}
+
+.local-ivblocks-content .local-ivblocks-mark-blue {
+    background-color: var(--bs-info-bg-subtle, #cff4fc);
+}
+
+.local-ivblocks-content .local-ivblocks-mark-red {
+    background-color: var(--bs-danger-bg-subtle, #f8d7da);
+}
+
+.local-ivblocks-content .local-ivblocks-mark-grey {
+    background-color: var(--bs-secondary-bg-subtle, #e2e3e5);
+}
+
+/* Themes often give blockquote a bar of their own; this rule is more specific, so the quote has one bar. */
 .local-ivblocks-content .local-ivblocks-quote {
     margin: 1rem 0;
     padding-left: 1rem;
     border-left: 0.25rem solid var(--bs-border-color, var(--border-color, #dee2e6));
 }
 
-/* Themes often give blockquote a bar of their own; the figure carries the one bar. */
-.local-ivblocks-content .local-ivblocks-quote blockquote {
-    padding-left: 0;
-    border-left: 0;
-}
-
-.local-ivblocks-content .local-ivblocks-quote.text-center {
-    padding-left: 0;
-    border-left: 0;
+.local-ivblocks-content .local-ivblocks-quote > p:last-child {
+    margin-bottom: 0;
 }
 
 .local-ivblocks-content .local-ivblocks-table {
@@ -188,8 +212,9 @@
     overflow-x: auto;
 }
 
-.local-ivblocks-content .local-ivblocks-table.local-ivblocks-stretched {
-    max-width: none;
+.local-ivblocks-content .local-ivblocks-table td > p:last-child,
+.local-ivblocks-content .local-ivblocks-table th > p:last-child {
+    margin-bottom: 0;
 }
 
 .local-ivblocks-content .local-ivblocks-delimiter {
@@ -219,6 +244,13 @@
 
 .local-ivblocks-content .local-ivblocks-warning-title {
     font-weight: 700;
+}
+
+.local-ivblocks-content .local-ivblocks-warning-body > :last-child,
+.local-ivblocks-content .local-ivblocks-panel-body > :last-child,
+.local-ivblocks-content .local-ivblocks-reveal-body > :last-child,
+.local-ivblocks-content .local-ivblocks-flipcard-back > :last-child {
+    margin-bottom: 0;
 }
 
 .local-ivblocks-content .local-ivblocks-accordion {
@@ -271,72 +303,90 @@
     margin: 1rem 0;
 }
 
-/* Two columns at most, one on a narrow screen. */
+/* A flip card (PLAN-v3, D5) is a details element: the summary is the front, the body the back. A summary
+   takes phrasing content only, so the back, made of blocks, cannot share its box with the front as a 3D
+   turn would need; open, the front shrinks to a bar at the top that turns the card back, and the back
+   turns in under it. Two columns at most, one on a narrow screen. */
 .local-ivblocks-content .local-ivblocks-flipcard {
     flex: 1 1 45%;
     min-width: 14rem;
-    perspective: 60rem;
-}
-
-.local-ivblocks-content .local-ivblocks-flipcard-card {
-    display: grid;
-    min-height: 8rem;
-    list-style: none;
-    cursor: pointer;
-    transform-style: preserve-3d;
-    transition: transform 400ms ease-in-out;
-}
-
-.local-ivblocks-content .local-ivblocks-flipcard-card::-webkit-details-marker {
-    display: none;
-}
-
-.local-ivblocks-content .local-ivblocks-flipcard[open] .local-ivblocks-flipcard-card {
-    transform: rotateY(180deg);
-}
-
-/* Both faces share one grid cell, each centring one inner span: as flex items, the runs of inline
-   markup would each become an item of their own and lose the spaces between them. visibility switches
-   at the end of its transition when hiding and at the start when showing, so the face turning away
-   stays drawn for the first half of the turn. */
-.local-ivblocks-content .local-ivblocks-flipcard-face {
-    display: flex;
-    grid-area: 1 / 1;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-    text-align: center;
     color: var(--bs-body-color, #1d2125);
     background-color: var(--bs-body-bg, #fff);
     border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
     border-radius: 0.375rem;
-    backface-visibility: hidden;
-    transition: visibility 200ms;
+    perspective: 60rem;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard-front {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: center;
+    min-height: 8rem;
+    padding: 1rem;
+    text-align: center;
+    list-style: none;
+    cursor: pointer;
+    transition: min-height 200ms ease-in-out, padding 200ms ease-in-out;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard-front::-webkit-details-marker {
+    display: none;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard-image {
+    max-width: 100%;
+    max-height: 8rem;
+    object-fit: contain;
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard[open] > .local-ivblocks-flipcard-front {
+    flex-direction: row;
+    min-height: 0;
+    padding: 0.5rem 1rem;
+    font-size: 0.875em;
+    color: var(--bs-secondary-color, var(--secondary, #6a737b));
+    border-bottom: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+}
+
+.local-ivblocks-content .local-ivblocks-flipcard[open] .local-ivblocks-flipcard-image {
+    max-height: 2rem;
 }
 
 .local-ivblocks-content .local-ivblocks-flipcard-back {
+    padding: 1rem;
+    color: var(--bs-body-color, #1d2125);
     background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
-    transform: rotateY(180deg);
-    visibility: hidden;
+    border-radius: 0 0 0.375rem 0.375rem;
+    transform-origin: top center;
+    animation: local-ivblocks-flipcard-turn 400ms ease-in-out;
 }
 
-.local-ivblocks-content .local-ivblocks-flipcard[open] .local-ivblocks-flipcard-front {
-    visibility: hidden;
+@keyframes local-ivblocks-flipcard-turn {
+    from {
+        opacity: 0;
+        transform: rotateX(-90deg);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
 }
 
-.local-ivblocks-content .local-ivblocks-flipcard[open] .local-ivblocks-flipcard-back {
-    visibility: visible;
-}
-
-.local-ivblocks-content .local-ivblocks-flipcard-card:focus-visible {
+.local-ivblocks-content .local-ivblocks-flipcard-front:focus-visible {
     outline: 0.2rem solid var(--bs-primary, var(--primary, #0f6cbf));
     outline-offset: 0.2rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .local-ivblocks-content .local-ivblocks-flipcard-card,
-    .local-ivblocks-content .local-ivblocks-flipcard-face {
+    .local-ivblocks-content .local-ivblocks-flipcard-front {
         transition: none;
+    }
+
+    .local-ivblocks-content .local-ivblocks-flipcard-back {
+        animation: none;
     }
 }
 

@@ -22,10 +22,6 @@
       "group": "block list",
       "attrs": {}
     },
-    "doc": {
-      "content": "block+",
-      "attrs": {}
-    },
     "hardBreak": {
       "group": "inline",
       "inline": true,
@@ -145,6 +141,77 @@
       "content": "(tableCell | tableHeader)*",
       "tableRole": "row",
       "attrs": {}
+    },
+    "doc": {
+      "content": "(block | container)+",
+      "attrs": {}
+    },
+    "ivTitle": {
+      "content": "text*",
+      "marks": "",
+      "defining": true,
+      "attrs": {}
+    },
+    "ivBody": {
+      "content": "block+",
+      "defining": true,
+      "attrs": {}
+    },
+    "callout": {
+      "content": "ivTitle ivBody",
+      "group": "container",
+      "isolating": true,
+      "attrs": {}
+    },
+    "accordion": {
+      "content": "accordionPanel+",
+      "group": "container",
+      "isolating": true,
+      "attrs": {
+        "exclusive": {
+          "default": false
+        }
+      }
+    },
+    "accordionPanel": {
+      "content": "ivTitle ivBody",
+      "isolating": true,
+      "attrs": {
+        "open": {
+          "default": false
+        }
+      }
+    },
+    "reveal": {
+      "content": "ivTitle ivBody",
+      "group": "container",
+      "isolating": true,
+      "attrs": {
+        "label": {
+          "default": ""
+        }
+      }
+    },
+    "flipcard": {
+      "content": "ivTitle image? ivBody",
+      "group": "container",
+      "isolating": true,
+      "attrs": {}
+    },
+    "embed": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "caption": {
+          "default": ""
+        },
+        "id": {
+          "default": ""
+        },
+        "service": {
+          "default": ""
+        }
+      }
     }
   },
   "marks": {
@@ -158,10 +225,10 @@
           "default": null
         },
         "rel": {
-          "default": "noopener noreferrer nofollow"
+          "default": "noopener"
         },
         "target": {
-          "default": "_blank"
+          "default": null
         },
         "title": {
           "default": null
