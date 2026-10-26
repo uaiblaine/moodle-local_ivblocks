@@ -12,9 +12,8 @@ paste and drag and drop). The owner approved the direction on 2026-10-24 after t
 modal. S0 to S6 are done on branch `v3-tiptap` and ship as 0.4.0 (2026-10-25, release `v0.4-r1`); S7, the owner's
 manual pass, is done (2026-10-26). The plugin stays BETA for now, by the owner's choice.
 
-The evidence is `docs/SPIKE-tiptap.md` on branch `spike-tiptap` (worktree `~/dev/moodle-local_ivblocks-tiptap`),
-together with its prototype modules, the bundle build and `classes/local/pm_document.php`. This plan cites
-that document instead of repeating it. The plan of the same name for Editor.js (branch `plan-v3`, and the S0
+The evidence is `docs/SPIKE-tiptap.md`; its prototype modules, bundle build and `classes/local/pm_document.php`
+stayed on the local branch `spike-tiptap`. This plan cites that document instead of repeating it. The plan of the same name for Editor.js (branch `plan-v3`, and the S0
 prototype in stash `8cb8096`) is superseded.
 
 The rules of v1 and v2 hold. Never trust the editor's JSON: normalise on save, and clean or escape again on
