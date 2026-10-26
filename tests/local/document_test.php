@@ -1597,6 +1597,8 @@ final class document_test extends \advanced_testcase {
             '\\require{xyz}' => '{xyz}',
             '\\url{http://x}\\class{a}{b}\\cssId{c}{d}\\style{e}{f}\\html{g}' => '{http://x}{a}{b}{c}{d}{e}{f}{g}',
             '\\htmlStyle{a}{b}\\htmlId{c}{d}\\htmlData{e}{f}\\data{g}{h}\\unicode{x41}' => '{a}{b}{c}{d}{e}{f}{g}{h}{x41}',
+            // A \csname builds a control word out of letters at expansion: it goes, and the letters stay letters.
+            '\\csname href\\endcsname{javascript:x}{y}' => 'href{javascript:x}{y}',
             // Other words, and other cases, are not the dropped ones.
             '\\hrefx{a}\\Href{b}\\alpha' => '\\hrefx{a}\\Href{b}\\alpha',
             // A dropped token between a control word and letters leaves a space, or the word would grow into \href.

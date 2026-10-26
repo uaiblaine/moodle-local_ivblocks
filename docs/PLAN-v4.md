@@ -9,7 +9,8 @@ v4 plans the five extras that PLAN-v3's owner answer 4 left for later:
 
 It was written on 2026-10-26, on top of `main` 2c32c28 (0.4.0 BETA, release `v0.4-r1`). Nothing is implemented.
 The owner answered every question the same day (at the end): mentions are out of v4, so v4 builds four extras,
-colour, emoji, the table of contents and maths, and ships them as 0.5.0.
+colour, emoji, the table of contents and maths, and ships them as 0.5.0. S1 to S5 are done on branch
+`v4-extras` (2026-10-26); S6, the owner's manual pass, is open.
 
 The rules of v1 to v3 hold:
 - Never trust the editor's JSON: normalise on save, and clean or escape again on render.

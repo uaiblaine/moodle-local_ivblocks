@@ -254,9 +254,12 @@ class document {
      * render writes around the formula; a lone backslash (one at the very end) would escape the closing one. The
      * control words reach outside the formula (links, classes, styles, HTML, extensions to load): MathJax's safe mode
      * filters them too, but a site's mathjaxconfig can turn it off on 4.5. Their arguments stay, as harmless math text.
+     * `\csname` and `\endcsname` go too: they build a control word out of plain letters when the TeX is expanded, so
+     * `\csname href\endcsname` would rebuild a dropped word that no token of the scan ever spelled.
      */
     private const TEX_DROPPED = ['\\(', '\\)', '\\[', '\\]', '$', '\\', '\\href', '\\url', '\\class', '\\cssId', '\\style',
-        '\\html', '\\htmlClass', '\\htmlStyle', '\\htmlId', '\\htmlData', '\\data', '\\unicode', '\\require'];
+        '\\html', '\\htmlClass', '\\htmlStyle', '\\htmlId', '\\htmlData', '\\data', '\\unicode', '\\require', '\\csname',
+        '\\endcsname'];
 
     /** @var string The prefix an image URL must carry once file_save_draft_area_files() has run. */
     private const PLUGINFILE_PREFIX = '@@PLUGINFILE@@/';

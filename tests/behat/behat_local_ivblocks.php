@@ -16,7 +16,8 @@
 
 /**
  * Behat steps for the block editor (Tiptap): opening it on an interaction, placing the caret, pasting the
- * clipboard fixtures of tests/fixtures/paste into it or through its converter, and dragging a block by its handle.
+ * clipboard fixtures of tests/fixtures/paste into it or through its converter, selecting a text in it, dragging a
+ * block by its handle, and asking whether an element of the learner's page is in the viewport.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -142,6 +143,61 @@ class behat_local_ivblocks extends behat_base {
                 return editor.state.doc.childCount > Number(editor.view.dom.dataset.blocksBeforePaste);
             })({$editor});");
         });
+    }
+
+    /**
+     * Selects the first occurrence of a text in the open block editor's document and puts the focus in the editor, so
+     * the selection toolbar shows over it. A drag or a double click would depend on where the browser lays the text out.
+     *
+     * @When /^I select the text "(?P<text>(?:[^"]|\\")*)" in the block editor$/
+     * @param string $text A text inside one text node of the document.
+     * @throws ExpectationException When the document holds no such text.
+     */
+    public function i_select_the_text_in_the_block_editor(string $text): void {
+        $needle = json_encode($text);
+        $found = $this->evaluate_script("return (function(editor, text) {
+            let range = null;
+            editor.state.doc.descendants((node, pos) => {
+                const at = range === null && node.isText ? node.text.indexOf(text) : -1;
+                if (at !== -1) {
+                    range = {from: pos + at, to: pos + at + text.length};
+                }
+            });
+            if (range === null) {
+                return false;
+            }
+            editor.chain().focus().setTextSelection(range).run();
+            return true;
+        })(" . self::editor_js() . ", {$needle});");
+        if (!$found) {
+            throw new ExpectationException('The block editor holds no text "' . $text . '" to select.', $this->getSession());
+        }
+    }
+
+    /**
+     * Checks that an element is wholly inside the browser's viewport, or wholly outside it, waiting for a scroll to end
+     * (a fragment link may scroll smoothly). Reads getBoundingClientRect() against window.innerHeight.
+     *
+     * @Then /^the "((?:[^"]|\\")*)" "([^"]*)" should( not)? be in the viewport$/
+     * @param string $element The element's locator.
+     * @param string $selector The selector type.
+     * @param string $not " not" to expect the element wholly outside the viewport, empty to expect it wholly inside.
+     * @throws ExpectationException When the element does not get there in time.
+     */
+    public function the_should_be_in_the_viewport(string $element, string $selector, string $not = ''): void {
+        $xpath = json_encode($this->find($selector, $element)->getXpath());
+        $outside = trim($not) === 'not';
+        $this->spin(function () use ($xpath, $outside): bool {
+            return (bool) $this->evaluate_script("return (function(xpath) {
+                const node = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+                const box = node.getBoundingClientRect();
+                return " . ($outside ? 'box.bottom <= 0 || box.top >= window.innerHeight'
+                    : 'box.top >= 0 && box.bottom <= window.innerHeight') . ";
+            })({$xpath});");
+        }, [], behat_base::get_extended_timeout(), new ExpectationException(
+            'The "' . $element . '" ' . $selector . ' is ' . ($outside ? '' : 'not ') . 'in the viewport.',
+            $this->getSession()
+        ));
     }
 
     /**

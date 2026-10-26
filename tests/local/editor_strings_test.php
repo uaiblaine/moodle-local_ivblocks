@@ -228,6 +228,7 @@ final class editor_strings_test extends \advanced_testcase {
      * editing teacher), and false for one who does not (a non-editing teacher).
      */
     public function test_math_filter_settings_link(): void {
+        global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
@@ -242,6 +243,16 @@ final class editor_strings_test extends \advanced_testcase {
             editor_strings::tool_config($context)['math']['filterSettings']
         );
         $this->setUser($teacher);
+        $this->assertFalse(has_capability('moodle/filter:manage', $context));
+        $this->assertFalse(editor_strings::tool_config($context)['math']['filterSettings']);
+
+        // The capability is read in the activity's own context: prohibited there, the editing teacher who still holds
+        // it in the course gets no link, which a check at the course or the system would hand out.
+        $editingroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        assign_capability('moodle/filter:manage', CAP_PROHIBIT, $editingroleid, $context->id);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($editing);
+        $this->assertTrue(has_capability('moodle/filter:manage', \context_course::instance($course->id)));
         $this->assertFalse(has_capability('moodle/filter:manage', $context));
         $this->assertFalse(editor_strings::tool_config($context)['math']['filterSettings']);
     }
