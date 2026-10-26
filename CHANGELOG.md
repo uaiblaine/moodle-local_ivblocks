@@ -4,6 +4,37 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.5.0 (2026-10-26), BETA
+
+Four extras for the block editor (`docs/PLAN-v4.md`): text colour, emoji, a table of contents and formulas.
+None of them adds a library: each is a node or mark of the plugin's own on the Tiptap bundle as it was.
+
+### Upgrading
+
+- Stored documents need nothing, and a document that uses none of the extras renders exactly as before.
+- No database change, no new setting or capability; the plugin still stores no personal data.
+- Formulas are drawn by Moodle's MathJax filter (`filter_mathjaxloader`, on by default). Where it is off in a
+  course or activity, learners see the TeX source, and the editor warns the teacher.
+
+### Added
+
+- Text colour, from a fixed palette (blue, red, green, grey) drawn from the theme's own colours: it follows dark
+  mode, and inside a highlight it takes the colour's darker shade so the text stays readable. A colour pasted
+  from Word or a web page is not kept. Colour should never carry meaning on its own.
+- Emoji, as ordinary characters: a small picker of 73 from the "/" menu or the full-screen toolbar, worked by
+  keyboard as well as the mouse, or the system's own picker. Nothing is loaded and nothing is translated: a
+  screen reader names each one in the reader's language.
+- A table of contents, one per document, from the "/" menu. The page lists the headings the learner sees on
+  load (not those inside an accordion, a reveal or a flip card), nested by level, each a link to its heading;
+  the editor shows the same list live. Nothing about headings is stored: the links are built on the page.
+- Formulas in TeX, inline or as a block: "/Formula", the selection toolbar's "Formula", `$…$` followed by a
+  space, `$$` on an empty line, or `$…$` and `$$` blocks in imported Markdown (a price such as "$5 and $10"
+  stays text). The editor previews a formula with the page's MathJax where it can and shows the source where it
+  cannot (on Moodle 4.5, until MathJax has loaded on the page). On save the TeX loses its delimiters and the
+  commands that reach outside a formula (`\href`, `\url`, `\class`, `\style`, the `\html…` family,
+  `\unicode`, `\require`, and `\csname`, which could build any of them); a formula over 2,000 characters is
+  not kept.
+
 ## 0.4.0 (2026-10-25), BETA
 
 The block editor is now built on Tiptap (ProseMirror) instead of Editor.js (`docs/PLAN-v3.md`): a "/" menu,
