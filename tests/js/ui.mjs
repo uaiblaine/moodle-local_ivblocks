@@ -80,7 +80,7 @@ const strings = {
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
         heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider',
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
-        reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', markdown: 'Import Markdown'},
+        reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', emoji: 'Emoji', markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
         code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour', textColorNone: 'Default colour', link: 'Link', subscript: 'Subscript',
         superscript: 'Superscript', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right',
@@ -93,7 +93,8 @@ const strings = {
     table: {label: 'Table', addRowAbove: 'Row above', addRowBelow: 'Row below', addColumnLeft: 'Column left',
         addColumnRight: 'Column right', deleteRow: 'Delete row', deleteColumn: 'Delete column', headerRow: 'Header row',
         merge: 'Merge', split: 'Split', delete: 'Delete table', maxRows: 'At most 50 rows.', maxColumns: 'At most 12 columns.'},
-    full: {label: 'Editor actions', undo: 'Undo', redo: 'Redo', markdown: 'Import Markdown'},
+    full: {label: 'Editor actions', undo: 'Undo', redo: 'Redo', emoji: 'Emoji', markdown: 'Import Markdown'},
+    emoji: {grid: 'Emoji', help: 'Your system has a fuller picker: Windows key + . or Control + Command + Space.'},
     nodes: {delete: 'Delete', callout: 'Callout', calloutTitle: 'Title', calloutBody: 'Message', accordion: 'Accordion',
         exclusive: 'One open', addPanel: 'Add panel', panel: 'Panel', panelOpen: 'Open', panelTitle: 'Panel title',
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
@@ -171,7 +172,7 @@ const caret = (editor) => {
 // 1. The "/" menu's entries and filter.
 const top = {inTitle: false, inBody: false, inCell: false};
 const ids = (items) => items.map((item) => item.id).join(',');
-check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 17);
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 18);
 check('every entry has an icon and its lang string', commands.slashItems(strings.slash, '', top)
     .every((item) => item.icon && item.label === strings.slash[item.id]));
 check('"/head" finds the headings', ids(commands.slashItems(strings.slash, 'head', top)) === 'heading2,heading3,heading4');
@@ -179,10 +180,10 @@ check('"/h2" finds heading 2 by its short name', ids(commands.slashItems(strings
 check('accents fold: "/titulo" finds "Título 2"', ids(commands.slashItems(strings.slash, 'titulo', top)) === 'heading2');
 check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).length === 0);
 const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
-check('no container is offered inside a container body', inBody.length === 13
+check('no container is offered inside a container body', inBody.length === 14
     && !inBody.some((item) => item.kind === 'container'), ids(inBody));
 const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
-check('no container and no table inside a table cell', inCell.length === 12 && !inCell.some((item) => item.id === 'table'),
+check('no container and no table inside a table cell', inCell.length === 13 && !inCell.some((item) => item.id === 'table'),
     ids(inCell));
 
 // 1b. Ranking, with the pt_br labels from lang/pt_br.
@@ -627,6 +628,114 @@ check('Replace swaps the picture', editor.getJSON().content[1].attrs.src.endsWit
 plainImage.querySelector('[aria-label="Delete"]').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
 check('Delete removes the image', outline(editor.getJSON()).startsWith('paragraph(x),flipcard('), outline(editor.getJSON()));
 
+// 11b. The emoji picker.
+const emojiMod = load('local_ivblocks/editor/emoji');
+const emojiBox = () => holder.querySelector('.local-ivblocks-ed-emoji');
+const emojiButtons = () => [...holder.querySelectorAll('.local-ivblocks-ed-emoji button')];
+const press = (name) => {
+    const event = new window.KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true});
+    document.activeElement.dispatchEvent(event);
+    return event;
+};
+const stops = (name) => {
+    let stopped = false;
+    const watch = () => {
+        stopped = true;
+    };
+    holder.addEventListener('keydown', watch, {once: true});
+    return {fired: () => stopped, off: () => holder.removeEventListener('keydown', watch)};
+};
+check('the set is the brief\'s 73 characters in five groups', emojiMod.EMOJI_GROUPS.length === 5
+    && emojiMod.EMOJI_GROUPS.map((g) => g.length).join() === '17,12,12,20,12', emojiMod.EMOJI_GROUPS.map((g) => g.length));
+check('variation selectors survive the build', emojiMod.EMOJI_GROUPS[2][2] === '\u26A0\uFE0F'
+    && emojiMod.EMOJI_GROUPS[1][10] === '\u270D\uFE0F' && emojiMod.EMOJI_GROUPS[2][5] === '\u2139\uFE0F');
+
+made = fresh(doc(p('')));
+({editor} = made);
+editor.commands.focus();
+editor.commands.insertContent('/emo');
+await tick();
+check('"/emo" lists the Emoji entry', holder.querySelector('[role="listbox"]')
+    && holder.querySelector('[role="listbox"]').textContent === 'Emoji');
+key(editor, 'Enter');
+await tick(40);
+check('picking it opens the grid, with 73 buttons and the help line', emojiBox() !== null
+    && emojiButtons().length === 73 && emojiBox().textContent.includes('Control + Command + Space')
+    && emojiBox().getAttribute('role') === 'group' && emojiBox().getAttribute('aria-label') === 'Emoji');
+check('"/emo" is gone and the list closed', !editor.getText().includes('/emo') && holder.querySelector('[role="listbox"]') === null);
+check('roving tabindex: one stop, on the first button, which has the focus', emojiButtons().filter((b) => b.tabIndex === 0).length === 1
+    && document.activeElement === emojiButtons()[0]);
+press('ArrowRight');
+check('ArrowRight moves to the next one', document.activeElement === emojiButtons()[1]
+    && emojiButtons().filter((b) => b.tabIndex === 0).length === 1 && emojiButtons()[1].tabIndex === 0);
+press('ArrowDown');
+check('ArrowDown moves a row of 10 columns', document.activeElement === emojiButtons()[11], emojiButtons().indexOf(document.activeElement));
+press('ArrowUp');
+check('ArrowUp moves back a row', document.activeElement === emojiButtons()[1]);
+press('End');
+check('End goes to the last button', document.activeElement === emojiButtons()[72]);
+press('Home');
+check('Home goes to the first', document.activeElement === emojiButtons()[0]);
+press('ArrowLeft');
+check('ArrowLeft at the start stays', document.activeElement === emojiButtons()[0]);
+check('Down from the last row of a group lands in the next group, same column',
+    JSON.stringify(emojiMod.emojiTarget('ArrowDown', 0, 15)) === '[1,5]'
+    && JSON.stringify(emojiMod.emojiTarget('ArrowUp', 1, 5)) === '[0,15]'
+    && JSON.stringify(emojiMod.emojiTarget('ArrowUp', 1, 1)) === '[0,11]'
+    && emojiMod.emojiTarget('ArrowDown', 4, 11) === null && emojiMod.emojiTarget('ArrowUp', 0, 3) === null);
+press('ArrowRight');
+press('Enter');
+await tick();
+await tick(40);
+check('Enter inserts the focused character at the caret, closes the grid and returns the focus to the text',
+    editor.getText() === emojiMod.EMOJI_GROUPS[0][1] && emojiBox() === null && editor.view.hasFocus(), editor.getText());
+
+made = fresh(doc(p('ab')));
+({editor} = made);
+caretIn(editor, 'ab', 1);
+editor.commands.focus();
+// Tiptap's focus command lands on the next frame, after which the grid would see the focus leave.
+await tick(40);
+const toolbarEmoji = holder.querySelector('.local-ivblocks-ed-fulltoolbar [aria-label="Emoji"]');
+toolbarEmoji.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+await tick(40);
+check('the full-screen toolbar button opens the same grid', emojiBox() !== null && emojiButtons().length === 73
+    && emojiBox().textContent.includes('fuller picker'));
+press('ArrowDown');
+press('Enter');
+await tick();
+await tick(40);
+check('Enter inserts at the caret, between the letters, and closes the grid, the editor focused',
+    editor.getText() === `a${emojiMod.EMOJI_GROUPS[0][10]}b` && emojiBox() === null && editor.view.hasFocus(), editor.getText());
+
+made = fresh(doc(p('')));
+({editor} = made);
+editor.commands.focus();
+modalEscapes = 0;
+await tick(40);
+holder.querySelector('.local-ivblocks-ed-fulltoolbar [aria-label="Emoji"]').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+await tick(40);
+const escaped = press('Escape');
+await tick(40);
+check('Escape closes the grid without inserting, stays out of the modal and returns the focus',
+    emojiBox() === null && editor.getText() === '' && modalEscapes === 0 && escaped.defaultPrevented && editor.view.hasFocus());
+holder.querySelector('.local-ivblocks-ed-fulltoolbar [aria-label="Emoji"]').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+await tick(40);
+document.body.dispatchEvent(new window.MouseEvent('mousedown', {bubbles: true}));
+check('a click outside closes it', emojiBox() === null && editor.getText() === '');
+
+made = fresh(doc(titled('callout', 'T', [p('x')])));
+({editor} = made);
+caretIn(editor, 'T', 1);
+holder.querySelector('.local-ivblocks-ed-fulltoolbar [aria-label="Emoji"]').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+await tick(40);
+emojiButtons()[29 + 6].dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+await tick();
+const titleNode = editor.getJSON().content[0].content[0];
+check('a click inserts in a callout title as plain text, no marks, and closes the grid', titleNode.type === 'ivTitle'
+    && titleNode.content.map((n) => n.text).join('') === `T${emojiMod.EMOJI_GROUPS[2][6]}` && emojiBox() === null
+    && titleNode.content.every((n) => !n.marks), JSON.stringify(titleNode));
+
 // 12. The full-screen toolbar: undo and redo.
 made = fresh(doc(p('a')));
 ({editor} = made);
@@ -638,8 +747,8 @@ check('after a change undo is available', undo.getAttribute('aria-disabled') ===
 undo.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
 check('undo undoes', editor.getText() === 'a', editor.getText());
 check('redo is available after it', full.querySelector('[aria-label="Redo"]').getAttribute('aria-disabled') === 'false');
-check('S5 adds the Markdown import button', full.querySelectorAll('button').length === 3
-    && full.querySelector('[aria-label="Import Markdown"]') !== null);
+check('S5 adds the Markdown import button, S2 of v4 the emoji one', full.querySelectorAll('button').length === 4
+    && full.querySelector('[aria-label="Import Markdown"]') !== null && full.querySelector('[aria-label="Emoji"]') !== null);
 
 // 13. Escape with text selected collapses it and keeps the modal.
 modalEscapes = 0;

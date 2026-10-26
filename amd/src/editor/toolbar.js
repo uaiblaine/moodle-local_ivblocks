@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The editor's only fixed toolbar, shown at full screen (owner answer 5 of docs/PLAN-v3.md): undo, redo and the
+ * The editor's only fixed toolbar, shown at full screen (owner answer 5 of docs/PLAN-v3.md): undo, redo, emoji and the
  * Markdown import. Out of full screen styles.css hides it, and blocks come from the "/" menu and the "+" handle.
  *
  * Also the keyboard way between the text and the toolbars: Alt+F10 goes from the text to the first toolbar on
@@ -35,8 +35,9 @@ import {iconButton, rovingToolbar, setDisabled, stopKey} from 'local_ivblocks/ed
  * @param {HTMLElement} element The toolbar's element.
  * @param {Object} strings The tool config's `full` section.
  * @param {Function} importMarkdown (button) => void: opens the Markdown import dialogue under the button.
+ * @param {Function} pickEmoji (button) => void: opens the emoji picker under the button.
  */
-export const createFullToolbar = (editor, element, strings, importMarkdown) => {
+export const createFullToolbar = (editor, element, strings, importMarkdown, pickEmoji) => {
     const s = strings || {};
     element.className = 'local-ivblocks-ed-fulltoolbar local-ivblocks-ed-toolbar';
     element.setAttribute('role', 'toolbar');
@@ -44,7 +45,8 @@ export const createFullToolbar = (editor, element, strings, importMarkdown) => {
     const undo = iconButton(s.undo, 'undo', () => editor.chain().focus().undo().run());
     const redo = iconButton(s.redo, 'redo', () => editor.chain().focus().redo().run());
     const markdown = iconButton(s.markdown, 'markdown', () => importMarkdown(markdown));
-    element.append(undo, redo, markdown);
+    const emoji = iconButton(s.emoji, 'emoji', () => pickEmoji(emoji));
+    element.append(undo, redo, emoji, markdown);
     rovingToolbar(element);
     const refresh = () => {
         setDisabled(undo, !editor.can().undo());

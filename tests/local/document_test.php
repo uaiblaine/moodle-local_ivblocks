@@ -539,6 +539,51 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * The characters of the emoji picker's world: a ZWJ sequence (woman technologist, medium skin), a flag, a keycap
+     * and a variation-selector character.
+     *
+     * @return string[]
+     */
+    private static function emoji(): array {
+        return [
+            "\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}",
+            "\u{1F1E7}\u{1F1F7}",
+            "1\u{FE0F}\u{20E3}",
+            "\u{26A0}\u{FE0F}",
+        ];
+    }
+
+    /**
+     * Emoji are text: normalise() keeps every byte, in a paragraph and in a callout's title, is idempotent on them,
+     * and the stored JSON holds the characters themselves.
+     */
+    public function test_emoji_survive_normalise_and_storage(): void {
+        $text = 'a ' . implode(' ', self::emoji()) . ' z';
+        $source = self::doc(self::p($text), self::titled('callout', $text, [self::p($text)]));
+        $once = document::normalise($source);
+        $this->assertSame($text, $once['content'][0]['content'][0]['text']);
+        $this->assertSame($text, $once['content'][1]['content'][0]['content'][0]['text']);
+        $this->assertSame($text, $once['content'][1]['content'][1]['content'][0]['content'][0]['text']);
+        $this->assertSame($once, document::normalise($once));
+        $json = document::encode($once);
+        foreach (self::emoji() as $emoji) {
+            $this->assertStringContainsString($emoji, $json, 'Stored as the characters, not as \\u escapes.');
+        }
+        $this->assertSame($once, document::normalise(document::decode($json)));
+    }
+
+    /**
+     * The render carries the same bytes: in a paragraph and in a callout's title.
+     */
+    public function test_emoji_render_byte_identical(): void {
+        $this->resetAfterTest();
+        $text = 'a ' . implode(' ', self::emoji()) . ' z';
+        $html = $this->render(document::normalise(self::doc(self::p($text), self::titled('callout', $text, [self::p('body')]))));
+        $this->assertSame(2, substr_count($html, $text), 'Once in the paragraph and once in the title.');
+        $this->assertStringContainsString('<p>' . $text . '</p>', $html);
+    }
+
+    /**
      * An image keeps src, alt (capped at IMAGE_ALT_MAX), caption and wide (a real true only), as text.
      */
     public function test_image_attributes(): void {

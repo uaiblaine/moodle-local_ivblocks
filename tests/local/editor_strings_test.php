@@ -63,13 +63,13 @@ final class editor_strings_test extends \advanced_testcase {
         $config = editor_strings::tool_config();
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'highlights', 'textColours'],
+                'image', 'markdown', 'paste', 'emoji', 'highlights', 'textColours'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout', 'markdown',
+            'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout', 'emoji', 'markdown',
         ], array_keys($config['slash']));
         $this->assertSame([
             'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'textColor', 'textColorNone',
@@ -87,7 +87,11 @@ final class editor_strings_test extends \advanced_testcase {
         ], array_keys($config['table']));
         // The keys are the cap names of fbform::editor_limits(), which amd/src/editor/limits.js reads.
         $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun'], array_keys($config['limits']));
-        $this->assertSame(['label', 'undo', 'redo', 'markdown'], array_keys($config['full']));
+        $this->assertSame(['label', 'undo', 'redo', 'emoji', 'markdown'], array_keys($config['full']));
+        $this->assertSame(['grid', 'help'], array_keys($config['emoji']));
+        $this->assertSame(get_string('ed_toolemoji', 'local_ivblocks'), $config['slash']['emoji']);
+        $this->assertSame(get_string('ed_toolemoji', 'local_ivblocks'), $config['full']['emoji']);
+        $this->assertSame(get_string('ed_emojihelp', 'local_ivblocks'), $config['emoji']['help']);
         $this->assertSame([
             'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
             'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',

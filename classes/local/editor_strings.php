@@ -51,6 +51,7 @@ class editor_strings {
      * - markdown: the Markdown import dialogue (amd/src/editor/markdown.js);
      * - paste: the note on what a paste or an import left out or changed (amd/src/editor/paste.js NOTICES), each text
      *   with `{count}` where the editor puts its number, and the server's caps in it;
+     * - emoji: the picker's group name and its help line (the characters are in amd/src/editor/emoji.js, with no names);
      * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
      *   the value the mark stores and its name;
      * - textColours: the text colours the editor offers, exactly document::TEXT_COLOURS, each with its name (the
@@ -91,6 +92,7 @@ class editor_strings {
                 'reveal' => self::str('ed_toolreveal'),
                 'flipcard' => self::str('ed_toolflipcard'),
                 'callout' => self::str('ed_toolwarning'),
+                'emoji' => self::str('ed_toolemoji'),
                 'markdown' => self::str('ed_markdownimport'),
             ],
             'selection' => [
@@ -164,6 +166,7 @@ class editor_strings {
                 'label' => self::str('ed_fulltoolbar'),
                 'undo' => self::str('ed_undo'),
                 'redo' => self::str('ed_redo'),
+                'emoji' => self::str('ed_toolemoji'),
                 'markdown' => self::str('ed_markdownimport'),
             ],
             'nodes' => [
@@ -224,6 +227,10 @@ class editor_strings {
                 'tablesSplit' => get_string('ed_pastetablesplit', 'local_ivblocks', document::TABLE_MAX_ROWS),
                 'listsSplit' => get_string('ed_pastelistsplit', 'local_ivblocks', document::LIST_MAX_ITEMS),
                 'listsFlattened' => get_string('ed_pastelistflattened', 'local_ivblocks', document::LIST_MAX_DEPTH),
+            ],
+            'emoji' => [
+                'grid' => self::str('ed_emojigrid'),
+                'help' => self::str('ed_emojihelp'),
             ],
             'highlights' => $highlights,
             'textColours' => $textcolours,

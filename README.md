@@ -59,6 +59,8 @@ The editor
   the toolbar at full screen) converts a longer text or a `.md` file read in your browser. Images are not
   imported: each one becomes a place to choose its file from Moodle files, because an interaction shows
   only its own files.
+- **Emoji** are ordinary characters, inserted from a small picker ("Emoji" in the "/" menu, or in the toolbar at
+  full screen) or from the system's own, with nothing to load.
 - **Paste from Word, Excel and Google Docs** keeps what was copied: headings (one level down, so Word's
   Heading 1 becomes the editor's top heading), paragraphs with their formatting and links, Word's bulleted
   and numbered lists with their nesting and numbering, quote styles, and tables with their heading row.
@@ -68,7 +70,7 @@ The editor
   above (and a list over 200 items continues in another, a table over 50 rows is split with its heading
   row, columns over 12 are left out), and the editor says what it left out or why it refused a change.
 - **Full screen**: the switch beside the modal's close button gives the editor the whole screen, with a
-  small toolbar for undo, redo and the Markdown import; the editor remembers the choice in your browser.
+  small toolbar for undo, redo, emoji and the Markdown import; the editor remembers the choice in your browser.
 
 Images can be PNG, JPEG, GIF or WebP, never SVG. Moodle 4.5 has no WebP file type, so the editor
 refuses WebP there, with a message, unless the site adds that file type.

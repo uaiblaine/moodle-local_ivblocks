@@ -43,6 +43,7 @@ import {blockHandles} from 'local_ivblocks/editor/handles';
 import {videoFromLink} from 'local_ivblocks/editor/embed';
 import {popover} from 'local_ivblocks/editor/ui';
 import {pasteHandler} from 'local_ivblocks/editor/paste';
+import {openEmojiPicker} from 'local_ivblocks/editor/emoji';
 import {askMarkdown} from 'local_ivblocks/editor/markdown';
 
 /** @type {Object} The document of a new item: one empty paragraph, since a document holds one block at least. */
@@ -221,6 +222,16 @@ export const mount = (holder, options) => {
         }).catch(() => null);
     };
 
+    /**
+     * Open the emoji picker under the caret or under the control that opened it.
+     *
+     * @param {HTMLElement|undefined} control The button that opened it, or undefined for the caret (the "/" menu).
+     */
+    const pickEmoji = (control) => {
+        const {from, to} = editor.state.selection;
+        openEmojiPicker(holder, control || rangeReference(editor.view, from, to), editor, strings.emoji || {});
+    };
+
     const selection = selectionToolbar(() => editor, holder, strings);
     const table = tableToolbar(() => editor, strings.table, caps);
     const handles = blockHandles(holder, strings);
@@ -257,7 +268,12 @@ export const mount = (holder, options) => {
                 onDrop: (instance, files, pos) => insertFiles(files, pos),
             }),
             paste.extension,
-            slashMenu({host: holder, strings: strings.slash || {}, actions: {chooseImage, askVideo, importMarkdown}, refuse}),
+            slashMenu({
+                host: holder,
+                strings: strings.slash || {},
+                actions: {chooseImage, askVideo, importMarkdown, pickEmoji},
+                refuse,
+            }),
             selection.extension,
             table.extension,
             handles.extension,
@@ -288,7 +304,7 @@ export const mount = (holder, options) => {
     };
     editor.on('transaction', refresh);
     refresh();
-    createFullToolbar(editor, fullbar, strings.full, importMarkdown);
+    createFullToolbar(editor, fullbar, strings.full, importMarkdown, pickEmoji);
     escapeGuard(holder);
     toolbarKeys(holder, editor, () => [
         selection.element,
