@@ -21,8 +21,8 @@ types. Supports Moodle **4.5 through 5.3** (`$plugin->requires = 2024100700`,
 one job per supported branch in `.github/workflows/ci.yml`, with `IV_READ_TOKEN` for the two private
 dependencies — **update those jobs when `supported` changes**. Mounted on **m405, m502 and m503** (explicit
 `plugins.conf` line; `auto` once it is released). Test items: m502 item 4 (flexbook cmid 465); m405 and m503
-course "IV blocks S6" (cmid 15 and 215). The current plan is `docs/PLAN-v3.md` (the Tiptap port, with its "as
-built" notes); the earlier ones (`PLAN-v1`, `-v2`, `-markdown`, `-paste`, `-dragdrop`) and `docs/SPIKE.md`
+course "IV blocks S6" (cmid 15 and 215). The next plan is `docs/PLAN-v4.md` (colour, emoji, a table of contents
+and maths, answered 2026-10-26, not started); `docs/PLAN-v3.md` is the Tiptap port with its "as built" notes; the earlier ones (`PLAN-v1`, `-v2`, `-markdown`, `-paste`, `-dragdrop`) and `docs/SPIKE.md`
 describe the Editor.js line. Libraries and their build: `docs/VENDOR.md`.
 
 ## Agent orchestration budget (fleet rule, repeated here on purpose)
