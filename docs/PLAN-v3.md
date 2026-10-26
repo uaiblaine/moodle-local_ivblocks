@@ -9,8 +9,8 @@ template, built on MIT parts only:
 
 It was written on 2026-10-24, on top of `main` 2326a1e (2026102313, the Editor.js line with Markdown, Office
 paste and drag and drop). The owner approved the direction on 2026-10-24 after trying the spike in the m502
-modal. S0 to S6 are done on branch `v3-tiptap` and ship as 0.4.0 (2026-10-25); S7, the owner's manual pass,
-is open.
+modal. S0 to S6 are done on branch `v3-tiptap` and ship as 0.4.0 (2026-10-25, release `v0.4-r1`); S7, the owner's
+manual pass, is done (2026-10-26). The plugin stays BETA for now, by the owner's choice.
 
 The evidence is `docs/SPIKE-tiptap.md` on branch `spike-tiptap` (worktree `~/dev/moodle-local_ivblocks-tiptap`),
 together with its prototype modules, the bundle build and `classes/local/pm_document.php`. This plan cites
@@ -216,7 +216,7 @@ S6 as built (2026-10-25):
 | S4 | Flip card markup and front image (D5); caps for nested containers | Rendered without script on 4.5 and 5.3; PHPUnit | Done |
 | S5 | Paste and Markdown (D7) with the `paste-office` fixtures; `cli/migrate.php` | The fixtures paste into the expected trees (PHPUnit for the converter where it runs server-side, a browser check for the rest); a dry run and a real run on a copy of m502's items | Done |
 | S6 | Release gate: Behat rewritten (render, edit, drag through dispatched events), `security-diff-read`, version and CHANGELOG, Editor.js removed | The PR pipeline green on its final head | Done; its Behat and pipeline run on the PR |
-| S7 | Manual pass on 4.5, 5.2 and 5.3, light and dark; a real Word and Excel; the Moodle App (render only); a screen reader if available | Owner sign-off | Open |
+| S7 | Manual pass on 4.5, 5.2 and 5.3, light and dark; a real Word and Excel; the Moodle App (render only); a screen reader if available | Owner sign-off | Done (2026-10-26): signed off with no findings; on 4.5 a webp upload is refused until an administrator adds the `webp` file type (`image/webp`), as `document::image_types()` intends |
 
 The spike estimates 12 to 17 agent-days (SPIKE "Effort to parity"). Each stage is a local commit, with
 `[skip ci]` on intermediate pushes. One PR carries the whole port, and its final head runs the pipeline.
