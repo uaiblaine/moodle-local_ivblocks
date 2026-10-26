@@ -113,6 +113,14 @@ class document {
     ];
 
     /**
+     * @var string[] The text colours, by name: the page draws each one through a class and the theme's tokens
+     * (styles.css, .local-ivblocks-color-<name>), so the colour follows the theme and dark mode, and no style
+     * attribute is ever built from stored data. A name, never a hex value: the mark stores the name, and a
+     * `textColor` with a name not listed is dropped.
+     */
+    public const TEXT_COLOURS = ['blue', 'red', 'green', 'grey'];
+
+    /**
      * @var array Every node type a stored document may hold => the attributes kept on it. The schema's other
      * attributes are dropped; schema_lockstep_test names them. Keep in step with amd/src/editor/schema.js.
      */
@@ -154,6 +162,7 @@ class document {
         'strike' => [],
         'underline' => [],
         'highlight' => ['color'],
+        'textColor' => ['color'],
         'subscript' => [],
         'superscript' => [],
     ];
@@ -168,7 +177,7 @@ class document {
      */
     public const CONTAINER_TYPES = ['callout', 'accordion', 'reveal', 'flipcard'];
 
-    /** @var string[] Mark type => the element it renders as; link and highlight are built apart. */
+    /** @var string[] Mark type => the element it renders as; link, highlight and textColor are built apart. */
     private const MARK_TAGS = ['bold' => 'strong', 'code' => 'code', 'italic' => 'em', 'strike' => 's', 'underline' => 'u',
         'subscript' => 'sub', 'superscript' => 'sup'];
 
@@ -196,6 +205,12 @@ class document {
 
     /** @var string Stands for `</mark>` while clean_inline() runs the purifier. */
     private const MARK_CLOSE = "\u{E000}/mark\u{E001}";
+
+    /** @var string Opens a text colour while clean_inline() runs the purifier; the colour name follows, then MARK_END. */
+    private const COLOUR_OPEN = "\u{E000}color-";
+
+    /** @var string Stands for the `</span>` of a text colour while clean_inline() runs the purifier. */
+    private const COLOUR_CLOSE = "\u{E000}/color\u{E001}";
 
     /** @var string The prefix an image URL must carry once file_save_draft_area_files() has run. */
     private const PLUGINFILE_PREFIX = '@@PLUGINFILE@@/';
@@ -791,6 +806,14 @@ class document {
                     : ['type' => 'highlight'];
                 continue;
             }
+            if ($type === 'textColor') {
+                // A colour mark without a listed colour means nothing: it is dropped, not kept bare.
+                $color = strtolower(self::text($attrs['color'] ?? null));
+                if (in_array($color, self::TEXT_COLOURS, true)) {
+                    $kept['textColor'] = ['type' => 'textColor', 'attrs' => ['color' => $color]];
+                }
+                continue;
+            }
             $kept[$type] = ['type' => $type];
         }
         if (isset($kept['code'])) {
@@ -877,6 +900,16 @@ class document {
             $html
         );
         $html = str_replace(self::MARK_CLOSE, '</mark>', $html);
+        // The class comes from the list, never from the captured text; an unlisted name keeps the span balanced.
+        $html = preg_replace_callback(
+            '~' . self::COLOUR_OPEN . '([a-z]+)' . self::MARK_END . '~u',
+            function (array $match): string {
+                $class = in_array($match[1], self::TEXT_COLOURS, true) ? ' local-ivblocks-color-' . $match[1] : '';
+                return '<span class="local-ivblocks-color' . $class . '">';
+            },
+            $html
+        );
+        $html = str_replace(self::COLOUR_CLOSE, '</span>', $html);
         return str_replace('<a href="', '<a rel="noopener" href="', $html);
     }
 
@@ -1116,6 +1149,9 @@ class document {
         if ($mark['type'] === 'highlight') {
             $colour = array_search($mark['attrs']['color'] ?? '', self::HIGHLIGHT_COLOURS, true);
             return self::MARK_OPEN . ($colour === false ? '' : '-' . $colour) . self::MARK_END . $html . self::MARK_CLOSE;
+        }
+        if ($mark['type'] === 'textColor') {
+            return self::COLOUR_OPEN . $mark['attrs']['color'] . self::MARK_END . $html . self::COLOUR_CLOSE;
         }
         $tag = self::MARK_TAGS[$mark['type']];
         return "<{$tag}>{$html}</{$tag}>";

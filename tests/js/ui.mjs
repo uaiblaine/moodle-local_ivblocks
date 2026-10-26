@@ -82,7 +82,7 @@ const strings = {
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
         reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
-        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', link: 'Link', subscript: 'Subscript',
+        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour', textColorNone: 'Default colour', link: 'Link', subscript: 'Subscript',
         superscript: 'Superscript', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right',
         alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
     link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
@@ -103,6 +103,8 @@ const strings = {
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
+    textColours: [{name: 'blue', label: 'Blue'}, {name: 'red', label: 'Red'}, {name: 'green', label: 'Green'},
+        {name: 'grey', label: 'Grey'}],
 };
 
 const {mount} = load('local_ivblocks/editor/editor');
@@ -531,7 +533,7 @@ check('Remove takes the link off', !JSON.stringify(editor.getJSON()).includes('"
 const bubble = editor.extensionManager.extensions.find((e) => e.name === 'bubbleMenu').options.element;
 const bubbleButtons = [...bubble.querySelectorAll('button:not([role^="menuitem"])')].filter((b) => !b.closest('[hidden]'));
 check('the selection toolbar is a named toolbar', bubble.getAttribute('role') === 'toolbar' && bubble.getAttribute('aria-label') === 'Formatting');
-check('it has every control: 5 marks, highlight, link, sub, sup, 4 alignments, turn into', bubbleButtons.length === 14,
+check('it has every control: 5 marks, highlight, text colour, link, sub, sup, 4 alignments, turn into', bubbleButtons.length === 15,
     bubbleButtons.map((b) => b.getAttribute('aria-label') || b.textContent));
 check('every control is named', bubbleButtons.every((b) => (b.getAttribute('aria-label') || b.textContent).trim() !== ''));
 check('one tab stop (roving)', bubbleButtons.filter((b) => b.tabIndex === 0).length === 1);
@@ -539,7 +541,17 @@ check('every icon is hidden from assistive technology', [...bubble.querySelector
 const highlightItems = [...bubble.querySelectorAll('[role^="menuitem"]')].filter((b) => b.closest('[aria-label="Highlight"]'));
 check('highlight offers the five server colours and none', highlightItems.map((b) => b.textContent).join()
     === 'Yellow,Green,Blue,Red,Grey,No highlight', highlightItems.map((b) => b.textContent));
+const colourItems = [...bubble.querySelectorAll('[role^="menuitem"]')].filter((b) => b.closest('[aria-label="Text colour"]'));
+check('text colour offers the four server colours and the default', colourItems.map((b) => b.textContent).join()
+    === 'Blue,Red,Green,Grey,Default colour', colourItems.map((b) => b.textContent));
 editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 5)));
+colourItems.find((b) => b.textContent === 'Red').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('a text colour item applies the mark with the palette name', editor.isActive('textColor', {color: 'red'})
+    && JSON.stringify(editor.getJSON()).includes('"textColor"') && JSON.stringify(editor.getJSON()).includes('"color":"red"'));
+check('the mark renders as a span of the page\'s class, with no style', editor.getHTML().includes('data-iv-color="red"')
+    && editor.getHTML().includes('local-ivblocks-color-red') && !editor.getHTML().includes('style="color'), editor.getHTML());
+colourItems.find((b) => b.textContent === 'Default colour').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('Default colour removes the mark', !editor.isActive('textColor') && !JSON.stringify(editor.getJSON()).includes('"textColor"'));
 bubbleButtons.find((b) => b.getAttribute('aria-label') === 'Bold').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
 check('Bold applies and shows pressed', editor.isActive('bold')
     && bubbleButtons.find((b) => b.getAttribute('aria-label') === 'Bold').getAttribute('aria-pressed') === 'true');
@@ -654,7 +666,7 @@ outside.remove();
 // 13b. The More menu: low-priority groups move into it when the row does not fit.
 const moreWrap = bar.querySelector('.local-ivblocks-ed-menu [aria-label="More"]').closest('.local-ivblocks-ed-menu');
 check('More is hidden while the row fits', moreWrap.hidden === true
-    && bar.querySelectorAll('button:not([role^="menuitem"])').length === 15);
+    && bar.querySelectorAll('button:not([role^="menuitem"])').length === 16);
 bar.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.click());
 let narrow = true;
 Object.defineProperty(bar, 'scrollWidth', {configurable: true, get: () => (narrow && !moreWrap.hidden ? 300 : (narrow ? 900 : 300))});
@@ -674,7 +686,7 @@ check('its menu holds sub, super and the four alignments', moreItems.map((i) => 
     === 'Subscript,Superscript,Align left,Centre,Align right,Justify', moreItems.map((i) => i.textContent));
 check('arrows skip the hidden controls', (() => {
     const visible = [...bar.querySelectorAll('button:not([role^="menuitem"])')].filter((b) => !b.closest('[hidden]'));
-    return visible.length === 9 && !visible.some((b) => b.getAttribute('aria-label') === 'Justify');
+    return visible.length === 10 && !visible.some((b) => b.getAttribute('aria-label') === 'Justify');
 })());
 if (!bar.isConnected) {
     holder.append(bar);

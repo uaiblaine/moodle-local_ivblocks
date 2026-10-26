@@ -52,14 +52,21 @@ class editor_strings {
      * - paste: the note on what a paste or an import left out or changed (amd/src/editor/paste.js NOTICES), each text
      *   with `{count}` where the editor puts its number, and the server's caps in it;
      * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
-     *   the value the mark stores and its name.
+     *   the value the mark stores and its name;
+     * - textColours: the text colours the editor offers, exactly document::TEXT_COLOURS, each with its name (the
+     *   palette name the mark stores) and its label.
      *
-     * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'].
+     * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'], textColours one of
+     *     ['name', 'label'].
      */
     public static function tool_config(): array {
         $highlights = [];
         foreach (document::HIGHLIGHT_COLOURS as $name => $color) {
             $highlights[] = ['name' => $name, 'color' => $color, 'label' => self::colour_name($name)];
+        }
+        $textcolours = [];
+        foreach (document::TEXT_COLOURS as $name) {
+            $textcolours[] = ['name' => $name, 'label' => self::colour_name($name)];
         }
         return [
             'label' => self::str('content'),
@@ -95,6 +102,8 @@ class editor_strings {
                 'code' => self::str('ed_toolinlinecode'),
                 'highlight' => self::str('ed_toolmarker'),
                 'highlightNone' => self::str('ed_highlightnone'),
+                'textColor' => self::str('ed_textcolour'),
+                'textColorNone' => self::str('ed_textcolournone'),
                 'link' => self::str('ed_toollink'),
                 'subscript' => self::str('ed_subscript'),
                 'superscript' => self::str('ed_superscript'),
@@ -217,6 +226,7 @@ class editor_strings {
                 'listsFlattened' => get_string('ed_pastelistflattened', 'local_ivblocks', document::LIST_MAX_DEPTH),
             ],
             'highlights' => $highlights,
+            'textColours' => $textcolours,
         ];
     }
 

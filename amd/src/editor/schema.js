@@ -27,7 +27,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import {
-    StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit, Node, mergeAttributes, textblockTypeInputRule,
+    StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit, Node, Mark, mergeAttributes, textblockTypeInputRule,
 } from 'local_ivblocks/libraries/tiptap';
 
 /**
@@ -89,6 +89,43 @@ const marked = (marker) => ({
     },
     renderHTML({HTMLAttributes}) {
         return ['div', mergeAttributes(HTMLAttributes, {[marker]: ''}), 0];
+    },
+});
+
+/**
+ * The text colour mark: one attribute, `color`, holding a palette name (document::TEXT_COLOURS), never a hex
+ * value. It renders as a span the page's own classes colour, and parses only that span, so a Word or web paste
+ * with a style="color:..." brings no colour in (PLAN-v4, D2).
+ *
+ * @type {object}
+ */
+const TextColor = Mark.create({
+    name: 'textColor',
+    addAttributes() {
+        return {
+            color: {
+                'default': null,
+                // A name is lower-case letters only: anything else would add classes of its own to the editor's span.
+                parseHTML: (element) => (/^[a-z]+$/.test(element.getAttribute('data-iv-color') || '')
+                    ? element.getAttribute('data-iv-color') : null),
+                renderHTML: (attributes) => (attributes.color ? {
+                    'data-iv-color': attributes.color,
+                    'class': `local-ivblocks-color local-ivblocks-color-${attributes.color}`,
+                } : {}),
+            },
+        };
+    },
+    parseHTML() {
+        return [{tag: 'span[data-iv-color]'}];
+    },
+    renderHTML({HTMLAttributes}) {
+        return ['span', HTMLAttributes, 0];
+    },
+    addCommands() {
+        return {
+            setTextColor: (color) => ({commands}) => commands.setMark(this.name, {color}),
+            unsetTextColor: () => ({commands}) => commands.unsetMark(this.name),
+        };
     },
 });
 
@@ -186,6 +223,7 @@ export const extensions = () => [
     }),
     IvImage,
     Highlight.configure({multicolor: true}),
+    TextColor,
     TextAlign.configure({types: ['heading', 'paragraph']}),
     Subscript,
     Superscript,

@@ -41,13 +41,29 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The text colours are exactly the server's palette, in its order, each with a name of its own, and the two
+     * selection strings exist.
+     */
+    public function test_text_colours_are_the_server_palette(): void {
+        $config = editor_strings::tool_config();
+        $this->assertSame(document::TEXT_COLOURS, array_column($config['textColours'], 'name'));
+        $labels = array_column($config['textColours'], 'label');
+        $this->assertSame(count($labels), count(array_unique($labels)));
+        foreach ($config['textColours'] as $colour) {
+            $this->assertNotSame($colour['name'], $colour['label'], 'A lang string, not the fallback.');
+        }
+        $this->assertSame(get_string('ed_textcolour', 'local_ivblocks'), $config['selection']['textColor']);
+        $this->assertSame(get_string('ed_textcolournone', 'local_ivblocks'), $config['selection']['textColorNone']);
+    }
+
+    /**
      * The config has a section per part of the editor (the keys amd/src/editor/ reads) and every text is set.
      */
     public function test_tool_config_shape(): void {
         $config = editor_strings::tool_config();
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'highlights'],
+                'image', 'markdown', 'paste', 'highlights', 'textColours'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
@@ -56,8 +72,8 @@ final class editor_strings_test extends \advanced_testcase {
             'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout', 'markdown',
         ], array_keys($config['slash']));
         $this->assertSame([
-            'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'link', 'subscript',
-            'superscript', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'more', 'turnInto',
+            'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'textColor', 'textColorNone',
+            'link', 'subscript', 'superscript', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'more', 'turnInto',
         ], array_keys($config['selection']));
         $this->assertSame(['add', 'edit', 'url', 'remove', 'invalid', 'ok', 'cancel'], array_keys($config['link']));
         $this->assertSame(['embed', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));

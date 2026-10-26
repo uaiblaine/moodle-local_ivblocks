@@ -384,6 +384,81 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * A text colour keeps a palette name (stored in lower case); any other name, or none, drops the mark; inline
+     * code stands alone; normalising twice changes nothing.
+     */
+    public function test_text_colours(): void {
+        $marks = function ($color, array $more = []): array {
+            $mark = ['type' => 'textColor', 'attrs' => ['color' => $color]];
+            $doc = document::normalise(self::doc(self::p('x', array_merge([$mark], $more))));
+            return $doc['content'][0]['content'][0]['marks'] ?? [];
+        };
+        foreach (document::TEXT_COLOURS as $name) {
+            $expected = [['type' => 'textColor', 'attrs' => ['color' => $name]]];
+            $this->assertSame($expected, $marks($name));
+            $this->assertSame($expected, $marks(strtoupper($name)));
+        }
+        foreach (['orange', '#ff0000', 'red;x', ['red'], '', null] as $color) {
+            $this->assertSame([], $marks($color), 'An unlisted colour drops the mark.');
+        }
+        $bare = document::normalise(self::doc(self::p('x', [['type' => 'textColor']])));
+        $this->assertSame([], $bare['content'][0]['content'][0]['marks'] ?? []);
+        $this->assertSame([['type' => 'code']], $marks('red', [['type' => 'code']]));
+        $this->assertSame(
+            [['type' => 'highlight', 'attrs' => ['color' => '#fff3cd']], ['type' => 'textColor', 'attrs' => ['color' => 'blue']]],
+            $marks('blue', [['type' => 'highlight', 'attrs' => ['color' => '#fff3cd']]])
+        );
+        $doc = self::doc(self::p('x', [['type' => 'textColor', 'attrs' => ['color' => 'Green']], ['type' => 'bold']]));
+        $once = document::normalise($doc);
+        $this->assertSame($once, document::normalise($once));
+    }
+
+    /**
+     * Each palette name renders as a span of its class; nested in a highlight and a link, the markup stays balanced;
+     * the private-use tokens in text render no span; an unlisted name in a token never reaches a class.
+     */
+    public function test_text_colours_render(): void {
+        $this->resetAfterTest();
+        foreach (document::TEXT_COLOURS as $name) {
+            $mark = ['type' => 'textColor', 'attrs' => ['color' => $name]];
+            $html = $this->render(self::doc(self::p('word', [$mark])));
+            $this->assertStringContainsString(
+                '<span class="local-ivblocks-color local-ivblocks-color-' . $name . '">word</span>',
+                $html
+            );
+            $this->assertStringNotContainsString('style=', $html);
+        }
+        $marks = [
+            ['type' => 'link', 'attrs' => ['href' => 'https://moodle.org/']],
+            ['type' => 'highlight', 'attrs' => ['color' => '#f8d7da']],
+            ['type' => 'textColor', 'attrs' => ['color' => 'red']],
+        ];
+        $html = $this->render(self::doc(self::p('both', $marks)));
+        $this->assertStringContainsString(
+            '<a rel="noopener" href="https://moodle.org/"><mark class="local-ivblocks-mark local-ivblocks-mark-red">'
+                . '<span class="local-ivblocks-color local-ivblocks-color-red">both</span></mark></a>',
+            $html
+        );
+        $forged = $this->render(self::doc(self::p("a\u{E000}color-red\u{E001}b\u{E000}/color\u{E001}c")));
+        $this->assertStringNotContainsString('local-ivblocks-color', $forged);
+        $this->assertStringNotContainsString('<span', $forged);
+    }
+
+    /**
+     * An opening token with a name outside the palette gives the plain colour span: balanced, and no class from
+     * the captured text.
+     */
+    public function test_clean_inline_builds_the_colour_class_from_the_list(): void {
+        $html = document::clean_inline("\u{E000}color-evil\u{E001}x\u{E000}/color\u{E001}");
+        $this->assertSame('<span class="local-ivblocks-color">x</span>', $html);
+        $this->assertStringNotContainsString('evil', $html);
+        $this->assertSame(
+            '<span class="local-ivblocks-color local-ivblocks-color-blue">x</span>',
+            document::clean_inline("\u{E000}color-blue\u{E001}x\u{E000}/color\u{E001}")
+        );
+    }
+
+    /**
      * A link keeps a target the purifier keeps, in the purifier's spelling, and nothing but its href.
      */
     public function test_link_targets(): void {
@@ -446,6 +521,7 @@ final class document_test extends \advanced_testcase {
     public function test_text_is_cleaned_for_storage(): void {
         $this->assertSame("a\tb\nc", document::clean_stored("a\x00\tb\x1F\nc\x7F"));
         $this->assertSame('xmarky', document::clean_stored("x\u{E000}mark\u{E001}y"));
+        $this->assertSame('xcolor-redy', document::clean_stored("x\u{E000}color-red\u{E001}y"));
         $this->assertSame('é', document::clean_stored('é'));
         $this->assertSame('ab', document::clean_stored("a\xC3b"));
 

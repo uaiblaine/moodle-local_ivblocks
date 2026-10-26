@@ -19,8 +19,9 @@ Blocks
 ------
 
 - **Text**: paragraph and heading (levels 2 to 4), aligned left, centre, right or justified, with bold,
-  italic, underline, strikethrough, highlight in a choice of colours, inline code, subscript, superscript
-  and links inside the text.
+  italic, underline, strikethrough, highlight in a choice of colours, text colour, inline code, subscript, superscript
+  and links inside the text. Text colour is a fixed palette (blue, red, green, grey) drawn from the theme's own
+  colours, so it follows dark mode; colour should never carry meaning on its own.
 - **List**: bulleted or numbered, and a bulleted list may sit under a numbered one, nested up to three
   levels.
 - **Image**: uploaded, pasted, dropped, or chosen with "Image from Moodle files", which opens Moodle's

@@ -107,7 +107,8 @@ const strings = {
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
         reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
-        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', link: 'Link', subscript: 'Subscript',
+        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour',
+        textColorNone: 'Default colour', link: 'Link', subscript: 'Subscript',
         superscript: 'Superscript', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right',
         alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
     link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
@@ -137,6 +138,8 @@ const strings = {
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
+    textColours: [{name: 'blue', label: 'Blue'}, {name: 'red', label: 'Red'}, {name: 'green', label: 'Green'},
+        {name: 'grey', label: 'Grey'}],
 };
 
 const {mount} = load('local_ivblocks/editor/editor');
@@ -416,6 +419,25 @@ check('the Word source is still the cleaner\'s, Google Docs now too', officeSour
     check('a late paste lands where the caret was, mapped through later typing', outline(json).startsWith('paragraph(Xbefore),paragraph(Pasted),image()')
         || outline(json).startsWith('paragraph(XbeforePasted),image()'), outline(json));
     check('…with its uploaded image', find(json, (n) => n.type === 'image')[0].attrs.src.endsWith('late.png'));
+}
+
+// 3b. Text colour (PLAN-v4, D2): a style="color" from Word or the web brings none in; our own span keeps its name.
+{
+    const styled = fresh({type: 'doc', content: [p('')]});
+    pasteEvent(styled.editor, {'text/html': '<p><span style="color:#ff0000">x</span></p>'});
+    await settle(styled);
+    check('a pasted style="color" brings no textColor mark', !JSON.stringify(styled.editor.getJSON()).includes('textColor')
+        && textOf(styled.editor.getJSON()).includes('x'), styled.editor.getJSON());
+    const named = fresh({type: 'doc', content: [p('')]});
+    pasteEvent(named.editor, {'text/html': '<p><span data-iv-color="red">x</span></p>'});
+    await settle(named);
+    check('a pasted span[data-iv-color] keeps its palette name', JSON.stringify(named.editor.getJSON())
+        .includes('{"type":"textColor","attrs":{"color":"red"}}'), named.editor.getJSON());
+    const forged = fresh({type: 'doc', content: [p('')]});
+    pasteEvent(forged.editor, {'text/html': '<p><span data-iv-color="red d-none">x</span></p>'});
+    await settle(forged);
+    check('a pasted colour name that is not one word adds no class to the editor', !forged.editor.getHTML().includes('d-none')
+        && !JSON.stringify(forged.editor.getJSON()).includes('d-none'), forged.editor.getHTML());
 }
 
 // 4. Markdown: the detection, the mapping and the paste.

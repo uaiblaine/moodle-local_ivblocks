@@ -49,6 +49,7 @@ const PATHS = {
     strike: '<path d="M4 12h16M16 7a4 3 0 0 0-8 0c0 4 8 3 8 7a4 3 0 0 1-8 1"/>',
     code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
     highlight: '<path d="M9 15l-3 3h5l1.5-1.5M9 15l8.5-8.5a2 2 0 0 1 3 3L12 18M9 15l3 3"/><path d="M3 21h18"/>',
+    textColor: '<path d="M7 15l5-11 5 11M9 11h6"/><path d="M4 20h16"/>',
     link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
     subscript: '<path d="M4 6l8 10M12 6l-8 10M17 20h4c0-2-4-2-4-4a2 2 0 0 1 4 0"/>',
     superscript: '<path d="M4 8l8 10M12 8l-8 10M17 10h4c0-2-4-2-4-4a2 2 0 0 1 4 0"/>',

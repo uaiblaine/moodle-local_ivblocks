@@ -97,7 +97,7 @@ const strings = {
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
         reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
-        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', link: 'Link', subscript: 'Subscript',
+        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour', textColorNone: 'Default colour', link: 'Link', subscript: 'Subscript',
         superscript: 'Superscript', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right',
         alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
     link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
@@ -121,6 +121,8 @@ const strings = {
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
+    textColours: [{name: 'blue', label: 'Blue'}, {name: 'red', label: 'Red'}, {name: 'green', label: 'Green'},
+        {name: 'grey', label: 'Grey'}],
 };
 
 const {mount} = load('local_ivblocks/editor/editor');
@@ -630,7 +632,7 @@ if (!bubble.isConnected) {
     holder.append(bubble);
 }
 const bubbleMenus = [...bubble.querySelectorAll('.local-ivblocks-ed-menu')];
-check('the selection toolbar has its three menus', bubbleMenus.length === 3);
+check('the selection toolbar has its four menus', bubbleMenus.length === 4);
 editor.commands.focus();
 editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 6)));
 await tick();

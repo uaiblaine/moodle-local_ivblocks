@@ -134,7 +134,7 @@ export const showsOverText = (editor, element) => {
 };
 
 /**
- * The selection toolbar: marks, highlight, link, subscript and superscript, alignment and "turn into". It stays
+ * The selection toolbar: marks, highlight, text colour, link, subscript and superscript, alignment and "turn into". It stays
  * in one row; what does not fit (sub- and superscript, alignment) goes to a "More" menu.
  *
  * @param {Function} editorOf Returns the editor, which exists only after the extension is made.
@@ -186,6 +186,18 @@ export const selectionToolbar = (editorOf, host, strings) => {
         setDisabled(highlight.toggle, !editorOf().can().setHighlight());
     });
 
+    // Exactly document::TEXT_COLOURS, from the tool config: the server drops any other name.
+    const textColor = menuButton(s.textColor, (strings.textColours || []).map((colour) => ({
+        label: colour.label,
+        run: () => chain().setTextColor(colour.name).run(),
+        active: () => editorOf().isActive('textColor', {color: colour.name}),
+    })).concat([{label: s.textColorNone, run: () => chain().unsetTextColor().run()}]), {icon: 'textColor', boundary: host});
+    refreshers.push(() => {
+        textColor.refresh();
+        textColor.toggle.setAttribute('aria-pressed', editorOf().isActive('textColor') ? 'true' : 'false');
+        setDisabled(textColor.toggle, !editorOf().can().setTextColor('blue'));
+    });
+
     const link = toggle(s.link, 'link', () => editLink(editorOf(), host, strings.link || {}),
         () => editorOf().isActive('link'), () => editorOf().can().setLink({href: 'https://example.org'}));
 
@@ -232,6 +244,7 @@ export const selectionToolbar = (editorOf, host, strings) => {
         mark(s.strike, 'strike', 'toggleStrike', 'strike'),
         mark(s.code, 'code', 'toggleCode', 'code'),
         highlight.element,
+        textColor.element,
         link,
         low(separator()),
         low(mark(s.subscript, 'subscript', 'toggleSubscript', 'subscript')),

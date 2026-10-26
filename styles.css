@@ -663,6 +663,75 @@
     background-color: var(--bs-secondary-bg-subtle, #e2e3e5);
 }
 
+/* Text colours (document::TEXT_COLOURS): plugin tokens on the theme's, declared on both roots the colour is painted in. */
+.local-ivblocks-content,
+.local-ivblocks-editor {
+    --local-ivblocks-color-blue: var(--bs-primary, var(--primary, #0f6cbf));
+    --local-ivblocks-color-red: var(--bs-danger, var(--danger, #ca3120));
+    --local-ivblocks-color-green: var(--bs-success, var(--success, #357a32));
+    --local-ivblocks-color-grey: var(--bs-secondary-color, #6a737b);
+}
+
+/* In dark mode the base colours fall to about 2.9:1 on the body, so each moves to its text-emphasis token. */
+:root[data-bs-theme="dark"] .local-ivblocks-content,
+:root[data-bs-theme="dark"] .local-ivblocks-editor {
+    --local-ivblocks-color-blue: var(--bs-primary-text-emphasis, #0f6cbf);
+    --local-ivblocks-color-red: var(--bs-danger-text-emphasis, #ca3120);
+    --local-ivblocks-color-green: var(--bs-success-text-emphasis, #357a32);
+    --local-ivblocks-color-grey: var(--bs-secondary-color, #6a737b);
+}
+
+.local-ivblocks-content .local-ivblocks-color-blue,
+.local-ivblocks-editor .local-ivblocks-color-blue {
+    color: var(--local-ivblocks-color-blue);
+}
+
+.local-ivblocks-content .local-ivblocks-color-red,
+.local-ivblocks-editor .local-ivblocks-color-red {
+    color: var(--local-ivblocks-color-red);
+}
+
+.local-ivblocks-content .local-ivblocks-color-green,
+.local-ivblocks-editor .local-ivblocks-color-green {
+    color: var(--local-ivblocks-color-green);
+}
+
+.local-ivblocks-content .local-ivblocks-color-grey,
+.local-ivblocks-editor .local-ivblocks-color-grey {
+    color: var(--local-ivblocks-color-grey);
+}
+
+/* Inside a highlight, in either nesting, the subtle fills drop the base colours under 4.5:1: the text takes the
+   -text-emphasis shade (the light fallbacks are Bootstrap's shade-color(colour, 60%) of the 4.5 colours). The page's
+   highlight is a classed element, the editor's a bare mark. */
+.local-ivblocks-content .local-ivblocks-mark .local-ivblocks-color-blue,
+.local-ivblocks-content .local-ivblocks-color-blue .local-ivblocks-mark,
+.local-ivblocks-editor mark .local-ivblocks-color-blue,
+.local-ivblocks-editor .local-ivblocks-color-blue mark {
+    color: var(--bs-primary-text-emphasis, #062b4c);
+}
+
+.local-ivblocks-content .local-ivblocks-mark .local-ivblocks-color-red,
+.local-ivblocks-content .local-ivblocks-color-red .local-ivblocks-mark,
+.local-ivblocks-editor mark .local-ivblocks-color-red,
+.local-ivblocks-editor .local-ivblocks-color-red mark {
+    color: var(--bs-danger-text-emphasis, #51140d);
+}
+
+.local-ivblocks-content .local-ivblocks-mark .local-ivblocks-color-green,
+.local-ivblocks-content .local-ivblocks-color-green .local-ivblocks-mark,
+.local-ivblocks-editor mark .local-ivblocks-color-green,
+.local-ivblocks-editor .local-ivblocks-color-green mark {
+    color: var(--bs-success-text-emphasis, #153114);
+}
+
+.local-ivblocks-content .local-ivblocks-mark .local-ivblocks-color-grey,
+.local-ivblocks-content .local-ivblocks-color-grey .local-ivblocks-mark,
+.local-ivblocks-editor mark .local-ivblocks-color-grey,
+.local-ivblocks-editor .local-ivblocks-color-grey mark {
+    color: var(--bs-secondary-color, #2a2e31);
+}
+
 /* Themes often give blockquote a bar of their own; this rule is more specific, so the quote has one bar. */
 .local-ivblocks-content .local-ivblocks-quote {
     margin: 1rem 0;

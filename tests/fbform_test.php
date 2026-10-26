@@ -393,7 +393,7 @@ final class fbform_test extends \advanced_testcase {
         $config = $attribute('toolconfig');
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'highlights'],
+                'image', 'markdown', 'paste', 'highlights', 'textColours'],
             array_keys($config)
         );
         $this->assertSame(get_string('ed_toolbold', 'local_ivblocks'), $config['selection']['bold']);

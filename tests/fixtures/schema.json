@@ -259,6 +259,13 @@
         }
       }
     },
+    "textColor": {
+      "attrs": {
+        "color": {
+          "default": null
+        }
+      }
+    },
     "subscript": {
       "attrs": {}
     },
