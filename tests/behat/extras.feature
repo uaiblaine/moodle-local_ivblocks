@@ -115,9 +115,10 @@ Feature: The extras of the block editor: text colour, emoji, a table of contents
     And I click on "Save changes" "button" in the "Edit Typed document" "dialogue"
     And "Edit Typed document" "dialogue" should not exist
     And I am on the "Test flexbook > Typed document" "mod_flexbook > Embed" page
-    Then I should see "\[ x^2 \]" in the ".local-ivblocks-math-block" "css_element"
-    # The filter wraps the whole text it is given, so its span is around the content, not inside the formula.
-    And ".filter_mathjaxloader_equation .local-ivblocks-math-block" "css_element" should exist
+    # The filter wraps the whole text it is given, so its span is around the content, not inside the formula. The
+    # TeX itself is not asserted as text: where the browser reaches MathJax's CDN (GitHub's runners) the formula is
+    # typeset and its source replaced, and where it does not (behind a proxy) it stays; PHPUnit pins the markup.
+    Then ".filter_mathjaxloader_equation .local-ivblocks-math-block" "css_element" should exist
     # With the filter off the learner would read the TeX: the editor says so when a formula is inserted.
     And the "mathjaxloader" filter is "off"
     # Another interaction: the one just saved ends in the formula, where Enter edits the formula instead.
