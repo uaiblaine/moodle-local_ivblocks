@@ -9,7 +9,8 @@ v4 plans the five extras that PLAN-v3's owner answer 4 left for later:
 
 It was written on 2026-10-26, on top of `main` 2c32c28 (0.4.0 BETA, release `v0.4-r1`). Nothing is implemented.
 The owner answered every question the same day (at the end): mentions are out of v4, so v4 builds four extras,
-colour, emoji, the table of contents and maths, and ships them as 0.5.0.
+colour, emoji, the table of contents and maths, and ships them as 0.5.0. S1 to S5 are done on branch
+`v4-extras` (2026-10-26); S6, the owner's manual pass, is open.
 
 The rules of v1 to v3 hold:
 - Never trust the editor's JSON: normalise on save, and clean or escape again on render.
@@ -171,9 +172,10 @@ editing. Nothing about headings is stored:
 - **Placement:** the document's top level only, at most one. `doc` becomes `(block | container | toc)+` with a
   `toc` group of one node. `normalise()` keeps the first and drops later ones, and drops one found anywhere else.
   The lockstep test's assertion on `doc` changes with it. `data-limits` carries `toc: 1` for `limits.js`.
-- **Entries:** the headings (H2–H4) at the top level and inside callouts, as a nested list. Headings inside an
-  accordion, a reveal or a flip card are left out (owner answer 3): they sit in a closed `details`, and whether a
-  browser opens one on a fragment link varies.
+- **Entries:** the headings (H2–H4) visible on load, as a nested list: at the top level and in a callout, a quote,
+  a list item or a cell. Headings inside an accordion, a reveal or a flip card are left out (owner answer 3): they
+  sit in a closed `details`, and whether a browser opens one on a fragment link varies. A heading with no text
+  keeps its number and gets no entry. (As built in S3: the first draft named only the top level and callouts.)
 - **Anchors:** derived at render, `ivb-<item id>-h<n>`, where `n` counts the document's headings in order, all of
   them. They are written only when the document has a table of contents, so other pages do not change. The item id
   keeps them unique when several interactions share a flexbook page.
@@ -295,7 +297,7 @@ Each stage is a local commit on the release branch, with `[skip ci]` on intermed
 |---|---|---|
 | S1 | Text colour (D2): mark, palette, tokens and the dark and highlight pairs, menu, strings | The lockstep test passes with `textColor`. A Word paste brings no colour. Contrast is measured on m405, m502 and m503 light and dark, on white and on each highlight, at 4.5:1 or more. The colour gates go red. |
 | S2 | Emoji (D3): picker, menu item, help text, round-trip tests | A ZWJ sequence survives save and render on pgsql and MariaDB. The grid works by keyboard alone. |
-| S3 | Table of contents (D4): node, `doc` content, normalise rules, render, node view, limit | Render tests cover several items on one page with unique anchors, and the four gates go red. A click in the editor and on the page reaches the heading on 4.5, 5.2 and 5.3. |
+| S3 | Table of contents (D4): node, `doc` content, normalise rules, render, node view, limit | Render tests cover several items on one page with unique anchors, and the four gates go red. A click in the editor and on the page reaches the heading on 4.5, 5.2 and 5.3: this half moves to S5's Behat scenario and S6's manual pass, since no browser here is logged in. |
 | S4 | Maths (D5): nodes, TeX scan, render, preview option, the teacher's alerts, input rules, Markdown mapping | Hostile TeX fixtures (delimiters, `\href`, `<script>`, 10 KB) normalise idempotently. A formula renders through the filter on the three versions, and the source shows with the filter off. With the filter off in a course, the toast, the popover warning and the outline show; with it on, only the help line. The preview works on 5.2 and 5.3; on 4.5 it works or falls back as described. The gates go red. |
 | S5 | Release gate: Behat (one scenario per extra, through the real editor), version and CHANGELOG, `amd/build` | The PR pipeline is green on its final head, with every job done. |
 | S6 | Manual pass on 4.5, 5.2 and 5.3, light and dark; a screen reader on the grid, the table of contents and the formula popover; the Moodle App (render, anchors, formulas) | Owner sign-off |

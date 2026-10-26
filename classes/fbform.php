@@ -182,13 +182,17 @@ class fbform extends \mod_flexbook\form\base_form {
      * The context of the editor's holder (templates/editor.mustache): what local_ivblocks/fbmain needs besides the
      * document, which travels in the hidden "content" field.
      *
-     * @return array toolconfig (every text of the editor, and the highlight colours), filepicker (core's file
+     * @return array toolconfig (every text of the editor, the highlight colours, and whether the activity's context
+     *     draws formulas), filepicker (core's file
      *     picker options), imagetypes (the image mimetypes this site can store) and limits (the caps the editor
      *     enforces so the author learns of them, which normalise() applies again), each as JSON.
      */
     protected function editor_context(): array {
         return [
-            'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
+            'toolconfig' => json_encode(
+                editor_strings::tool_config($this->get_context_for_dynamic_submission()),
+                JSON_UNESCAPED_UNICODE
+            ),
             'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
             'imagetypes' => json_encode(array_keys(document::image_types())),
             'limits' => json_encode(self::editor_limits()),
@@ -198,7 +202,7 @@ class fbform extends \mod_flexbook\form\base_form {
     /**
      * The caps of document::normalise() that the editor enforces before a save would cut there: the table toolbar
      * (amd/src/editor/tablebar.js), the block caps' guard (amd/src/editor/limits.js), which reads each name, and the
-     * shaping of pasted and imported content (amd/src/editor/fit.js).
+     * shaping of pasted and imported content (amd/src/editor/fit.js), and the formula popover (amd/src/editor/math.js).
      *
      * @return array Cap name => the server's constant.
      */
@@ -210,6 +214,8 @@ class fbform extends \mod_flexbook\form\base_form {
             'containerBlocks' => document::CONTAINER_MAX_BLOCKS,
             'accordionPanels' => document::ACCORDION_MAX_PANELS,
             'flipcardRun' => document::FLIPCARD_RUN_MAX,
+            'toc' => document::TOC_MAX,
+            'mathLength' => document::MATH_MAX,
             'listDepth' => document::LIST_MAX_DEPTH,
             'listItems' => document::LIST_MAX_ITEMS,
         ];

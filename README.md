@@ -19,8 +19,9 @@ Blocks
 ------
 
 - **Text**: paragraph and heading (levels 2 to 4), aligned left, centre, right or justified, with bold,
-  italic, underline, strikethrough, highlight in a choice of colours, inline code, subscript, superscript
-  and links inside the text.
+  italic, underline, strikethrough, highlight in a choice of colours, text colour, inline code, subscript, superscript
+  and links inside the text. Text colour is a fixed palette (blue, red, green, grey) drawn from the theme's own
+  colours, so it follows dark mode; colour should never carry meaning on its own.
 - **List**: bulleted or numbered, and a bulleted list may sit under a numbered one, nested up to three
   levels.
 - **Image**: uploaded, pasted, dropped, or chosen with "Image from Moodle files", which opens Moodle's
@@ -33,6 +34,18 @@ Blocks
 - **Reveal**: a question and a button that shows a hidden answer.
 - **Flip card**: a front of text, an image or both (the image's alternative text is the front text, or a
   field of its own when there is none) and a back; consecutive cards form a grid (up to 24).
+- **Table of contents** ("Table of contents" in the "/" menu): one per document, at the top level. It lists the
+  level 2 to 4 headings that show on load as nested links, built from the document when it is shown, so nothing
+  about the headings is stored. Headings inside an accordion, a reveal or a flip card are left out of it.
+- **Formula** ("Formula (TeX)" in the "/" menu for a formula on a line of its own; "Formula" in the selection
+  toolbar turns the selected text into one inside the line; or type `$x^2$` and a space, or `$$` on an empty
+  line): the document stores the TeX, up to 2,000 characters, and the learner's page draws it with Moodle's MathJax
+  filter ("MathJax" under Site administration > Plugins > Filters). The plugin adds no library. With the filter off
+  in a course or an activity, learners see the TeX source between its delimiters instead, and the editor warns the
+  teacher: a note when the first formula goes in, a warning in the formula's editor with a link to the activity's
+  filter settings for a teacher who may change them, and a dashed outline on every formula. The editor previews a
+  formula through the same filter; on Moodle 4.5 the preview appears only once MathJax is on the page, and until
+  then the formula shows as its TeX source.
 
 The callout, an accordion panel, a reveal's answer and a flip card's back each hold blocks of their own
 (text, lists, images, tables, videos), up to 50, though not another accordion, reveal or flip card. A
@@ -58,6 +71,8 @@ The editor
   the toolbar at full screen) converts a longer text or a `.md` file read in your browser. Images are not
   imported: each one becomes a place to choose its file from Moodle files, because an interaction shows
   only its own files.
+- **Emoji** are ordinary characters, inserted from a small picker ("Emoji" in the "/" menu, or in the toolbar at
+  full screen) or from the system's own, with nothing to load.
 - **Paste from Word, Excel and Google Docs** keeps what was copied: headings (one level down, so Word's
   Heading 1 becomes the editor's top heading), paragraphs with their formatting and links, Word's bulleted
   and numbered lists with their nesting and numbering, quote styles, and tables with their heading row.
@@ -67,7 +82,7 @@ The editor
   above (and a list over 200 items continues in another, a table over 50 rows is split with its heading
   row, columns over 12 are left out), and the editor says what it left out or why it refused a change.
 - **Full screen**: the switch beside the modal's close button gives the editor the whole screen, with a
-  small toolbar for undo, redo and the Markdown import; the editor remembers the choice in your browser.
+  small toolbar for undo, redo, emoji and the Markdown import; the editor remembers the choice in your browser.
 
 Images can be PNG, JPEG, GIF or WebP, never SVG. Moodle 4.5 has no WebP file type, so the editor
 refuses WebP there, with a message, unless the site adds that file type.

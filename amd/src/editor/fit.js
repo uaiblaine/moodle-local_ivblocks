@@ -28,6 +28,12 @@
  *   (limits.js) lets in where the caret is; the rest is left out and counted, so the document never goes past a
  *   cap and what is already in it never changes for the paste.
  *
+ * A table of contents is held to caps.toc as a whole document is: the content keeps as many as the document has
+ * room for (none when it holds one already) and drops the others, wherever they sit, which the caller reports with
+ * the limits note of the `toc` cap (tocsDropped). A formula whose TeX is longer than caps.mathLength is left out
+ * whole, never cut (a cut formula is a wrong one, document::tex()), and reported with the limits note of that cap
+ * (mathDropped).
+ *
  * The content is ProseMirror JSON in fitContent(), so the same rules serve the Office paste, the Markdown paste
  * and import, and any other paste.
  *
@@ -269,18 +275,64 @@ const fitNode = (node, caps, notices, lists) => {
 };
 
 /**
+ * Nodes without the tables of contents past a number, in document order.
+ *
+ * @param {Object[]} nodes The nodes.
+ * @param {Object} room {left: how many more tables of contents may stay, dropped: how many were taken out}; both
+ *     are updated.
+ * @returns {Object[]}
+ */
+const withoutTocs = (nodes, room) => nodes.flatMap((node) => {
+    if (node && node.type === 'tableOfContents') {
+        if (room.left > 0) {
+            room.left--;
+            return [node];
+        }
+        room.dropped++;
+        return [];
+    }
+    return node && Array.isArray(node.content) ? [{...node, content: withoutTocs(node.content, room)}] : [node];
+});
+
+/**
+ * Nodes without the formulas whose TeX is longer than a cap, wherever they sit; a holder they leave empty is filled
+ * by fitNode() afterwards.
+ *
+ * @param {Object[]} nodes The nodes.
+ * @param {number} cap The longest TeX.
+ * @param {Object} room {mathDropped: how many were taken out}, updated.
+ * @returns {Object[]}
+ */
+const withoutLongMath = (nodes, cap, room) => nodes.flatMap((node) => {
+    if (node && (node.type === 'inlineMath' || node.type === 'blockMath')) {
+        const latex = node.attrs && typeof node.attrs.latex === 'string' ? node.attrs.latex : '';
+        if (latex.length > cap) {
+            room.mathDropped++;
+            return [];
+        }
+        return [node];
+    }
+    return node && Array.isArray(node.content) ? [{...node, content: withoutLongMath(node.content, cap, room)}] : [node];
+});
+
+/**
  * Content brought within the caps that apply inside its blocks.
  *
  * @param {Object[]|null} nodes The content's top-level blocks, as JSON (a Fragment's toJSON()).
  * @param {Object} caps limits.js capsOf(), with listDepth and listItems.
  * @param {number} lists How many lists enclose the place it goes to.
- * @returns {Object} {nodes, notices (newNotices()), changed: whether anything was changed}.
+ * @param {number} tocs How many tables of contents the document holds already.
+ * @returns {Object} {nodes, notices (newNotices()), changed: whether anything was changed, tocsDropped: the
+ *     tables of contents left out, mathDropped: the formulas left out}.
  */
-export const fitContent = (nodes, caps, lists = 0) => {
+export const fitContent = (nodes, caps, lists = 0, tocs = 0) => {
     const notices = newNotices();
     const before = Array.isArray(nodes) ? nodes : [];
-    const after = before.flatMap((node) => fitNode(node, caps, notices, lists));
-    return {nodes: after, notices, changed: JSON.stringify(after) !== JSON.stringify(before)};
+    const room = {left: Math.max(0, caps.toc - tocs), dropped: 0, mathDropped: 0};
+    const cap = caps.mathLength === undefined ? Infinity : caps.mathLength;
+    const after = withoutTocs(withoutLongMath(before, cap, room).flatMap((node) => fitNode(node, caps, notices, lists)), room);
+    return {nodes: after, notices, changed: JSON.stringify(after) !== JSON.stringify(before), tocsDropped: room.dropped,
+        mathDropped: room.mathDropped};
 };
 
 /**

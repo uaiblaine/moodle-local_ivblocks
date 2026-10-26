@@ -299,6 +299,54 @@
     resize: vertical;
 }
 
+/* The emoji picker (amd/src/editor/emoji.js): ten columns, one block of rows per group, no group headings. */
+.local-ivblocks-editor .local-ivblocks-ed-emoji {
+    gap: 0;
+    min-width: 0;
+    max-width: calc(100% - 1rem);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-emoji-row {
+    display: grid;
+    grid-template-columns: repeat(10, 2.25rem);
+    gap: 0.125rem;
+    padding: 0.25rem 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-emoji-row + .local-ivblocks-ed-emoji-row {
+    border-top: 1px solid var(--local-ivblocks-ed-border);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-emoji-button {
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--local-ivblocks-ed-fg);
+    background: none;
+    border: 0;
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-emoji-button:hover,
+.local-ivblocks-editor .local-ivblocks-ed-emoji-button:focus {
+    background-color: var(--local-ivblocks-ed-hover);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-emoji-button:focus-visible {
+    outline: 0.15rem solid var(--local-ivblocks-ed-focus);
+    outline-offset: 0.1rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-emoji-help {
+    max-width: 22.75rem;
+    padding-top: 0.375rem;
+    font-size: 0.875em;
+    color: var(--local-ivblocks-ed-muted);
+    border-top: 1px solid var(--local-ivblocks-ed-border);
+}
+
 /* The block handles beside the block under the pointer: "+" and the grip. */
 .local-ivblocks-editor .local-ivblocks-ed-handles {
     display: flex;
@@ -596,6 +644,132 @@
     outline: 0.2rem solid var(--bs-primary, var(--primary, #0f6cbf));
 }
 
+/* The table of contents in the editor (nodes.js tocView): the same list, its entries buttons. */
+.local-ivblocks-editor .local-ivblocks-ed-toc {
+    background-color: var(--local-ivblocks-ed-hover);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-toc ol {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-toc .local-ivblocks-ed-tocentry {
+    padding: 0;
+    text-align: left;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-toc .local-ivblocks-ed-tocempty {
+    margin: 0;
+    color: var(--local-ivblocks-ed-muted);
+}
+
+/* Formulas in the editor (amd/src/editor/math.js): the TeX in a monospace chip until MathJax's output replaces it. */
+.local-ivblocks-editor .local-ivblocks-ed-math {
+    position: relative;
+    cursor: pointer;
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathinline {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathblock {
+    display: block;
+    margin: 0.5rem 0;
+    text-align: center;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathsource {
+    padding: 0 0.25rem;
+    font-family: var(--bs-font-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 0.875em;
+    color: var(--local-ivblocks-ed-fg);
+    background-color: var(--local-ivblocks-ed-hover);
+    border: 1px solid var(--local-ivblocks-ed-border);
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathblock .local-ivblocks-ed-mathsource {
+    display: inline-block;
+    white-space: pre-wrap;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathsource.local-ivblocks-ed-mathempty {
+    color: var(--local-ivblocks-ed-muted);
+}
+
+/* The typeset output takes no room until MathJax has drawn it, but keeps a layout MathJax 2 can measure. */
+.local-ivblocks-editor .local-ivblocks-ed-mathrender.local-ivblocks-ed-pending {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathrender [hidden],
+.local-ivblocks-editor .local-ivblocks-ed-math [hidden] {
+    display: none;
+}
+
+/* With the filter off the page shows the TeX, not the formula: every formula says so. */
+.local-ivblocks-editor .local-ivblocks-ed-math.local-ivblocks-ed-mathoff {
+    outline: 0.15rem dashed var(--bs-warning, var(--warning, #f0ad4e));
+    outline-offset: 0.1rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathdialog {
+    width: 28rem;
+    max-width: calc(100% - 1rem);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathdialog .local-ivblocks-ed-mathtex {
+    font-family: var(--bs-font-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    resize: vertical;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathhelp,
+.local-ivblocks-editor .local-ivblocks-ed-mathnote {
+    font-size: 0.875em;
+    color: var(--local-ivblocks-ed-muted);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathpreview {
+    position: relative;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.5rem;
+    overflow-x: auto;
+    border: 1px solid var(--local-ivblocks-ed-border);
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathpreviewname {
+    font-size: 0.75em;
+    color: var(--local-ivblocks-ed-muted);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathwarning {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875em;
+    color: var(--bs-warning-text-emphasis, #664d03);
+    background-color: var(--bs-warning-bg-subtle, #fff3cd);
+    border: 1px solid var(--bs-warning-border-subtle, #ffe69c);
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathwarning p {
+    margin: 0 0 0.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathwarning a {
+    color: inherit;
+    text-decoration: underline;
+}
+
 /* A stored document that did not open (fbmain.js): read-only, and shown as such. */
 .local-ivblocks-editor.local-ivblocks-ed-blocked .local-ivblocks-ed-content {
     opacity: 0.6;
@@ -661,6 +835,123 @@
 
 .local-ivblocks-content .local-ivblocks-mark-grey {
     background-color: var(--bs-secondary-bg-subtle, #e2e3e5);
+}
+
+/* Text colours (document::TEXT_COLOURS): plugin tokens on the theme's, declared on both roots the colour is painted in. */
+.local-ivblocks-content,
+.local-ivblocks-editor {
+    --local-ivblocks-color-blue: var(--bs-primary, var(--primary, #0f6cbf));
+    --local-ivblocks-color-red: var(--bs-danger, var(--danger, #ca3120));
+    --local-ivblocks-color-green: var(--bs-success, var(--success, #357a32));
+    --local-ivblocks-color-grey: var(--bs-secondary-color, #6a737b);
+}
+
+/* In dark mode the base colours fall to about 2.9:1 on the body, so each moves to its text-emphasis token. */
+:root[data-bs-theme="dark"] .local-ivblocks-content,
+:root[data-bs-theme="dark"] .local-ivblocks-editor {
+    --local-ivblocks-color-blue: var(--bs-primary-text-emphasis, #0f6cbf);
+    --local-ivblocks-color-red: var(--bs-danger-text-emphasis, #ca3120);
+    --local-ivblocks-color-green: var(--bs-success-text-emphasis, #357a32);
+    --local-ivblocks-color-grey: var(--bs-secondary-color, #6a737b);
+}
+
+.local-ivblocks-content .local-ivblocks-color-blue,
+.local-ivblocks-editor .local-ivblocks-color-blue {
+    color: var(--local-ivblocks-color-blue);
+}
+
+.local-ivblocks-content .local-ivblocks-color-red,
+.local-ivblocks-editor .local-ivblocks-color-red {
+    color: var(--local-ivblocks-color-red);
+}
+
+.local-ivblocks-content .local-ivblocks-color-green,
+.local-ivblocks-editor .local-ivblocks-color-green {
+    color: var(--local-ivblocks-color-green);
+}
+
+.local-ivblocks-content .local-ivblocks-color-grey,
+.local-ivblocks-editor .local-ivblocks-color-grey {
+    color: var(--local-ivblocks-color-grey);
+}
+
+/* Inside a highlight, in either nesting, the subtle fills drop the base colours under 4.5:1: the text takes the
+   -text-emphasis shade (the light fallbacks are Bootstrap's shade-color(colour, 60%) of the 4.5 colours). The page's
+   highlight is a classed element, the editor's a bare mark. */
+.local-ivblocks-content .local-ivblocks-mark .local-ivblocks-color-blue,
+.local-ivblocks-content .local-ivblocks-color-blue .local-ivblocks-mark,
+.local-ivblocks-editor mark .local-ivblocks-color-blue,
+.local-ivblocks-editor .local-ivblocks-color-blue mark {
+    color: var(--bs-primary-text-emphasis, #062b4c);
+}
+
+.local-ivblocks-content .local-ivblocks-mark .local-ivblocks-color-red,
+.local-ivblocks-content .local-ivblocks-color-red .local-ivblocks-mark,
+.local-ivblocks-editor mark .local-ivblocks-color-red,
+.local-ivblocks-editor .local-ivblocks-color-red mark {
+    color: var(--bs-danger-text-emphasis, #51140d);
+}
+
+.local-ivblocks-content .local-ivblocks-mark .local-ivblocks-color-green,
+.local-ivblocks-content .local-ivblocks-color-green .local-ivblocks-mark,
+.local-ivblocks-editor mark .local-ivblocks-color-green,
+.local-ivblocks-editor .local-ivblocks-color-green mark {
+    color: var(--bs-success-text-emphasis, #153114);
+}
+
+.local-ivblocks-content .local-ivblocks-mark .local-ivblocks-color-grey,
+.local-ivblocks-content .local-ivblocks-color-grey .local-ivblocks-mark,
+.local-ivblocks-editor mark .local-ivblocks-color-grey,
+.local-ivblocks-editor .local-ivblocks-color-grey mark {
+    color: var(--bs-secondary-color, #2a2e31);
+}
+
+/* Formulas (document::inline_html(), node.mustache), drawn by Moodle's MathJax filter: an inline one never wraps
+   inside, a block one stands centred and scrolls when wider than the page. */
+.local-ivblocks-content .local-ivblocks-math {
+    white-space: nowrap;
+}
+
+.local-ivblocks-content .local-ivblocks-math-block {
+    margin: 1rem 0;
+    overflow-x: auto;
+    text-align: center;
+}
+
+/* The table of contents (document::TOC_TYPES): a quiet box that follows the theme, its nested lists indented. */
+.local-ivblocks-content .local-ivblocks-toc {
+    max-width: 40rem;
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    color: var(--bs-body-color, #1d2125);
+    background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
+    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-content .local-ivblocks-toc .local-ivblocks-toc-title {
+    margin: 0 0 0.5rem;
+    font-weight: 700;
+}
+
+.local-ivblocks-content .local-ivblocks-toc ol {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.local-ivblocks-content .local-ivblocks-toc li {
+    margin: 0.125rem 0;
+}
+
+.local-ivblocks-content .local-ivblocks-toc li > ol {
+    margin-top: 0.125rem;
+}
+
+/* A heading with an anchor stops clear of a fixed navbar (Boost's is 60px high) when a link scrolls to it. */
+.local-ivblocks-content h2[id],
+.local-ivblocks-content h3[id],
+.local-ivblocks-content h4[id] {
+    scroll-margin-top: 5rem;
 }
 
 /* Themes often give blockquote a bar of their own; this rule is more specific, so the quote has one bar. */

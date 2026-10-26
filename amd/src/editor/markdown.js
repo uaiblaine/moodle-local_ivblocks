@@ -29,7 +29,10 @@
  *   files or upload one (D5); one left without a file is never saved (document::normalise());
  * - HTML, inline or block: its text, never markup;
  * - links: http, https and mailto only; any other keeps its text;
- * - a task list's boxes go: the editor has no checklists.
+ * - a task list's boxes go: the editor has no checklists;
+ * - maths (PLAN-v4, D5): `$$` on lines of their own around a block makes a block formula, and `$…$` inside text an
+ *   inline formula by Pandoc's rule, the typing rule's (editor/math.js), so prices stay text. marked knows neither:
+ *   MATH_TOKENS teaches its lexer both, and their TeX is the source as typed, which marked never unescapes.
  *
  * Framework-free and without core imports, like every editor module.
  *
@@ -62,9 +65,9 @@ const RICH_ELEMENTS = 'h1, h2, h3, h4, h5, h6, ul, ol, li, table, blockquote, st
  *     a text that passes it is lexed, which needs the lazy bundle; the lexer's isMarkdown() then decides.
  */
 const HINT = new RegExp([
-    '^ {0,3}(#{1,6}\\s|[-*+]\\s|\\d{1,9}[.)]\\s|>|```|~~~|(-{3,}|\\*{3,}|_{3,})\\s*$|\\|.*\\|)',
+    '^ {0,3}(#{1,6}\\s|[-*+]\\s|\\d{1,9}[.)]\\s|>|```|~~~|\\$\\$|(-{3,}|\\*{3,}|_{3,})\\s*$|\\|.*\\|)',
     '\\*\\*[^*\\n]+\\*\\*', '__[^_\\n]+__', '`[^`\\n]+`', '\\[[^\\]\\n]+\\]\\([^)\\s]+\\)', '!\\[', '~~[^~\\n]+~~',
-    '(^|[\\s(])[*_][^*_\\s][^*_\\n]*[*_]',
+    '(^|[\\s(])[*_][^*_\\s][^*_\\n]*[*_]', '\\$[^\\s$][^$\\n]*\\$',
 ].join('|'), 'm');
 
 /**
@@ -94,7 +97,50 @@ export const isPlainHtml = (html) => {
 export const mayBeMarkdown = (text) => HINT.test(text);
 
 /** @type {string[]} Inline token types that are Markdown formatting, not plain text. */
-const FORMATTING = ['strong', 'em', 'codespan', 'image', 'del', 'br'];
+const FORMATTING = ['strong', 'em', 'codespan', 'image', 'del', 'br', 'inlineMath'];
+
+/** @type {RegExp} A block formula: `$$` alone on a line, the TeX on the lines after it, `$$` alone on a line. */
+const BLOCK_MATH = /^ {0,3}\$\$[ \t]*\n([\s\S]*?)\n {0,3}\$\$[ \t]*(?:\n+|$)/;
+
+/**
+ * @type {RegExp} An inline formula by Pandoc's rule: the opening `$` has no whitespace after it, the closing one none
+ *     before it and no digit after it, and an escaped `\$` inside does not close it.
+ */
+const INLINE_MATH = /^\$(?![\s$])((?:\\[^]|[^\\$])*?(?:\\[^]|[^\\$\s]))\$(?!\d)/;
+
+/**
+ * The lexer extensions of the two formulas: their tokens are `blockMath` and `inlineMath`, each with the TeX as its
+ * text. An inline `$` right after another `$` (or the escape that ends in one) opens nothing, as in Pandoc.
+ *
+ * @type {Object[]}
+ */
+export const MATH_TOKENS = [
+    {
+        name: 'blockMath',
+        level: 'block',
+        start: (src) => {
+            const found = src.match(/^ {0,3}\$\$[ \t]*$/m);
+            return found ? found.index : undefined;
+        },
+        tokenizer: (src) => {
+            const found = BLOCK_MATH.exec(src);
+            return found ? {type: 'blockMath', raw: found[0], text: found[1]} : undefined;
+        },
+    },
+    {
+        name: 'inlineMath',
+        level: 'inline',
+        start: (src) => {
+            const index = src.indexOf('$');
+            return index < 0 ? undefined : index;
+        },
+        tokenizer: (src, tokens) => {
+            const before = tokens && tokens.length ? String(tokens[tokens.length - 1].raw || '') : '';
+            const found = before.endsWith('$') ? null : INLINE_MATH.exec(src);
+            return found ? {type: 'inlineMath', raw: found[0], text: found[1]} : undefined;
+        },
+    },
+];
 
 /**
  * Whether inline tokens hold formatting: emphasis, code, an image or a written link. A bare URL that GFM links on
@@ -138,6 +184,7 @@ export const loadLexer = () => {
         lexerPromise = import('local_ivblocks/libraries/tiptapmarkdown').then((module) => {
             const library = module && module.MarkdownManager ? module : module.default;
             const marked = new library.MarkdownManager({}).instance;
+            marked.use({extensions: MATH_TOKENS});
             return (text) => marked.lexer(text);
         });
         lexerPromise.catch(() => {
@@ -208,7 +255,10 @@ class Conversion {
      * @returns {Object[]}
      */
     inline(tokens, marks, found) {
-        return (tokens || []).flatMap((token) => this.inlineToken(token, marks, found));
+        // A formula carries no mark (the schema's marks: ''), so the marks around it end at it.
+        return (tokens || []).flatMap((token) => (token.type === 'inlineMath'
+            ? [{type: 'inlineMath', attrs: {latex: String(token.text || '')}}]
+            : this.inlineToken(token, marks, found)));
     }
 
     /**
@@ -265,7 +315,7 @@ class Conversion {
     textblock(block, tokens) {
         const found = [];
         const content = this.inline(tokens, [], found);
-        const text = content.some((node) => node.type === 'text' && node.text.trim() !== '');
+        const text = content.some((node) => (node.type === 'text' && node.text.trim() !== '') || node.type === 'inlineMath');
         return [...(text ? [{...block, content}] : []), ...found];
     }
 
@@ -334,7 +384,18 @@ class Conversion {
      * @returns {Object[]}
      */
     blocks(tokens) {
-        return (tokens || []).flatMap((token) => this.block(token));
+        return (tokens || []).flatMap((token) => (token.type === 'blockMath' ? this.blockMath(token) : this.block(token)));
+    }
+
+    /**
+     * A block formula, or nothing for one without TeX.
+     *
+     * @param {Object} token The blockMath token (MATH_TOKENS).
+     * @returns {Object[]}
+     */
+    blockMath(token) {
+        const latex = String(token.text || '').trim();
+        return latex ? [{type: 'blockMath', attrs: {latex}}] : [];
     }
 
     /**

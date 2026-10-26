@@ -93,11 +93,11 @@ const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 const strings = {
     label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
-        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider',
+        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
         reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
-        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', link: 'Link', subscript: 'Subscript',
+        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour', textColorNone: 'Default colour', link: 'Link', subscript: 'Subscript',
         superscript: 'Superscript', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right',
         alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
     link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
@@ -114,13 +114,19 @@ const strings = {
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
         revealPrompt: 'Prompt', revealBody: 'Answer', flipcard: 'Flip card', flipcardFront: 'Front', flipcardBack: 'Back',
         flipcardImage: 'Front image', front: 'Front', back: 'Back', imageUpload: 'Upload', moodleImage: 'Moodle image',
-        embed: 'Video'},
+        embed: 'Video', toc: 'Table of contents', tocEmpty: 'Headings you add (levels 2 to 4) are listed here.'},
     limits: {maxBlocks: 'At most 500 blocks.', containerBlocks: 'At most 50 blocks in a body.',
-        accordionPanels: 'At most 30 panels.', flipcardRun: 'At most 24 cards in a grid.'},
+        accordionPanels: 'At most 30 panels.', flipcardRun: 'At most 24 cards in a grid.',
+        toc: 'A document holds one table of contents.', mathLength: 'A formula holds at most 2000 characters.'},
+    math: {block: 'Formula (TeX)', inline: 'Formula', tex: 'TeX', preview: 'Preview', noPreview: 'Not previewed here.',
+        help: 'Formulas are drawn by MathJax.', filterOff: 'The MathJax filter is off.', settings: 'Filter settings', ok: 'OK',
+        cancel: 'Cancel', filter: true, filterSettings: false},
     image: {image: 'Image', alt: 'Alt', caption: 'Caption', wide: 'Wide', replace: 'Replace image'},
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
+    textColours: [{name: 'blue', label: 'Blue'}, {name: 'red', label: 'Red'}, {name: 'green', label: 'Green'},
+        {name: 'grey', label: 'Grey'}],
 };
 
 const {mount} = load('local_ivblocks/editor/editor');
@@ -137,7 +143,8 @@ document.getElementById('modal').addEventListener('keydown', (e) => {
     }
 });
 // The server's caps as fbform::editor_limits() passes them.
-const LIMITS = {tableRows: 50, tableColumns: 12, maxBlocks: 500, containerBlocks: 50, accordionPanels: 30, flipcardRun: 24};
+const LIMITS = {tableRows: 50, tableColumns: 12, maxBlocks: 500, containerBlocks: 50, accordionPanels: 30, flipcardRun: 24, toc: 1,
+    mathLength: 2000};
 let toasts = [];
 const fresh = (content, extra = {}) => {
     toasts = [];
@@ -630,7 +637,7 @@ if (!bubble.isConnected) {
     holder.append(bubble);
 }
 const bubbleMenus = [...bubble.querySelectorAll('.local-ivblocks-ed-menu')];
-check('the selection toolbar has its three menus', bubbleMenus.length === 3);
+check('the selection toolbar has its four menus', bubbleMenus.length === 4);
 editor.commands.focus();
 editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 6)));
 await tick();
@@ -645,6 +652,73 @@ check('the toolbar\'s More list is placed inside the editor by Floating UI', mor
 const item4 = JSON.parse(readFileSync(new URL('item4.json', import.meta.url), 'utf8'));
 made = fresh(item4);
 check('item 4 opens with no content error and no refusal', made.errors.length === 0 && toasts.length === 0, made.errors);
+
+// 11. The table of contents (PLAN-v4, D4): its cap, its node view and its "/" entry.
+const h = (level, t) => ({type: 'heading', attrs: {level}, content: text(t)});
+const toc = () => ({type: 'tableOfContents'});
+const tocBox = (ed) => ed.view.dom.querySelector('.local-ivblocks-ed-toc');
+const tocLabels = (ed) => [...tocBox(ed).querySelectorAll('button.local-ivblocks-ed-tocentry')].map((b) => b.textContent);
+const tocCount = (ed) => limits.countOf(ed.state.doc, 'tableOfContents');
+check('capsOf reads toc from the form; a missing one is no cap', limits.capsOf(LIMITS).toc === 1
+    && limits.capsOf(null).toc === Infinity);
+check('excess counts tables of contents past the cap, and the refusal names it first', limits.excess(schemaDoc(doc(toc(), toc())), caps).toc === 1
+    && limits.excess(schemaDoc(doc(toc())), caps).toc === 0 && limits.CAPS[0] === 'toc');
+
+made = fresh(doc(h(2, 'One'), p('x'), h(3, 'Two'), titled('callout', 'c', [h(3, 'InCallout')]),
+    {type: 'accordion', attrs: {exclusive: false}, content: [titled('accordionPanel', 'p', [h(2, 'Hidden')], {open: false})]},
+    titled('reveal', 'r', [h(2, 'AlsoHidden')]), titled('flipcard', 'f', [h(2, 'CardHidden')]), toc(), h(2, 'Last'), h(4, 'Deep')));
+({editor} = made);
+check('the node view lists the headings that show on load, skipping an accordion, a reveal and a flip card',
+    tocLabels(editor).join() === 'One,Two,InCallout,Last,Deep', tocLabels(editor));
+const tocList = tocBox(editor).querySelector('.local-ivblocks-ed-toclist > ol');
+check('nested by level: Two and InCallout under One, Deep under Last', tocList.children.length === 2
+    && [...tocList.children[0].querySelectorAll(':scope > ol > li > button')].map((b) => b.textContent).join() === 'Two,InCallout'
+    && tocList.children[1].querySelector(':scope > ol > li > button').textContent === 'Deep');
+check('the box carries a visible label', tocBox(editor).querySelector('.local-ivblocks-ed-name').textContent === 'Table of contents');
+caretAtEnd(editor, 'Last');
+editor.commands.insertContent('!');
+check('typing in a heading updates the list', tocLabels(editor).includes('Last!'), tocLabels(editor));
+editor.commands.insertContent({type: 'heading', attrs: {level: 2}, content: text('Fresh')});
+check('a heading added updates it too', tocLabels(editor).includes('Fresh'), tocLabels(editor));
+const twoButton = [...tocBox(editor).querySelectorAll('button')].find((b) => b.textContent === 'Two');
+twoButton.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('a click on an entry puts the selection in that heading', caret(editor).startsWith('Two@') && editor.state.selection.$from.parent
+    .type.name === 'heading', caret(editor));
+const hiddenSet = tocBox(editor).textContent;
+check('a heading inside an accordion is not an entry', !hiddenSet.includes('Hidden') && !hiddenSet.includes('CardHidden'));
+
+made = fresh(doc(p('x'), toc()));
+({editor} = made);
+check('with no heading it shows the empty text', tocLabels(editor).length === 0 && tocBox(editor)
+    .querySelector('.local-ivblocks-ed-tocempty').textContent === 'Headings you add (levels 2 to 4) are listed here.');
+check('"/" refuses a second one with the limits text', commands.slashRefusal(editor, commands.SLASH_ITEMS.find((i) => i.id === 'toc')) === 'toc');
+// The trailing empty line StarterKit keeps after a last atom is not a change of the author's: compare outlines.
+before = outline(editor.getJSON());
+commands.insertToc(editor);
+check('the menu insert does nothing and the author is told', outline(editor.getJSON()) === before && tocCount(editor) === 1
+    && toasts.includes('A document holds one table of contents.'), [outline(editor.getJSON()), before, toasts]);
+editor.view.dispatch(editor.state.tr.insert(0, editor.state.schema.nodes.tableOfContents.create()));
+check('a transaction that would leave two is refused whole', outline(editor.getJSON()) === before && tocCount(editor) === 1);
+editor.view.dispatch(editor.state.tr.replaceWith(0, 1, [editor.state.schema.nodes.tableOfContents.create()]));
+check('a replace that would leave two is refused too', tocCount(editor) === 1);
+made = fresh(doc(p('x')));
+({editor} = made);
+check('"/" offers it where there is none', commands.slashRefusal(editor, commands.SLASH_ITEMS.find((i) => i.id === 'toc')) === null);
+commands.insertToc(editor);
+check('insertToc puts one at the top level, with a line after it', tocCount(editor) === 1
+    && outline(editor.getJSON()).startsWith('paragraph(x),tableOfContents()'), outline(editor.getJSON()));
+const lone = editor.state.doc.nodeAt(firstPos(editor, 'tableOfContents'));
+check('the node is an atom, selectable and draggable', lone.isAtom && lone.type.spec.selectable === true && lone.type.spec.draggable === true);
+made = fresh(doc(titled('callout', 'c', [p('b')])));
+({editor} = made);
+check('an editor refuses a table of contents inside a body at the schema', (() => {
+    try {
+        editor.schema.nodeFromJSON(titled('callout', 'c', [toc()])).check();
+        return false;
+    } catch (e) {
+        return true;
+    }
+})());
 
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

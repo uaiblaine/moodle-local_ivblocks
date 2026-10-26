@@ -88,6 +88,13 @@ class document {
     public const REVEAL_LABEL_MAX = 100;
 
     /**
+     * @var int Characters a formula's TeX may hold (inlineMath, blockMath), counted after tex() has cleaned it. A longer
+     * formula is dropped whole, never cut: a truncated formula is a wrong formula. The editor holds the same cap
+     * (fbform::editor_limits(), `mathLength`), so only a document written without it reaches this one.
+     */
+    public const MATH_MAX = 2000;
+
+    /**
      * @var string[] Image types an image may show, read from the stored file's mimetype, which core assigns
      * from the extension; it keeps SVG and other types out, not a renamed file's content.
      */
@@ -111,6 +118,14 @@ class document {
         'red' => '#f8d7da',
         'grey' => '#e2e3e5',
     ];
+
+    /**
+     * @var string[] The text colours, by name: the page draws each one through a class and the theme's tokens
+     * (styles.css, .local-ivblocks-color-<name>), so the colour follows the theme and dark mode, and no style
+     * attribute is ever built from stored data. A name, never a hex value: the mark stores the name, and a
+     * `textColor` with a name not listed is dropped.
+     */
+    public const TEXT_COLOURS = ['blue', 'red', 'green', 'grey'];
 
     /**
      * @var array Every node type a stored document may hold => the attributes kept on it. The schema's other
@@ -140,6 +155,9 @@ class document {
         'flipcard' => [],
         'ivTitle' => [],
         'ivBody' => [],
+        'tableOfContents' => [],
+        'inlineMath' => ['latex'],
+        'blockMath' => ['latex'],
     ];
 
     /**
@@ -154,13 +172,14 @@ class document {
         'strike' => [],
         'underline' => [],
         'highlight' => ['color'],
+        'textColor' => ['color'],
         'subscript' => [],
         'superscript' => [],
     ];
 
     /** @var string[] Block nodes (the schema's `block` group): they sit in the document, an ivBody, a quote, an item or a cell. */
     public const BLOCK_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'image',
-        'embed', 'table'];
+        'embed', 'table', 'blockMath'];
 
     /**
      * @var string[] The nodes holding an ivBody. They sit in the document only, since an ivBody holds blocks and
@@ -168,7 +187,24 @@ class document {
      */
     public const CONTAINER_TYPES = ['callout', 'accordion', 'reveal', 'flipcard'];
 
-    /** @var string[] Mark type => the element it renders as; link and highlight are built apart. */
+    /**
+     * @var string[] The table of contents (the schema's `toc` group). Like a container it sits in the document
+     * only, never in an ivBody, a list item, a table cell or a quote; unlike one it holds nothing: the entries
+     * are the document's own headings, listed at render.
+     */
+    public const TOC_TYPES = ['tableOfContents'];
+
+    /** @var int Tables of contents kept in a document: the first one in order, the others are dropped. */
+    public const TOC_MAX = 1;
+
+    /**
+     * @var string[] The nodes whose headings a table of contents leaves out: their body sits in a closed
+     * `details`, and whether a browser opens one for a fragment link varies. The headings still take their
+     * number in the anchors.
+     */
+    private const TOC_HIDDEN_IN = ['accordion', 'reveal', 'flipcard'];
+
+    /** @var string[] Mark type => the element it renders as; link, highlight and textColor are built apart. */
     private const MARK_TAGS = ['bold' => 'strong', 'code' => 'code', 'italic' => 'em', 'strike' => 's', 'underline' => 'u',
         'subscript' => 'sub', 'superscript' => 'sup'];
 
@@ -186,7 +222,8 @@ class document {
      * quote would otherwise find `isblockquote` and render the quote again.
      */
     private const RENDER_FLAGS = ['isparagraph', 'isheading', 'isbulletlist', 'isorderedlist', 'isblockquote',
-        'ishorizontalrule', 'isimage', 'isembed', 'istable', 'iscallout', 'isaccordion', 'isreveal', 'isflipcards'];
+        'ishorizontalrule', 'isimage', 'isembed', 'istable', 'iscallout', 'isaccordion', 'isreveal', 'isflipcards', 'istoc',
+        'ismath'];
 
     /** @var string Opens a highlight while clean_inline() runs the purifier: private-use characters, never text. */
     private const MARK_OPEN = "\u{E000}mark";
@@ -197,15 +234,42 @@ class document {
     /** @var string Stands for `</mark>` while clean_inline() runs the purifier. */
     private const MARK_CLOSE = "\u{E000}/mark\u{E001}";
 
+    /** @var string Opens a text colour while clean_inline() runs the purifier; the colour name follows, then MARK_END. */
+    private const COLOUR_OPEN = "\u{E000}color-";
+
+    /** @var string Stands for the `</span>` of a text colour while clean_inline() runs the purifier. */
+    private const COLOUR_CLOSE = "\u{E000}/color\u{E001}";
+
+    /**
+     * @var string Opens an inline formula while clean_inline() runs the purifier. Its word is neither the highlight's
+     * (`mark`) nor the colour's (`color-`), so no pattern of theirs reads it.
+     */
+    private const MATH_OPEN = "\u{E000}math\u{E001}";
+
+    /** @var string Stands for the `</span>` of an inline formula while clean_inline() runs the purifier. */
+    private const MATH_CLOSE = "\u{E000}/math\u{E001}";
+
+    /**
+     * @var string[] The TeX tokens tex() drops. The delimiter control symbols and a bare `$` would end the delimiters the
+     * render writes around the formula; a lone backslash (one at the very end) would escape the closing one. The
+     * control words reach outside the formula (links, classes, styles, HTML, extensions to load): MathJax's safe mode
+     * filters them too, but a site's mathjaxconfig can turn it off on 4.5. Their arguments stay, as harmless math text.
+     * `\csname` and `\endcsname` go too: they build a control word out of plain letters when the TeX is expanded, so
+     * `\csname href\endcsname` would rebuild a dropped word that no token of the scan ever spelled.
+     */
+    private const TEX_DROPPED = ['\\(', '\\)', '\\[', '\\]', '$', '\\', '\\href', '\\url', '\\class', '\\cssId', '\\style',
+        '\\html', '\\htmlClass', '\\htmlStyle', '\\htmlId', '\\htmlData', '\\data', '\\unicode', '\\require', '\\csname',
+        '\\endcsname'];
+
     /** @var string The prefix an image URL must carry once file_save_draft_area_files() has run. */
     private const PLUGINFILE_PREFIX = '@@PLUGINFILE@@/';
 
     /**
-     * @var array The running normalise(): kept blocks and nodes so far, the file check's context and item,
-     * and whether link targets go through the purifier. A node that is dropped gives its counts back, so the
+     * @var array The running normalise(): kept blocks, nodes and tables of contents so far, the file check's context
+     * and item, and whether link targets go through the purifier. A node that is dropped gives its counts back, so the
      * counts follow the kept tree, and a second normalise() of the result makes the same decisions.
      */
-    private static array $run = ['blocks' => 0, 'nodes' => 0, 'contextid' => 0, 'itemid' => 0, 'clean' => true];
+    private static array $run = ['blocks' => 0, 'nodes' => 0, 'tocs' => 0, 'contextid' => 0, 'itemid' => 0, 'clean' => true];
 
     /** @var array The running export_for_template(): its context, item and accordion count. */
     private static array $render = ['contextid' => 0, 'itemid' => 0, 'accordions' => 0];
@@ -299,7 +363,7 @@ class document {
      * @return array The normalised document.
      */
     public static function normalise(array $document, int $contextid = 0, int $itemid = 0, bool $clean = true): array {
-        self::$run = ['blocks' => 0, 'nodes' => 0, 'contextid' => $contextid, 'itemid' => $itemid, 'clean' => $clean];
+        self::$run = ['blocks' => 0, 'nodes' => 0, 'tocs' => 0, 'contextid' => $contextid, 'itemid' => $itemid, 'clean' => $clean];
         $content = ($document['type'] ?? null) === 'doc' ? self::blocks($document['content'] ?? null, 'doc', 1, 0) : [];
         return ['type' => 'doc', 'content' => $content];
     }
@@ -323,7 +387,11 @@ class document {
                 break;
             }
             $type = self::type_of($node);
-            if (in_array($type, self::CONTAINER_TYPES, true) ? $where !== 'doc' : !in_array($type, self::BLOCK_TYPES, true)) {
+            $atdocument = in_array($type, array_merge(self::CONTAINER_TYPES, self::TOC_TYPES), true);
+            if ($atdocument ? $where !== 'doc' : !in_array($type, self::BLOCK_TYPES, true)) {
+                continue;
+            }
+            if (in_array($type, self::TOC_TYPES, true) && self::$run['tocs'] >= self::TOC_MAX) {
                 continue;
             }
             if ($type === 'flipcard' && $cards >= self::FLIPCARD_RUN_MAX) {
@@ -340,6 +408,9 @@ class document {
             if ($counted) {
                 self::$run['blocks']++;
             }
+            if (in_array($type, self::TOC_TYPES, true)) {
+                self::$run['tocs']++;
+            }
             $kept[] = $block;
         }
         return $kept;
@@ -349,7 +420,7 @@ class document {
      * One block, normalised, or null to drop it.
      *
      * @param array $node The submitted node.
-     * @param string $type Its type, one of BLOCK_TYPES or CONTAINER_TYPES.
+     * @param string $type Its type, one of BLOCK_TYPES, CONTAINER_TYPES or TOC_TYPES.
      * @param int $depth Its depth.
      * @param int $lists How many lists enclose it.
      * @return array|null
@@ -383,6 +454,11 @@ class document {
                 return $content ? ['type' => 'blockquote', 'content' => $content] : null;
             case 'horizontalRule':
                 return ['type' => 'horizontalRule'];
+            case 'tableOfContents':
+                return ['type' => 'tableOfContents'];
+            case 'blockMath':
+                $latex = self::tex($attrs['latex'] ?? null);
+                return $latex === null ? null : ['type' => 'blockMath', 'attrs' => ['latex' => $latex]];
             case 'image':
                 $src = self::text($attrs['src'] ?? null);
                 if (!self::is_own_image($src, self::$run['contextid'], self::$run['itemid'])) {
@@ -720,9 +796,10 @@ class document {
     }
 
     /**
-     * Inline content: text nodes with their marks, and hard breaks.
+     * Inline content: text nodes with their marks, hard breaks and inline formulas.
      *
-     * Adjacent text nodes with the same marks are merged, as the editor does, so the result is one spelling.
+     * Adjacent text nodes with the same marks are merged, as the editor does, so the result is one spelling. A
+     * formula carries no mark (the schema's marks: ''), and a title holds neither a break nor a formula.
      *
      * @param mixed $nodes The submitted inline nodes.
      * @param bool $title Whether this is an ivTitle, which holds text only, without marks (the schema's marks: '').
@@ -737,6 +814,17 @@ class document {
                     break;
                 }
                 $out[] = ['type' => 'hardBreak'];
+                continue;
+            }
+            if ($type === 'inlineMath' && !$title) {
+                $latex = self::tex(self::attrs($node)['latex'] ?? null);
+                if ($latex === null) {
+                    continue;
+                }
+                if (!self::enter()) {
+                    break;
+                }
+                $out[] = ['type' => 'inlineMath', 'attrs' => ['latex' => $latex]];
                 continue;
             }
             if ($type !== 'text') {
@@ -791,6 +879,14 @@ class document {
                     : ['type' => 'highlight'];
                 continue;
             }
+            if ($type === 'textColor') {
+                // A colour mark without a listed colour means nothing: it is dropped, not kept bare.
+                $color = strtolower(self::text($attrs['color'] ?? null));
+                if (in_array($color, self::TEXT_COLOURS, true)) {
+                    $kept['textColor'] = ['type' => 'textColor', 'attrs' => ['color' => $color]];
+                }
+                continue;
+            }
             $kept[$type] = ['type' => $type];
         }
         if (isset($kept['code'])) {
@@ -836,6 +932,54 @@ class document {
     }
 
     /**
+     * A formula's TeX as it is stored, or null to drop the formula.
+     *
+     * The text is cleaned as any stored text (clean_stored()) and trimmed, then read token by token: a backslash
+     * starts a control word (a backslash and ASCII letters) or a control symbol (a backslash and any one character,
+     * such as `\(`, `\\` or `\$`), and every other character is a token of its own. The tokens of TEX_DROPPED go,
+     * and the whitespace left at either end. `\\(` is a line break and a parenthesis, so it stays.
+     *
+     * The scan only removes tokens, so a second pass finds nothing more to remove, with two cares: a dropped token
+     * between a control word and a letter leaves a space, or the word would swallow the letters and become another
+     * one (`\h$ref` would read `\href`); and the trailing whitespace goes by tokens, so a control space (`\ `) at
+     * the end goes whole instead of leaving a lone backslash.
+     *
+     * Empty TeX drops the formula. TeX longer than MATH_MAX characters drops it too, rather than keeping a part:
+     * a truncated formula is a wrong formula, and the editor never lets a longer one through.
+     *
+     * @param mixed $value The submitted `latex` attribute.
+     * @return string|null
+     */
+    private static function tex($value): ?string {
+        preg_match_all('~\\\\(?:[A-Za-z]+|.)|.~su', trim(self::clean_stored(self::text($value))), $matches);
+        $kept = [];
+        $dropped = false;
+        foreach ($matches[0] as $token) {
+            if (in_array($token, self::TEX_DROPPED, true)) {
+                $dropped = true;
+                continue;
+            }
+            $last = $kept ? $kept[count($kept) - 1] : '';
+            if ($dropped && preg_match('~^\\\\[A-Za-z]~', $last) && preg_match('~^[A-Za-z]~', $token)) {
+                $kept[] = ' ';
+            }
+            $dropped = false;
+            $kept[] = $token;
+        }
+        while ($kept && preg_match('~^\\\\?\s$~u', $kept[count($kept) - 1])) {
+            array_pop($kept);
+        }
+        while ($kept && preg_match('~^\s$~u', $kept[0])) {
+            array_shift($kept);
+        }
+        $tex = implode('', $kept);
+        if ($tex === '' || \core_text::strlen($tex) > self::MATH_MAX) {
+            return null;
+        }
+        return $tex;
+    }
+
+    /**
      * Clean a text node's text, or a plain-text attribute, for storage.
      *
      * Text is never markup in this model: the render escapes it, and the editor puts it back as text. What is
@@ -859,8 +1003,9 @@ class document {
      *
      * The structure around it (details, summary, figure, iframe) comes from the template and never reaches the
      * purifier, which would remove it. Moodle's purifier drops `mark` and `rel`: a highlight passes it as a
-     * private-use token and comes back as a `mark` with its colour's class, and every link gets
-     * rel="noopener" afterwards, when the only anchors left are the ones built from link marks.
+     * private-use token and comes back as a `mark` with its colour's class, a text colour and an inline formula
+     * come back as their spans, and every link gets rel="noopener" afterwards, when the only anchors left are the
+     * ones built from link marks.
      *
      * @param string $html Inline HTML built by inline_html().
      * @return string Cleaned HTML.
@@ -877,6 +1022,19 @@ class document {
             $html
         );
         $html = str_replace(self::MARK_CLOSE, '</mark>', $html);
+        // The class comes from the list, never from the captured text; an unlisted name keeps the span balanced.
+        $html = preg_replace_callback(
+            '~' . self::COLOUR_OPEN . '([a-z]+)' . self::MARK_END . '~u',
+            function (array $match): string {
+                $class = in_array($match[1], self::TEXT_COLOURS, true) ? ' local-ivblocks-color-' . $match[1] : '';
+                return '<span class="local-ivblocks-color' . $class . '">';
+            },
+            $html
+        );
+        $html = str_replace(self::COLOUR_CLOSE, '</span>', $html);
+        // An inline formula: `nolink` keeps the glossary's and the activity names' links out of its TeX.
+        $html = str_replace(self::MATH_OPEN, '<span class="local-ivblocks-math nolink">', $html);
+        $html = str_replace(self::MATH_CLOSE, '</span>', $html);
         return str_replace('<a href="', '<a rel="noopener" href="', $html);
     }
 
@@ -888,6 +1046,10 @@ class document {
      * accordion's `name` joins its `<details>` elements into one group, so it is unique per accordion and
      * carries the item id, because several interactions can share a page.
      *
+     * A document with a table of contents gets an anchor on every heading, `ivb-<item id>-h<n>`, where n counts
+     * all the document's headings in order, and the table lists those that show on load (anchored()). A
+     * document without one writes no id at all, so its page is the one it always was.
+     *
      * @param array $document A decoded document.
      * @param int $contextid The module context id, for pluginfile URLs.
      * @param int $itemid The interaction id, for pluginfile URLs and accordion group names.
@@ -898,9 +1060,84 @@ class document {
         require_once($CFG->libdir . '/filelib.php');
 
         $normalised = self::normalise($document, 0, 0, false);
-        self::$render = ['contextid' => $contextid, 'itemid' => $itemid, 'accordions' => 0];
-        $nodes = self::export_blocks($normalised['content']);
+        $content = $normalised['content'];
+        $entries = [];
+        if (in_array('tableOfContents', array_column($content, 'type'), true)) {
+            $number = 0;
+            $content = self::anchored($content, $itemid, false, $number, $entries);
+        }
+        self::$render = ['contextid' => $contextid, 'itemid' => $itemid, 'accordions' => 0, 'toc' => self::toc_tree($entries)];
+        $nodes = self::export_blocks($content);
         return ['hasblocks' => !empty($nodes), 'nodes' => $nodes];
+    }
+
+    /**
+     * A copy of normalised blocks with an anchor on every heading, and the headings a table of contents lists.
+     *
+     * The anchor is `ivb-<item id>-h<n>`, n counting every heading of the document in order, the listed ones and
+     * those inside an accordion, a reveal or a flip card alike (TOC_HIDDEN_IN), which stay out of the list. Both
+     * the anchors and the list come from this one walk, so a link and its target can never drift apart.
+     *
+     * @param array $nodes Normalised nodes.
+     * @param int $itemid The interaction id, which keeps the anchors of several interactions on a page apart.
+     * @param bool $hidden Whether the nodes sit in a closed container.
+     * @param int $number The headings counted so far, advanced here.
+     * @param array $entries The listed headings so far, each ['level', 'text', 'anchor'], appended to here.
+     * @return array The nodes, each heading carrying its `anchor` attribute.
+     */
+    private static function anchored(array $nodes, int $itemid, bool $hidden, int &$number, array &$entries): array {
+        foreach ($nodes as $i => $node) {
+            if ($node['type'] === 'heading') {
+                $number++;
+                $anchor = 'ivb-' . $itemid . '-h' . $number;
+                $nodes[$i]['attrs']['anchor'] = $anchor;
+                $text = trim(self::plain_text($node));
+                if (!$hidden && $text !== '') {
+                    $entries[] = ['level' => $node['attrs']['level'], 'text' => $text, 'anchor' => $anchor];
+                }
+            } else if (!empty($node['content']) && $node['type'] !== 'text') {
+                $inside = $hidden || in_array($node['type'], self::TOC_HIDDEN_IN, true);
+                $nodes[$i]['content'] = self::anchored($node['content'], $itemid, $inside, $number, $entries);
+            }
+        }
+        return $nodes;
+    }
+
+    /**
+     * The listed headings as the nested entries of the table's template.
+     *
+     * A heading nests under the nearest heading before it of a lower level. One with no such heading (an H3 before
+     * any H2, an H4 straight after an H2) goes to the deepest open level above it, or to the top. Every entry
+     * carries every key, because the template is recursive and Mustache looks a missing key up in the parent.
+     *
+     * @param array $entries What anchored() collected.
+     * @return array Entries: ['text', 'anchor', 'haschildren', 'entries' => the entries nested under it].
+     */
+    private static function toc_tree(array $entries): array {
+        $root = ['entries' => []];
+        $open = [];
+        foreach ($entries as $entry) {
+            while ($open && $open[count($open) - 1]['level'] >= $entry['level']) {
+                array_pop($open);
+            }
+            $parent = $open ? $open[count($open) - 1]['path'] : [];
+            $siblings = &$root['entries'];
+            foreach ($parent as $index) {
+                $siblings = &$siblings[$index]['entries'];
+            }
+            $siblings[] = ['text' => $entry['text'], 'anchor' => $entry['anchor'], 'haschildren' => false, 'entries' => []];
+            $path = array_merge($parent, [count($siblings) - 1]);
+            unset($siblings);
+            $open[] = ['level' => $entry['level'], 'path' => $path];
+        }
+        $flag = function (array $list) use (&$flag): array {
+            return array_map(function (array $entry) use (&$flag): array {
+                $entry['haschildren'] = !empty($entry['entries']);
+                $entry['entries'] = $flag($entry['entries']);
+                return $entry;
+            }, $list);
+        };
+        return $flag($root['entries']);
     }
 
     /**
@@ -911,10 +1148,20 @@ class document {
      */
     private static function export_blocks(array $blocks): array {
         $out = [];
+        $apart = false;
         foreach ($blocks as $block) {
+            if ($block['type'] === 'tableOfContents') {
+                // A table with nothing to list renders nothing; it still ends a run of flip cards, as in normalise().
+                $apart = empty(self::$render['toc']);
+                if (!$apart) {
+                    $out[] = self::export_node($block);
+                }
+                continue;
+            }
             if ($block['type'] === 'flipcard') {
                 $last = count($out) - 1;
-                if ($last < 0 || !$out[$last]['isflipcards']) {
+                if ($apart || $last < 0 || !$out[$last]['isflipcards']) {
+                    $apart = false;
                     $out[] = self::context('isflipcards', ['cards' => []]);
                     $last++;
                 }
@@ -948,6 +1195,14 @@ class document {
                     'h2' => $attrs['level'] === 2,
                     'h3' => $attrs['level'] === 3,
                     'h4' => $attrs['level'] === 4,
+                    'anchor' => $attrs['anchor'] ?? false,
+                ]);
+            case 'tableOfContents':
+                $id = 'ivb-' . self::$render['itemid'] . '-toc';
+                return self::context('istoc', [
+                    'tocid' => $id,
+                    'toctitle' => get_string('toclabel', 'local_ivblocks'),
+                    'entries' => self::$render['toc'],
                 ]);
             case 'bulletList':
             case 'orderedList':
@@ -960,6 +1215,9 @@ class document {
                 return self::context('isblockquote', ['children' => self::export_blocks($content)]);
             case 'horizontalRule':
                 return self::context('ishorizontalrule', []);
+            case 'blockMath':
+                // The template writes the delimiters around the escaped TeX; the filter does the rest in format_text().
+                return self::context('ismath', ['latex' => $attrs['latex']]);
             case 'image':
                 $caption = $attrs['caption'];
                 return self::context('isimage', [
@@ -1081,7 +1339,10 @@ class document {
     /**
      * The inline HTML of normalised inline content, text escaped, for clean_inline().
      *
-     * @param array $content Text nodes and hard breaks.
+     * An inline formula is its TeX between `\(` and `\)`, escaped, inside the formula's tokens. The spaces inside
+     * the delimiters keep a trailing backslash of the TeX from escaping the closing one.
+     *
+     * @param array $content Text nodes, hard breaks and inline formulas.
      * @return string
      */
     private static function inline_html(array $content): string {
@@ -1089,6 +1350,11 @@ class document {
         foreach ($content as $node) {
             if ($node['type'] === 'hardBreak') {
                 $html .= '<br>';
+                continue;
+            }
+            if ($node['type'] === 'inlineMath') {
+                $tex = htmlspecialchars('\\( ' . $node['attrs']['latex'] . ' \\)', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $html .= self::MATH_OPEN . $tex . self::MATH_CLOSE;
                 continue;
             }
             $text = htmlspecialchars($node['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -1116,6 +1382,9 @@ class document {
         if ($mark['type'] === 'highlight') {
             $colour = array_search($mark['attrs']['color'] ?? '', self::HIGHLIGHT_COLOURS, true);
             return self::MARK_OPEN . ($colour === false ? '' : '-' . $colour) . self::MARK_END . $html . self::MARK_CLOSE;
+        }
+        if ($mark['type'] === 'textColor') {
+            return self::COLOUR_OPEN . $mark['attrs']['color'] . self::MARK_END . $html . self::COLOUR_CLOSE;
         }
         $tag = self::MARK_TAGS[$mark['type']];
         return "<{$tag}>{$html}</{$tag}>";
@@ -1492,13 +1761,17 @@ class document {
     }
 
     /**
-     * Whether a normalised block is a paragraph or a heading with no visible text.
+     * Whether a normalised block is a paragraph or a heading with no visible text and no formula.
      *
      * @param array $block The block.
      * @return bool
      */
     private static function is_blank(array $block): bool {
-        return ($block['type'] === 'paragraph' || $block['type'] === 'heading') && trim(self::plain_text($block)) === '';
+        if ($block['type'] !== 'paragraph' && $block['type'] !== 'heading') {
+            return false;
+        }
+        $formulas = in_array('inlineMath', array_column($block['content'] ?? [], 'type'), true);
+        return !$formulas && trim(self::plain_text($block)) === '';
     }
 
     /**

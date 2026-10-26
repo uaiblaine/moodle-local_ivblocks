@@ -38,6 +38,7 @@ import {PENDING, cleanForEditor, officeSource} from 'local_ivblocks/editor/offic
 import {blocksFirst, fitContent, fittedInsert, newNotices, sliceOf} from 'local_ivblocks/editor/fit';
 import {isMarkdown, isPlainHtml, loadLexer, markdownNodes, mayBeMarkdown} from 'local_ivblocks/editor/markdown';
 import {placeOf} from 'local_ivblocks/editor/commands';
+import {countOf} from 'local_ivblocks/editor/limits';
 import {leaveTitle} from 'local_ivblocks/editor/nodes';
 
 /** @type {string[]} The counters a note reads, in its order; each is a key of the tool config's `paste` section. */
@@ -154,6 +155,27 @@ export const pasteHandler = (options) => {
     const strings = options.strings || {};
 
     /**
+     * Content fitted to the caps at a selection (fit.js fitContent()); a table of contents or a formula it leaves out
+     * is reported with the limits note, as a refusal at that cap is.
+     *
+     * @param {Object[]} nodes The content's top-level blocks, as JSON.
+     * @param {Object|null} selection Where it goes, or null for the caret.
+     * @returns {Object} What fitContent() returns.
+     */
+    const fit = (nodes, selection) => {
+        const state = editor.state;
+        const fitted = fitContent(nodes, caps, listsAround((selection || state.selection).$from),
+            countOf(state.doc, 'tableOfContents'));
+        if (fitted.tocsDropped > 0 && options.refuse) {
+            options.refuse('toc');
+        }
+        if (fitted.mathDropped > 0 && options.refuse) {
+            options.refuse('mathLength');
+        }
+        return fitted;
+    };
+
+    /**
      * Insert JSON blocks or a slice at a selection, fitted to the caps, and say what was left out.
      *
      * @param {Object} content {nodes} (JSON blocks, fitted here) or {slice} (fitted by the caller).
@@ -165,7 +187,7 @@ export const pasteHandler = (options) => {
         const state = editor.state;
         let slice = content.slice;
         if (!slice) {
-            const fitted = fitContent(content.nodes, caps, listsAround((selection || state.selection).$from));
+            const fitted = fit(content.nodes, selection);
             Object.keys(fitted.notices).forEach((key) => {
                 counts[key] = (counts[key] || 0) + fitted.notices[key];
             });
@@ -210,7 +232,7 @@ export const pasteHandler = (options) => {
      */
     const pasteOther = (slice, selection) => {
         const state = editor.state;
-        const fitted = fitContent(slice.content.toJSON(), caps, listsAround((selection || state.selection).$from));
+        const fitted = fit(slice.content.toJSON(), selection);
         if (!fitted.changed) {
             const whole = fittedInsert(state, selection, slice);
             if (selection === null && whole.dropped === 0 && !blocksFirst(state.selection, slice)) {

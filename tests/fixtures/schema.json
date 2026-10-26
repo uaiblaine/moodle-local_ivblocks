@@ -143,7 +143,7 @@
       "attrs": {}
     },
     "doc": {
-      "content": "(block | container)+",
+      "content": "(block | container | toc)+",
       "attrs": {}
     },
     "ivTitle": {
@@ -212,6 +212,31 @@
           "default": ""
         }
       }
+    },
+    "tableOfContents": {
+      "group": "toc",
+      "atom": true,
+      "attrs": {}
+    },
+    "inlineMath": {
+      "group": "inline",
+      "inline": true,
+      "atom": true,
+      "marks": "",
+      "attrs": {
+        "latex": {
+          "default": ""
+        }
+      }
+    },
+    "blockMath": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "latex": {
+          "default": ""
+        }
+      }
     }
   },
   "marks": {
@@ -253,6 +278,13 @@
       "attrs": {}
     },
     "highlight": {
+      "attrs": {
+        "color": {
+          "default": null
+        }
+      }
+    },
+    "textColor": {
       "attrs": {
         "color": {
           "default": null

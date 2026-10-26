@@ -41,23 +41,57 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The text colours are exactly the server's palette, in its order, each with a name of its own, and the two
+     * selection strings exist.
+     */
+    public function test_text_colours_are_the_server_palette(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(document::TEXT_COLOURS, array_column($config['textColours'], 'name'));
+        $labels = array_column($config['textColours'], 'label');
+        $this->assertSame(count($labels), count(array_unique($labels)));
+        foreach ($config['textColours'] as $colour) {
+            $this->assertNotSame($colour['name'], $colour['label'], 'A lang string, not the fallback.');
+        }
+        $this->assertSame(get_string('ed_textcolour', 'local_ivblocks'), $config['selection']['textColor']);
+        $this->assertSame(get_string('ed_textcolournone', 'local_ivblocks'), $config['selection']['textColorNone']);
+    }
+
+    /**
+     * The table of contents has its strings: the "/" menu entry and the node's label share one text, the empty state
+     * and the limit have their own, and the learner's title is a string of the plugin.
+     */
+    public function test_table_of_contents_strings(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(get_string('ed_tooltoc', 'local_ivblocks'), $config['slash']['toc']);
+        $this->assertSame(get_string('ed_tooltoc', 'local_ivblocks'), $config['nodes']['toc']);
+        $this->assertSame(get_string('ed_tocempty', 'local_ivblocks'), $config['nodes']['tocEmpty']);
+        $this->assertSame(get_string('ed_limittoc', 'local_ivblocks'), $config['limits']['toc']);
+        foreach (['ed_tooltoc', 'ed_tocempty', 'ed_limittoc', 'toclabel'] as $id) {
+            $this->assertTrue(get_string_manager()->string_exists($id, 'local_ivblocks'), $id);
+        }
+        $this->assertSame(1, document::TOC_MAX, 'The limit text says "one".');
+    }
+
+    /**
      * The config has a section per part of the editor (the keys amd/src/editor/ reads) and every text is set.
      */
     public function test_tool_config_shape(): void {
-        $config = editor_strings::tool_config();
+        $config = editor_strings::tool_config(\context_system::instance());
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'highlights'],
+                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout', 'markdown',
+            'toc', 'table', 'image', 'moodleImage', 'embed', 'math', 'accordion', 'reveal', 'flipcard', 'callout', 'emoji',
+            'markdown',
         ], array_keys($config['slash']));
         $this->assertSame([
-            'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'link', 'subscript',
-            'superscript', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'more', 'turnInto',
+            'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'textColor', 'textColorNone',
+            'link', 'math', 'subscript', 'superscript', 'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'more',
+            'turnInto',
         ], array_keys($config['selection']));
         $this->assertSame(['add', 'edit', 'url', 'remove', 'invalid', 'ok', 'cancel'], array_keys($config['link']));
         $this->assertSame(['embed', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
@@ -70,12 +104,25 @@ final class editor_strings_test extends \advanced_testcase {
             'merge', 'split', 'delete', 'maxRows', 'maxColumns',
         ], array_keys($config['table']));
         // The keys are the cap names of fbform::editor_limits(), which amd/src/editor/limits.js reads.
-        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun'], array_keys($config['limits']));
-        $this->assertSame(['label', 'undo', 'redo', 'markdown'], array_keys($config['full']));
+        $this->assertSame(
+            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength'],
+            array_keys($config['limits'])
+        );
+        $this->assertSame(['label', 'undo', 'redo', 'emoji', 'markdown'], array_keys($config['full']));
+        $this->assertSame(['grid', 'help'], array_keys($config['emoji']));
+        $this->assertSame(
+            ['block', 'inline', 'tex', 'preview', 'noPreview', 'help', 'filterOff', 'settings', 'ok', 'cancel', 'filter',
+                'filterSettings'],
+            array_keys($config['math'])
+        );
+        $this->assertSame(get_string('ed_toolemoji', 'local_ivblocks'), $config['slash']['emoji']);
+        $this->assertSame(get_string('ed_toolemoji', 'local_ivblocks'), $config['full']['emoji']);
+        $this->assertSame(get_string('ed_emojihelp', 'local_ivblocks'), $config['emoji']['help']);
         $this->assertSame([
             'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
             'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
-            'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed',
+            'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed', 'toc',
+            'tocEmpty',
         ], array_keys($config['nodes']));
         $this->assertSame(['image', 'alt', 'caption', 'wide', 'replace', 'pending'], array_keys($config['image']));
         $this->assertSame(
@@ -88,8 +135,11 @@ final class editor_strings_test extends \advanced_testcase {
             array_keys($config['paste'])
         );
 
+        // The two flags of the math section are a bool and a URL or false, not texts (test_math_filter_flag()).
+        $walked = $config;
+        unset($walked['math']['filter'], $walked['math']['filterSettings']);
         $texts = 0;
-        array_walk_recursive($config, function ($value) use (&$texts) {
+        array_walk_recursive($walked, function ($value) use (&$texts) {
             $this->assertIsString($value);
             $this->assertNotSame('', trim($value));
             $texts++;
@@ -118,6 +168,9 @@ final class editor_strings_test extends \advanced_testcase {
             $config['limits']['flipcardRun']
         );
         $this->assertStringContainsString((string) document::FLIPCARD_RUN_MAX, $config['limits']['flipcardRun']);
+        $this->assertSame(get_string('ed_limittoc', 'local_ivblocks'), $config['limits']['toc']);
+        $this->assertSame(get_string('ed_mathtoolong', 'local_ivblocks', document::MATH_MAX), $config['limits']['mathLength']);
+        $this->assertStringContainsString((string) document::MATH_MAX, $config['limits']['mathLength']);
         // A note's number is written by the editor where the text says {count}; the caps are the server's.
         foreach (['imagesSkipped', 'imagesPending', 'blocksDropped', 'columnsDropped'] as $key) {
             $this->assertStringContainsString(editor_strings::COUNT, $config['paste'][$key], $key);
@@ -132,10 +185,83 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The formula's texts: the "/" entry and the popover's name of a block formula share one, as do the toolbar button
+     * and the inline one's; the popover's OK and Cancel are core's.
+     */
+    public function test_math_strings(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(get_string('ed_toolmath', 'local_ivblocks'), $config['slash']['math']);
+        $this->assertSame(get_string('ed_toolmath', 'local_ivblocks'), $config['math']['block']);
+        $this->assertSame(get_string('ed_mathinline', 'local_ivblocks'), $config['selection']['math']);
+        $this->assertSame(get_string('ed_mathinline', 'local_ivblocks'), $config['math']['inline']);
+        $this->assertSame(get_string('ed_mathhelp', 'local_ivblocks'), $config['math']['help']);
+        $this->assertSame(get_string('ed_mathfilteroff', 'local_ivblocks'), $config['math']['filterOff']);
+        $this->assertSame(get_string('ed_mathfiltersettings', 'local_ivblocks'), $config['math']['settings']);
+        $this->assertSame(get_string('ed_mathnopreview', 'local_ivblocks'), $config['math']['noPreview']);
+        $this->assertSame(get_string('ok'), $config['math']['ok']);
+        $this->assertSame(get_string('cancel'), $config['math']['cancel']);
+    }
+
+    /**
+     * `math.filter` is whether Moodle's MathJax filter is active in the activity's context, which follows the course's
+     * and the activity's own settings; both directions are pinned, from the PHPUnit site's default (on).
+     */
+    public function test_math_filter_flag(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $context = \context_module::instance($page->cmid);
+        $this->assertArrayHasKey('mathjaxloader', filter_get_active_in_context($context), 'The site default: the filter on.');
+        $this->assertTrue(editor_strings::tool_config($context)['math']['filter']);
+
+        filter_set_local_state('mathjaxloader', $context->id, TEXTFILTER_OFF);
+        $this->assertFalse(editor_strings::tool_config($context)['math']['filter'], 'Off in the activity.');
+        filter_set_local_state('mathjaxloader', $context->id, TEXTFILTER_INHERIT);
+        $this->assertTrue(editor_strings::tool_config($context)['math']['filter']);
+
+        filter_set_local_state('mathjaxloader', \context_course::instance($course->id)->id, TEXTFILTER_OFF);
+        $this->assertFalse(editor_strings::tool_config($context)['math']['filter'], 'Off in the course, inherited.');
+    }
+
+    /**
+     * `math.filterSettings` is the activity's filter settings page for a user who holds moodle/filter:manage there (an
+     * editing teacher), and false for one who does not (a non-editing teacher).
+     */
+    public function test_math_filter_settings_link(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $context = \context_module::instance($page->cmid);
+        $editing = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'teacher');
+
+        $this->setUser($editing);
+        $this->assertTrue(has_capability('moodle/filter:manage', $context));
+        $this->assertSame(
+            (new \moodle_url('/filter/manage.php', ['contextid' => $context->id]))->out(false),
+            editor_strings::tool_config($context)['math']['filterSettings']
+        );
+        $this->setUser($teacher);
+        $this->assertFalse(has_capability('moodle/filter:manage', $context));
+        $this->assertFalse(editor_strings::tool_config($context)['math']['filterSettings']);
+
+        // The capability is read in the activity's own context: prohibited there, the editing teacher who still holds
+        // it in the course gets no link, which a check at the course or the system would hand out.
+        $editingroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        assign_capability('moodle/filter:manage', CAP_PROHIBIT, $editingroleid, $context->id);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($editing);
+        $this->assertTrue(has_capability('moodle/filter:manage', \context_course::instance($course->id)));
+        $this->assertFalse(has_capability('moodle/filter:manage', $context));
+        $this->assertFalse(editor_strings::tool_config($context)['math']['filterSettings']);
+    }
+
+    /**
      * The highlight colours are exactly the server's palette, in its order, each with its own name.
      */
     public function test_highlights_are_the_server_palette(): void {
-        $highlights = editor_strings::tool_config()['highlights'];
+        $highlights = editor_strings::tool_config(\context_system::instance())['highlights'];
         $this->assertSame(array_keys(document::HIGHLIGHT_COLOURS), array_column($highlights, 'name'));
         $this->assertSame(array_values(document::HIGHLIGHT_COLOURS), array_column($highlights, 'color'));
         $labels = array_column($highlights, 'label');
@@ -163,6 +289,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ids = array_merge($matches[1], ['contenterror', 'insertfailed', 'imagetypeunsupported', 'imageuploadfailed',
             'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns',
             'ed_limitblocks', 'ed_limitcontainer', 'ed_limitpanels', 'ed_limitflipcards', 'ed_markdownfiletoolarge',
+            'ed_mathtoolong',
             'ed_pasteimagesskipped', 'ed_pasteimagespending', 'ed_pasteblocksdropped', 'ed_pastecolumnsdropped',
             'ed_pastetablesplit', 'ed_pastelistsplit', 'ed_pastelistflattened', 'cli_migratehelp', 'cli_migratebadfilter',
             'cli_migratebothmodes', 'cli_migrateempty', 'cli_migratefailed', 'cli_migrateheadingdryrun',

@@ -26,13 +26,15 @@
  * - Enter in an empty last paragraph of a body leaves the container, as in Notion, the only way out of a
  *   container at the end of the document by the keyboard;
  * - a flip card's front is its title and an optional image, its back a body of blocks; an image pasted or dropped
- *   on the front becomes its front image (frontCardAt()).
+ *   on the front becomes its front image (frontCardAt());
+ * - the table of contents is an atom at the top level, one at most: its view lists the headings that show on load
+ *   (tocEntries()), as the learner page does, and a click on an entry moves the selection there.
  *
  * @module     local_ivblocks/editor/nodes
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {Extension, TextSelection} from 'local_ivblocks/libraries/tiptap';
+import {Extension, NodeSelection, TextSelection} from 'local_ivblocks/libraries/tiptap';
 import {isVideoId, playerUrl, serviceName} from 'local_ivblocks/editor/embed';
 import {button, checkbox, iconButton, labelled, menuButton, rovingToolbar, textInput} from 'local_ivblocks/editor/ui';
 
@@ -116,15 +118,14 @@ export const leaveTitle = (editor) => {
 };
 
 /**
- * The transaction that inserts a container after the top-level block holding the caret, or in its place when that
- * is an empty paragraph, and puts the caret in its title.
+ * The transaction that puts a node at the document's top level: after the top-level block holding the caret, or in
+ * its place when that is an empty paragraph. The selection is left to the caller.
  *
  * @param {Object} state The editor state.
- * @param {Object} json The container, as JSON.
- * @returns {Object}
+ * @param {Object} node The node.
+ * @returns {Object} {tr, at: the node's position}.
  */
-export const containerTransaction = (state, json) => {
-    const node = state.schema.nodeFromJSON(json);
+const topLevelInsert = (state, node) => {
     const {$from, to} = state.selection;
     const tr = state.tr;
     let at;
@@ -142,7 +143,43 @@ export const containerTransaction = (state, json) => {
             tr.insert(at, node);
         }
     }
+    return {tr, at};
+};
+
+/**
+ * The transaction that inserts a container after the top-level block holding the caret, or in its place when that
+ * is an empty paragraph, and puts the caret in its title.
+ *
+ * @param {Object} state The editor state.
+ * @param {Object} json The container, as JSON.
+ * @returns {Object}
+ */
+export const containerTransaction = (state, json) => {
+    const {tr, at} = topLevelInsert(state, state.schema.nodeFromJSON(json));
     tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1)));
+    return tr.scrollIntoView();
+};
+
+/**
+ * The transaction that inserts a table of contents at the top level, as a container goes (a table of contents sits
+ * there only). The caret goes to the line after it, which is made when the document ends there.
+ *
+ * @param {Object} state The editor state.
+ * @returns {Object}
+ */
+export const tocTransaction = (state) => {
+    const node = state.schema.nodes.tableOfContents.create();
+    const {tr, at} = topLevelInsert(state, node);
+    const end = at + node.nodeSize;
+    const next = tr.doc.resolve(end).nodeAfter;
+    if (next && next.isTextblock) {
+        tr.setSelection(TextSelection.create(tr.doc, end + 1));
+    } else if (next === null) {
+        tr.insert(end, state.schema.nodes.paragraph.create());
+        tr.setSelection(TextSelection.create(tr.doc, end + 1));
+    } else {
+        tr.setSelection(NodeSelection.create(tr.doc, at));
+    }
     return tr.scrollIntoView();
 };
 
@@ -316,12 +353,122 @@ const deleteButton = (editor, getPos, text) => button(text, () => {
     }
 }, 'btn btn-sm btn-link local-ivblocks-ed-delete');
 
+/** @type {string[]} The nodes whose headings a table of contents leaves out (the server's document::TOC_HIDDEN_IN). */
+const TOC_HIDDEN_IN = ['accordion', 'reveal', 'flipcard'];
+
+/**
+ * The headings a table of contents lists, in document order: those that show on load, so none inside an
+ * accordion, a reveal or a flip card, and none without text, as the learner page lists them (document::anchored()).
+ *
+ * @param {Object} doc The document.
+ * @returns {Array} Entries {level, text, pos}: the heading's level, its plain text and its position.
+ */
+export const tocEntries = (doc) => {
+    const entries = [];
+    doc.descendants((node, pos) => {
+        if (TOC_HIDDEN_IN.includes(node.type.name)) {
+            return false;
+        }
+        if (node.type.name === 'heading') {
+            const text = node.textContent.trim();
+            if (text !== '') {
+                entries.push({level: node.attrs.level, text, pos});
+            }
+        }
+        return !node.isTextblock;
+    });
+    return entries;
+};
+
+/**
+ * Entries nested by level: a heading goes under the nearest heading before it of a lower level, or at the top when
+ * there is none (document::toc_tree()).
+ *
+ * @param {Array} entries What tocEntries() returns.
+ * @returns {Array} Nodes {entry, index: its place in entries, children: nodes}.
+ */
+export const tocTree = (entries) => {
+    const root = [];
+    const open = [];
+    entries.forEach((entry, index) => {
+        while (open.length && open[open.length - 1].entry.level >= entry.level) {
+            open.pop();
+        }
+        const item = {entry, index, children: []};
+        (open.length ? open[open.length - 1].children : root).push(item);
+        open.push(item);
+    });
+    return root;
+};
+
+/**
+ * The node view of the table of contents: a box that is not editable and lists the document's headings, redrawn
+ * on each update. An entry is a button that moves the selection to its heading and scrolls the editor to it.
+ *
+ * @param {Object} node The node.
+ * @param {Function} getPos The position getter.
+ * @param {Object} editor The editor.
+ * @param {Object} s The strings.
+ * @returns {Object} The node view.
+ */
+const tocView = (node, getPos, editor, s) => {
+    const dom = document.createElement('div');
+    dom.className = 'local-ivblocks-ed-node local-ivblocks-ed-toc';
+    const bar = controlBar(s.toc);
+    bar.append(deleteButton(editor, getPos, s.delete));
+    const list = document.createElement('div');
+    list.className = 'local-ivblocks-ed-toclist';
+    list.contentEditable = 'false';
+    dom.append(bar, list);
+    const go = (index) => {
+        const entry = tocEntries(editor.state.doc)[index];
+        if (entry) {
+            const {state, view} = editor;
+            view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(entry.pos + 1))).scrollIntoView());
+            view.focus();
+        }
+    };
+    const draw = (items) => {
+        const ol = document.createElement('ol');
+        items.forEach((item) => {
+            const li = document.createElement('li');
+            li.append(button(item.entry.text, () => go(item.index), 'btn btn-link local-ivblocks-ed-tocentry'));
+            if (item.children.length) {
+                li.append(draw(item.children));
+            }
+            ol.append(li);
+        });
+        return ol;
+    };
+    const refresh = () => {
+        const entries = tocEntries(editor.state.doc);
+        if (entries.length) {
+            list.replaceChildren(draw(tocTree(entries)));
+        } else {
+            const empty = document.createElement('p');
+            empty.className = 'local-ivblocks-ed-tocempty';
+            empty.textContent = s.tocEmpty || '';
+            list.replaceChildren(empty);
+        }
+    };
+    refresh();
+    editor.on('update', refresh);
+    return {
+        dom,
+        update: (updated) => updated.type === node.type,
+        stopEvent: (event) => event.type !== 'mousemove' && (bar.contains(event.target) || list.contains(event.target)),
+        ignoreMutation: () => true,
+        destroy: () => editor.off('update', refresh),
+    };
+};
+
 /**
  * The node views, by node type.
  *
  * @param {Object} options {strings: the `nodes` and `image` sections of the tool config, chooseImage: (source)
  *     => Promise of an image URL or null, where source is "upload" or "moodle"; caps: limits.js capsOf();
- *     messages: cap name => the text that names it; refuse: (cap name) => void, which tells the author}.
+ *     messages: cap name => the text that names it; refuse: (cap name) => void, which tells the author; math:
+ *     editor/math.js mathSupport()}.
  * @returns {Object} Node type => node view constructor.
  */
 const views = (options) => {
@@ -417,6 +564,9 @@ const views = (options) => {
         }),
         image: ({node, getPos, editor}) => imageView(node, getPos, editor, s, options.chooseImage),
         embed: ({node, getPos, editor}) => embedView(node, getPos, editor, s),
+        tableOfContents: ({node, getPos, editor}) => tocView(node, getPos, editor, s),
+        // The formulas' views come from editor/math.js, which shares one context with their popover.
+        ...(options.math ? options.math.views : {}),
     };
 };
 

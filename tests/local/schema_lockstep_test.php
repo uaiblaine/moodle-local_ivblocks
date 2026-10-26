@@ -118,7 +118,8 @@ final class schema_lockstep_test extends \basic_testcase {
     }
 
     /**
-     * The groups the server reads: the block nodes, the containers, and the document that admits both, with an
+     * The groups the server reads: the block nodes, the containers, the table of contents, and the document that admits
+     * the three, with an
      * ivBody that admits blocks only (so a container never nests) and an ivTitle that holds unmarked text.
      */
     public function test_groups_and_content_agree(): void {
@@ -138,8 +139,13 @@ final class schema_lockstep_test extends \basic_testcase {
         $this->assertSame($blocks, $group('block'));
         $this->assertSame($containers, $group('container'));
         $this->assertSame([], array_intersect($blocks, $containers));
+        $toc = document::TOC_TYPES;
+        sort($toc);
+        $this->assertSame($toc, $group('toc'));
+        $this->assertSame([], array_intersect($toc, $blocks, $containers));
+        $this->assertTrue($nodes['tableOfContents']['atom'], 'The table of contents holds nothing.');
 
-        $this->assertSame('(block | container)+', $nodes['doc']['content']);
+        $this->assertSame('(block | container | toc)+', $nodes['doc']['content']);
         $this->assertSame('block+', $nodes['ivBody']['content']);
         $this->assertSame('text*', $nodes['ivTitle']['content']);
         $this->assertSame('', $nodes['ivTitle']['marks']);

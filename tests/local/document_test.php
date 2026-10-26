@@ -138,6 +138,37 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * A heading.
+     *
+     * @param int $level Its level.
+     * @param string $text Its text.
+     * @param array $marks The text's marks.
+     * @return array
+     */
+    private static function h(int $level, string $text, array $marks = []): array {
+        return ['type' => 'heading', 'attrs' => ['level' => $level], 'content' => [self::t($text, $marks)]];
+    }
+
+    /**
+     * The table of contents node.
+     *
+     * @return array
+     */
+    private static function toc(): array {
+        return ['type' => 'tableOfContents'];
+    }
+
+    /**
+     * The nav of a rendered document, or '' when it has none.
+     *
+     * @param string $html The rendered page.
+     * @return string
+     */
+    private static function nav(string $html): string {
+        return preg_match('~<nav .*?</nav>~', $html, $match) ? $match[0] : '';
+    }
+
+    /**
      * A test fixture, decoded (an Editor.js one converted).
      *
      * @param string $name The file name under tests/fixtures.
@@ -384,6 +415,81 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * A text colour keeps a palette name (stored in lower case); any other name, or none, drops the mark; inline
+     * code stands alone; normalising twice changes nothing.
+     */
+    public function test_text_colours(): void {
+        $marks = function ($color, array $more = []): array {
+            $mark = ['type' => 'textColor', 'attrs' => ['color' => $color]];
+            $doc = document::normalise(self::doc(self::p('x', array_merge([$mark], $more))));
+            return $doc['content'][0]['content'][0]['marks'] ?? [];
+        };
+        foreach (document::TEXT_COLOURS as $name) {
+            $expected = [['type' => 'textColor', 'attrs' => ['color' => $name]]];
+            $this->assertSame($expected, $marks($name));
+            $this->assertSame($expected, $marks(strtoupper($name)));
+        }
+        foreach (['orange', '#ff0000', 'red;x', ['red'], '', null] as $color) {
+            $this->assertSame([], $marks($color), 'An unlisted colour drops the mark.');
+        }
+        $bare = document::normalise(self::doc(self::p('x', [['type' => 'textColor']])));
+        $this->assertSame([], $bare['content'][0]['content'][0]['marks'] ?? []);
+        $this->assertSame([['type' => 'code']], $marks('red', [['type' => 'code']]));
+        $this->assertSame(
+            [['type' => 'highlight', 'attrs' => ['color' => '#fff3cd']], ['type' => 'textColor', 'attrs' => ['color' => 'blue']]],
+            $marks('blue', [['type' => 'highlight', 'attrs' => ['color' => '#fff3cd']]])
+        );
+        $doc = self::doc(self::p('x', [['type' => 'textColor', 'attrs' => ['color' => 'Green']], ['type' => 'bold']]));
+        $once = document::normalise($doc);
+        $this->assertSame($once, document::normalise($once));
+    }
+
+    /**
+     * Each palette name renders as a span of its class; nested in a highlight and a link, the markup stays balanced;
+     * the private-use tokens in text render no span; an unlisted name in a token never reaches a class.
+     */
+    public function test_text_colours_render(): void {
+        $this->resetAfterTest();
+        foreach (document::TEXT_COLOURS as $name) {
+            $mark = ['type' => 'textColor', 'attrs' => ['color' => $name]];
+            $html = $this->render(self::doc(self::p('word', [$mark])));
+            $this->assertStringContainsString(
+                '<span class="local-ivblocks-color local-ivblocks-color-' . $name . '">word</span>',
+                $html
+            );
+            $this->assertStringNotContainsString('style=', $html);
+        }
+        $marks = [
+            ['type' => 'link', 'attrs' => ['href' => 'https://moodle.org/']],
+            ['type' => 'highlight', 'attrs' => ['color' => '#f8d7da']],
+            ['type' => 'textColor', 'attrs' => ['color' => 'red']],
+        ];
+        $html = $this->render(self::doc(self::p('both', $marks)));
+        $this->assertStringContainsString(
+            '<a rel="noopener" href="https://moodle.org/"><mark class="local-ivblocks-mark local-ivblocks-mark-red">'
+                . '<span class="local-ivblocks-color local-ivblocks-color-red">both</span></mark></a>',
+            $html
+        );
+        $forged = $this->render(self::doc(self::p("a\u{E000}color-red\u{E001}b\u{E000}/color\u{E001}c")));
+        $this->assertStringNotContainsString('local-ivblocks-color', $forged);
+        $this->assertStringNotContainsString('<span', $forged);
+    }
+
+    /**
+     * An opening token with a name outside the palette gives the plain colour span: balanced, and no class from
+     * the captured text.
+     */
+    public function test_clean_inline_builds_the_colour_class_from_the_list(): void {
+        $html = document::clean_inline("\u{E000}color-evil\u{E001}x\u{E000}/color\u{E001}");
+        $this->assertSame('<span class="local-ivblocks-color">x</span>', $html);
+        $this->assertStringNotContainsString('evil', $html);
+        $this->assertSame(
+            '<span class="local-ivblocks-color local-ivblocks-color-blue">x</span>',
+            document::clean_inline("\u{E000}color-blue\u{E001}x\u{E000}/color\u{E001}")
+        );
+    }
+
+    /**
      * A link keeps a target the purifier keeps, in the purifier's spelling, and nothing but its href.
      */
     public function test_link_targets(): void {
@@ -446,6 +552,7 @@ final class document_test extends \advanced_testcase {
     public function test_text_is_cleaned_for_storage(): void {
         $this->assertSame("a\tb\nc", document::clean_stored("a\x00\tb\x1F\nc\x7F"));
         $this->assertSame('xmarky', document::clean_stored("x\u{E000}mark\u{E001}y"));
+        $this->assertSame('xcolor-redy', document::clean_stored("x\u{E000}color-red\u{E001}y"));
         $this->assertSame('é', document::clean_stored('é'));
         $this->assertSame('ab', document::clean_stored("a\xC3b"));
 
@@ -460,6 +567,51 @@ final class document_test extends \advanced_testcase {
         $this->assertSame('prompt', $doc['content'][2]['content'][0]['content'][0]['text']);
         $this->assertSame('label', $doc['content'][2]['attrs']['label']);
         $this->assertSame([self::p('empty')], document::normalise(self::doc(self::p("\x00"), self::p('empty')))['content']);
+    }
+
+    /**
+     * The characters of the emoji picker's world: a ZWJ sequence (woman technologist, medium skin), a flag, a keycap
+     * and a variation-selector character.
+     *
+     * @return string[]
+     */
+    private static function emoji(): array {
+        return [
+            "\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}",
+            "\u{1F1E7}\u{1F1F7}",
+            "1\u{FE0F}\u{20E3}",
+            "\u{26A0}\u{FE0F}",
+        ];
+    }
+
+    /**
+     * Emoji are text: normalise() keeps every byte, in a paragraph and in a callout's title, is idempotent on them,
+     * and the stored JSON holds the characters themselves.
+     */
+    public function test_emoji_survive_normalise_and_storage(): void {
+        $text = 'a ' . implode(' ', self::emoji()) . ' z';
+        $source = self::doc(self::p($text), self::titled('callout', $text, [self::p($text)]));
+        $once = document::normalise($source);
+        $this->assertSame($text, $once['content'][0]['content'][0]['text']);
+        $this->assertSame($text, $once['content'][1]['content'][0]['content'][0]['text']);
+        $this->assertSame($text, $once['content'][1]['content'][1]['content'][0]['content'][0]['text']);
+        $this->assertSame($once, document::normalise($once));
+        $json = document::encode($once);
+        foreach (self::emoji() as $emoji) {
+            $this->assertStringContainsString($emoji, $json, 'Stored as the characters, not as \\u escapes.');
+        }
+        $this->assertSame($once, document::normalise(document::decode($json)));
+    }
+
+    /**
+     * The render carries the same bytes: in a paragraph and in a callout's title.
+     */
+    public function test_emoji_render_byte_identical(): void {
+        $this->resetAfterTest();
+        $text = 'a ' . implode(' ', self::emoji()) . ' z';
+        $html = $this->render(document::normalise(self::doc(self::p($text), self::titled('callout', $text, [self::p('body')]))));
+        $this->assertSame(2, substr_count($html, $text), 'Once in the paragraph and once in the title.');
+        $this->assertStringContainsString('<p>' . $text . '</p>', $html);
     }
 
     /**
@@ -1203,5 +1355,386 @@ final class document_test extends \advanced_testcase {
         $this->assertSame(1, substr_count($html, 'local-ivblocks-warning-body'));
         $this->assertSame(1, substr_count($html, '<table'));
         $this->assertSame(1, substr_count($html, '<p>cell</p>'));
+    }
+
+    /**
+     * The table of contents is an atom at the top level: the first one is kept, any later one is dropped, with no
+     * attribute, and a document made of it alone is not empty.
+     */
+    public function test_toc_first_is_kept(): void {
+        $second = ['type' => 'tableOfContents', 'attrs' => ['x' => 1]];
+        $doc = document::normalise(self::doc(self::p('a'), self::toc(), self::p('b'), $second));
+        $this->assertSame(['paragraph', 'tableOfContents', 'paragraph'], self::types($doc));
+        $this->assertSame(['type' => 'tableOfContents'], $doc['content'][1]);
+        $this->assertSame(['tableOfContents'], self::types(document::normalise(self::doc(self::toc(), self::toc()))));
+        $this->assertFalse(document::is_empty(document::normalise(self::doc(self::toc()))));
+        $types = self::types(document::normalise(self::doc(self::toc(), self::p('a'), self::toc(), self::toc())));
+        $this->assertSame(document::TOC_MAX, count(array_filter($types, fn(string $type): bool => $type === 'tableOfContents')));
+    }
+
+    /**
+     * A table of contents in an ivBody, a list item, a quote or a table cell is dropped, and what surrounds it is
+     * kept; at the top level it stays.
+     */
+    public function test_toc_stays_at_the_top(): void {
+        $hosts = [
+            fn(array $node): array => self::titled('callout', 'host', [$node, self::p('kept')]),
+            fn(array $node): array => ['type' => 'bulletList', 'content' => [
+                ['type' => 'listItem', 'content' => [self::p('kept'), $node]],
+            ]],
+            fn(array $node): array => ['type' => 'blockquote', 'content' => [$node, self::p('kept')]],
+            fn(array $node): array => ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [$node, self::p('kept')]],
+            ]]]],
+        ];
+        foreach ($hosts as $host) {
+            $doc = document::normalise(self::doc($host(self::toc())));
+            $this->assertSame(0, substr_count(document::encode($doc), 'tableOfContents'), $doc['content'][0]['type']);
+            $this->assertStringContainsString('"kept"', document::encode($doc));
+            // A table of contents that is dropped from a host does not use the document's one.
+            $both = document::normalise(self::doc($host(self::toc()), self::toc()));
+            $this->assertSame(1, substr_count(document::encode($both), 'tableOfContents'));
+        }
+    }
+
+    /**
+     * Normalising twice changes nothing, with several tables of contents at several depths; the table counts as a
+     * block of the document.
+     */
+    public function test_toc_normalise_is_idempotent_and_counts_as_a_block(): void {
+        $doc = self::doc(
+            self::toc(),
+            self::titled('callout', 'c', [self::toc(), self::h(2, 'a')]),
+            self::toc(),
+            self::h(3, 'b')
+        );
+        $once = document::normalise($doc);
+        $this->assertSame($once, document::normalise($once));
+        $this->assertSame($once, document::normalise(document::decode(document::encode($once))));
+        $this->assert_allowed_attributes($once);
+
+        $paragraphs = array_fill(0, document::MAX_BLOCKS + 10, self::p('p'));
+        $full = document::normalise(self::doc(self::toc(), ...$paragraphs));
+        $this->assertCount(document::MAX_BLOCKS, $full['content']);
+        $this->assertSame('tableOfContents', $full['content'][0]['type']);
+        $late = document::normalise(self::doc(...$paragraphs, ...[self::toc()]));
+        $this->assertNotContains('tableOfContents', self::types($late), 'No room is left for it after the cap.');
+    }
+
+    /**
+     * Anchors and links agree: every heading of a document with a table of contents has `ivb-<item>-h<n>`, n counting
+     * all the headings, and each listed one is linked by the same id.
+     */
+    public function test_toc_anchors_and_links_match(): void {
+        $html = $this->render(
+            self::doc(self::h(2, 'One'), self::toc(), self::h(3, 'Two'), self::p('text'), self::h(2, 'Three')),
+            7
+        );
+        $this->assertStringContainsString('<h2 id="ivb-7-h1" class="h4">One</h2>', $html);
+        $this->assertStringContainsString('<h3 id="ivb-7-h2" class="h5">Two</h3>', $html);
+        $this->assertStringContainsString('<h2 id="ivb-7-h3" class="h4">Three</h2>', $html);
+        $this->assertSame(
+            '<nav class="local-ivblocks-toc" aria-labelledby="ivb-7-toc"><p class="local-ivblocks-toc-title" id="ivb-7-toc">'
+                . get_string('toclabel', 'local_ivblocks') . '</p><ol>'
+                . '<li><a href="#ivb-7-h1">One</a><ol><li><a href="#ivb-7-h2">Two</a></li></ol></li>'
+                . '<li><a href="#ivb-7-h3">Three</a></li></ol></nav>',
+            self::nav($html)
+        );
+        preg_match_all('~href="#([^"]+)"~', $html, $links);
+        preg_match_all('~<h[234] id="([^"]+)"~', $html, $ids);
+        $this->assertSame($links[1], $ids[1]);
+    }
+
+    /**
+     * Nesting by level: an H3 under the H2 before it, an H4 under the H3 before it; a heading with no parent of the
+     * level above goes to the deepest open level above it, or to the top.
+     */
+    public function test_toc_nests_by_level(): void {
+        $html = $this->render(self::doc(
+            self::toc(),
+            self::h(3, 'Early'),
+            self::h(2, 'A'),
+            self::h(4, 'Skip'),
+            self::h(3, 'B'),
+            self::h(4, 'C'),
+            self::h(2, 'D')
+        ), 7);
+        $link = fn(int $n, string $text): string => '<a href="#ivb-7-h' . $n . '">' . $text . '</a>';
+        $this->assertStringContainsString(
+            '<ol><li>' . $link(1, 'Early') . '</li>'
+                . '<li>' . $link(2, 'A') . '<ol><li>' . $link(3, 'Skip') . '</li>'
+                . '<li>' . $link(4, 'B') . '<ol><li>' . $link(5, 'C') . '</li></ol></li></ol></li>'
+                . '<li>' . $link(6, 'D') . '</li></ol>',
+            self::nav($html)
+        );
+    }
+
+    /**
+     * A heading in an accordion, a reveal or a flip card is not listed but takes its number, so the next listed one
+     * skips it; a heading in a callout, a quote, a list item or a table cell is listed.
+     */
+    public function test_toc_lists_what_shows_on_load(): void {
+        $html = $this->render(self::doc(
+            self::toc(),
+            self::h(2, 'Top'),
+            ['type' => 'accordion', 'content' => [self::titled('accordionPanel', 'p', [self::h(2, 'InPanel')])]],
+            self::titled('reveal', 'r', [self::h(2, 'InReveal')]),
+            self::titled('flipcard', 'f', [self::h(2, 'InCard')]),
+            self::titled('callout', 'c', [self::h(3, 'InCallout')]),
+            ['type' => 'blockquote', 'content' => [self::h(3, 'InQuote')]],
+            ['type' => 'bulletList', 'content' => [['type' => 'listItem', 'content' => [self::p('i'), self::h(3, 'InItem')]]]],
+            self::h(2, 'Last')
+        ), 5);
+        $nav = self::nav($html);
+        foreach (['InPanel', 'InReveal', 'InCard'] as $hidden) {
+            $this->assertStringNotContainsString($hidden, $nav);
+            $this->assertStringContainsString('>' . $hidden . '</h2>', $html, 'It is still drawn, and numbered.');
+        }
+        // Top 1, InPanel 2, InReveal 3, InCard 4, InCallout 5, InQuote 6, InItem 7, Last 8.
+        $this->assertStringContainsString('<h2 id="ivb-5-h2" class="h4">InPanel</h2>', $html);
+        $this->assertStringContainsString('<h2 id="ivb-5-h4" class="h4">InCard</h2>', $html);
+        foreach ([[1, 'Top'], [5, 'InCallout'], [6, 'InQuote'], [7, 'InItem'], [8, 'Last']] as [$n, $text]) {
+            $this->assertStringContainsString('<a href="#ivb-5-h' . $n . '">' . $text . '</a>', $nav);
+        }
+        $this->assertSame(5, substr_count($nav, '<a '));
+
+        $cell = document::normalise(self::doc(self::toc(), self::table([['x']])));
+        $cell['content'][1]['content'][0]['content'][0]['content'] = [self::p('c'), self::h(4, 'InCell')];
+        $this->assertStringContainsString('<a href="#ivb-5-h1">InCell</a>', self::nav($this->render($cell, 5)));
+    }
+
+    /**
+     * The entry is the heading's plain text, escaped, with no mark: a bold heading with markup in its text.
+     */
+    public function test_toc_entry_text_is_plain_and_escaped(): void {
+        $html = $this->render(self::doc(
+            self::toc(),
+            ['type' => 'heading', 'attrs' => ['level' => 2], 'content' => [
+                self::t('A <b>x</b>', [['type' => 'bold']]),
+                self::t(' & c', [['type' => 'highlight']]),
+            ]]
+        ));
+        $nav = self::nav($html);
+        $this->assertStringContainsString('<strong>', $html, 'The heading itself keeps its marks.');
+        $this->assertStringContainsString('<li><a href="#ivb-7-h1">A &lt;b&gt;x&lt;/b&gt; &amp; c</a></li>', $nav);
+        $this->assertStringNotContainsString('<b>', $nav);
+        $this->assertStringNotContainsString('<strong>', $nav);
+        $this->assertStringNotContainsString('<mark', $nav);
+    }
+
+    /**
+     * A document with no table of contents writes no id on any heading; a table with nothing to list renders no nav.
+     */
+    public function test_toc_absent_or_empty(): void {
+        $plain = $this->render(self::doc(self::h(2, 'One'), self::h(3, 'Two'), self::p('x')));
+        $this->assertStringNotContainsString(' id=', $plain);
+        $this->assertStringContainsString('<h2 class="h4">One</h2>', $plain);
+
+        $empty = $this->render(self::doc(self::toc(), self::p('x')));
+        $this->assertStringNotContainsString('<nav', $empty);
+        $this->assertStringContainsString('<p>x</p>', $empty);
+        $hidden = $this->render(self::doc(
+            self::toc(),
+            self::titled('reveal', 'r', [self::h(2, 'Hidden')])
+        ));
+        $this->assertStringNotContainsString('<nav', $hidden);
+        $this->assertStringContainsString('id="ivb-7-h1"', $hidden);
+        $this->assertSame([], document::export_for_template(document::normalise(self::doc(self::toc())), 1, 7)['nodes']);
+    }
+
+    /**
+     * The same document rendered as two items shares no anchor and no title id, since interactions share a page.
+     */
+    public function test_toc_ids_are_unique_per_item(): void {
+        $doc = self::doc(self::toc(), self::h(2, 'One'), self::h(3, 'Two'));
+        $ids = function (int $itemid) use ($doc): array {
+            preg_match_all('~ id="([^"]+)"~', $this->render($doc, $itemid), $found);
+            return $found[1];
+        };
+        $first = $ids(7);
+        $second = $ids(8);
+        $this->assertCount(3, $first);
+        $this->assertSame([], array_intersect($first, $second));
+    }
+
+    /**
+     * An inline formula.
+     *
+     * @param mixed $latex Its TeX.
+     * @return array
+     */
+    private static function im($latex): array {
+        return ['type' => 'inlineMath', 'attrs' => ['latex' => $latex]];
+    }
+
+    /**
+     * A block formula.
+     *
+     * @param mixed $latex Its TeX.
+     * @return array
+     */
+    private static function bm($latex): array {
+        return ['type' => 'blockMath', 'attrs' => ['latex' => $latex]];
+    }
+
+    /**
+     * The hostile TeX of the formula tests: submitted TeX => what normalise() stores, null when the formula is dropped.
+     *
+     * @return array
+     */
+    private static function hostile_tex(): array {
+        return [
+            '\\(x\\)' => 'x',
+            '\\[x\\]' => 'x',
+            'a\\)b\\]c' => 'abc',
+            '$x$' => 'x',
+            '$$x$$' => 'x',
+            '$' => null,
+            '$$' => null,
+            '\\(\\)' => null,
+            '\\href{javascript:alert(1)}{x}' => '{javascript:alert(1)}{x}',
+            '\\htmlClass{x}{y}' => '{x}{y}',
+            '\\require{xyz}' => '{xyz}',
+            '\\url{http://x}\\class{a}{b}\\cssId{c}{d}\\style{e}{f}\\html{g}' => '{http://x}{a}{b}{c}{d}{e}{f}{g}',
+            '\\htmlStyle{a}{b}\\htmlId{c}{d}\\htmlData{e}{f}\\data{g}{h}\\unicode{x41}' => '{a}{b}{c}{d}{e}{f}{g}{h}{x41}',
+            // A \csname builds a control word out of letters at expansion: it goes, and the letters stay letters.
+            '\\csname href\\endcsname{javascript:x}{y}' => 'href{javascript:x}{y}',
+            // Other words, and other cases, are not the dropped ones.
+            '\\hrefx{a}\\Href{b}\\alpha' => '\\hrefx{a}\\Href{b}\\alpha',
+            // A dropped token between a control word and letters leaves a space, or the word would grow into \href.
+            '\\h$ref{x}' => '\\h ref{x}',
+            '<script>alert(1)</script>' => '<script>alert(1)</script>',
+            'a < b & c' => 'a < b & c',
+            str_repeat('x', 10240) => null,
+            'x\\' => 'x',
+            'x\\ $' => 'x',
+            '\\ x' => '\\ x',
+            'a\\\\(b' => 'a\\\\(b',
+            '\\$5' => '\\$5',
+            "  x^2 \n" => 'x^2',
+            "x\x07y\u{E000}z\u{E001}" => 'xyz',
+        ];
+    }
+
+    /**
+     * A formula's TeX is read token by token: the delimiters, a bare `$`, a lone trailing backslash and the control words
+     * that reach outside the formula go, `\\(` and `\$` stay, and markup is kept as text; empty TeX drops the formula.
+     */
+    public function test_math_tex_is_cleaned(): void {
+        foreach (self::hostile_tex() as $submitted => $expected) {
+            $out = document::normalise(self::doc(self::bm((string) $submitted)));
+            $label = substr((string) $submitted, 0, 40);
+            if ($expected === null) {
+                $this->assertSame([], $out['content'], $label);
+                continue;
+            }
+            $this->assertSame([self::bm($expected)], $out['content'], $label);
+            $paragraph = ['type' => 'paragraph', 'content' => [self::t('a'), self::im((string) $submitted)]];
+            $inline = document::normalise(self::doc($paragraph));
+            $this->assertSame(self::im($expected), $inline['content'][0]['content'][1], $label);
+        }
+        $this->assertSame([], document::normalise(self::doc(self::bm(['x'])))['content'], 'Not a string.');
+        $this->assertSame([self::bm('5')], document::normalise(self::doc(self::bm(5)))['content']);
+        $this->assertSame([], document::normalise(self::doc(['type' => 'blockMath']))['content'], 'No TeX.');
+    }
+
+    /**
+     * The cap counts characters of the cleaned TeX: MATH_MAX characters stay, one more drops the formula whole, never a
+     * cut part of it, and dropped tokens do not count.
+     */
+    public function test_math_cap(): void {
+        $kept = str_repeat('é', document::MATH_MAX);
+        $this->assertSame([self::bm($kept)], document::normalise(self::doc(self::bm($kept)))['content']);
+        $this->assertSame([], document::normalise(self::doc(self::bm($kept . 'x')))['content']);
+        $paragraph = ['type' => 'paragraph', 'content' => [self::t('a'), self::im($kept . 'x')]];
+        $this->assertSame([self::p('a')], document::normalise(self::doc($paragraph))['content']);
+        $this->assertSame([self::bm($kept)], document::normalise(self::doc(self::bm('\\(' . $kept . '\\)')))['content']);
+        $this->assertSame(2000, document::MATH_MAX);
+    }
+
+    /**
+     * normalise() of a formula's normalised TeX finds nothing more to do, for every hostile fixture.
+     */
+    public function test_math_normalise_is_idempotent(): void {
+        foreach (array_keys(self::hostile_tex()) as $submitted) {
+            $doc = self::doc(
+                self::bm((string) $submitted),
+                ['type' => 'paragraph', 'content' => [self::t('a'), self::im((string) $submitted), self::t('b')]]
+            );
+            $once = document::normalise($doc);
+            $this->assertSame($once, document::normalise($once), substr((string) $submitted, 0, 40));
+        }
+    }
+
+    /**
+     * Where formulas sit: an inline one in text, without marks and never in a title; a block one wherever a block may sit,
+     * the document, a body, a quote, a list item and a cell. A paragraph holding only a formula is not blank, and a
+     * formula keeps its TeX and nothing else.
+     */
+    public function test_math_nodes_where_they_may_sit(): void {
+        $marked = ['type' => 'inlineMath', 'attrs' => ['latex' => 'x', 'evil' => 1], 'marks' => [['type' => 'bold']]];
+        $out = document::normalise(self::doc(['type' => 'paragraph', 'content' => [$marked]]));
+        $this->assertSame([['type' => 'paragraph', 'content' => [self::im('x')]]], $out['content']);
+        $out = document::normalise(self::doc(['type' => 'heading', 'attrs' => ['level' => 2], 'content' => [self::im('y')]]));
+        $this->assertSame([self::im('y')], $out['content'][0]['content'], 'A heading of a formula alone is kept.');
+
+        $callout = self::titled('callout', 'T', [self::bm('a'), self::p('b')]);
+        $callout['content'][0]['content'][] = self::im('t');
+        $out = document::normalise(self::doc($callout));
+        $this->assertSame([self::t('T')], $out['content'][0]['content'][0]['content'], 'No formula in a title.');
+        $this->assertSame(self::bm('a'), $out['content'][0]['content'][1]['content'][0], 'A block formula in a body.');
+
+        $quote = ['type' => 'blockquote', 'content' => [self::bm('q')]];
+        $this->assertSame([$quote], document::normalise(self::doc($quote))['content']);
+        $list = ['type' => 'bulletList', 'content' => [['type' => 'listItem', 'content' => [self::p('i'), self::bm('l')]]]];
+        $this->assertSame([$list], document::normalise(self::doc($list))['content']);
+        $table = ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+            ['type' => 'tableCell', 'content' => [self::bm('c')]],
+        ]]]];
+        $cell = document::normalise(self::doc($table))['content'][0]['content'][0]['content'][0];
+        $this->assertSame([self::bm('c')], $cell['content'], 'A block formula in a cell.');
+        $this->assert_allowed_attributes(document::normalise(self::doc($callout, $quote, $list, $table)));
+    }
+
+    /**
+     * The render: an inline formula is its escaped TeX between `\(` and `\)` in a `nolink` span, a block one between `\[`
+     * and `\]` in a `nolink` div; markup in the TeX never reaches the page as markup; a formula beside a coloured
+     * highlight leaves the highlight's and the colour's markup as it was; forged tokens in text render no formula.
+     */
+    public function test_math_render(): void {
+        $this->resetAfterTest();
+        $paragraph = ['type' => 'paragraph', 'content' => [self::t('Area '), self::im('\\pi r^2 < 1 & <script>x</script>'),
+            self::t(' here')]];
+        $html = $this->render(self::doc($paragraph));
+        $this->assertStringContainsString(
+            '<p>Area <span class="local-ivblocks-math nolink">\\( \\pi r^2 &lt; 1 &amp; &lt;script&gt;x&lt;/script&gt; \\)</span>'
+                . ' here</p>',
+            $html
+        );
+        $this->assertStringNotContainsString('<script', $html);
+
+        $html = $this->render(self::doc(self::bm("a < b & c\n\\\\ d")));
+        $this->assertStringContainsString(
+            "<div class=\"local-ivblocks-math-block nolink\">\\[ a &lt; b &amp; c\n\\\\ d \\]</div>",
+            $html
+        );
+
+        $marks = [
+            ['type' => 'highlight', 'attrs' => ['color' => '#f8d7da']],
+            ['type' => 'textColor', 'attrs' => ['color' => 'red']],
+        ];
+        $beside = ['type' => 'paragraph', 'content' => [self::im('x'), self::t('red', $marks), self::im('y')]];
+        $this->assertStringContainsString(
+            '<p><span class="local-ivblocks-math nolink">\\( x \\)</span><mark class="local-ivblocks-mark local-ivblocks-mark-red">'
+                . '<span class="local-ivblocks-color local-ivblocks-color-red">red</span></mark>'
+                . '<span class="local-ivblocks-math nolink">\\( y \\)</span></p>',
+            $this->render(self::doc($beside))
+        );
+        $forged = $this->render(self::doc(self::p("a\u{E000}math\u{E001}b\u{E000}/math\u{E001}c")));
+        $this->assertStringNotContainsString('local-ivblocks-math', $forged);
+        $this->assertSame(
+            '<span class="local-ivblocks-math nolink">x</span>',
+            document::clean_inline("\u{E000}math\u{E001}x\u{E000}/math\u{E001}")
+        );
     }
 }

@@ -28,7 +28,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import {Extension, Fragment, NodeSelection, Slice, TextSelection} from 'local_ivblocks/libraries/tiptap';
-import {NEW_CONTAINERS, bodyAfterTitle, containerTransaction} from 'local_ivblocks/editor/nodes';
+import {NEW_CONTAINERS, bodyAfterTitle, containerTransaction, tocTransaction} from 'local_ivblocks/editor/nodes';
 import {refusalOf} from 'local_ivblocks/editor/limits';
 
 /** @type {string[]} The kinds of "turn into", in the order the menus list them. */
@@ -50,14 +50,17 @@ export const SLASH_ITEMS = [
     {id: 'orderedList', icon: 'orderedList', keys: 'ol numbered ordered list', kind: 'turn'},
     {id: 'quote', icon: 'quote', keys: 'blockquote quote', kind: 'turn'},
     {id: 'divider', icon: 'divider', keys: 'hr divider rule line separator', kind: 'divider'},
+    {id: 'toc', icon: 'toc', keys: 'toc contents summary index', kind: 'toc'},
     {id: 'table', icon: 'table', keys: 'table grid', kind: 'table'},
     {id: 'image', icon: 'image', keys: 'image picture photo upload', kind: 'image'},
     {id: 'moodleImage', icon: 'moodleImage', keys: 'image picture moodle files repository', kind: 'image'},
     {id: 'embed', icon: 'embed', keys: 'video youtube vimeo embed', kind: 'embed'},
+    {id: 'math', icon: 'math', keys: 'math formula equation tex latex', kind: 'math'},
     {id: 'accordion', icon: 'accordion', keys: 'accordion collapse panel toggle', kind: 'container'},
     {id: 'reveal', icon: 'reveal', keys: 'reveal answer hidden toggle', kind: 'container'},
     {id: 'flipcard', icon: 'flipcard', keys: 'flipcard flip card', kind: 'container'},
     {id: 'callout', icon: 'callout', keys: 'callout warning note alert', kind: 'container'},
+    {id: 'emoji', icon: 'emoji', keys: 'emoji smiley icon', kind: 'emoji'},
     {id: 'markdown', icon: 'markdown', keys: 'markdown md import file', kind: 'markdown'},
 ];
 
@@ -136,11 +139,12 @@ const matchRank = (item, words) => {
 /**
  * The "/" menu's entries that fit a place, filtered by what the author typed after the "/", and ranked: names
  * that start with it, then names with a word that starts with it, then any other match (keywords count like
- * names; accents and case do not matter); the menu's order within each group.
+ * names; accents and case do not matter); within each group of a typed query the shorter name first, so "/table"
+ * picks "Table" before "Table of contents", then the menu's order (all of it, for an empty query).
  *
- * A container (accordion, reveal, flip card, callout) sits at the top level only. From inside a container's body
- * or a table cell it would land outside the block the author is writing in, so it is not offered there; and a
- * table is not offered inside a table.
+ * A container (accordion, reveal, flip card, callout) and the table of contents sit at the top level only. From
+ * inside a container's body or a table cell they would land outside the block the author is writing in, so they are
+ * not offered there; and a table is not offered inside a table.
  *
  * @param {Object} strings The tool config's `slash` section: id => name.
  * @param {string} query What follows the "/".
@@ -150,12 +154,12 @@ const matchRank = (item, words) => {
 export const slashItems = (strings, query, place) => {
     const words = fold(query).split(/\s+/).filter((word) => word !== '');
     return SLASH_ITEMS
-        .filter((item) => !(item.kind === 'container' && (place.inBody || place.inCell)))
+        .filter((item) => !(['container', 'toc'].includes(item.kind) && (place.inBody || place.inCell)))
         .filter((item) => !(item.kind === 'table' && place.inCell))
         .map((item) => ({...item, label: strings[item.id] || item.id}))
         .map((item, order) => ({item, order, rank: matchRank(item, words)}))
         .filter((found) => found.rank !== null)
-        .sort((a, b) => (a.rank - b.rank) || (a.order - b.order))
+        .sort((a, b) => (a.rank - b.rank) || (words.length ? a.item.label.length - b.item.label.length : 0) || (a.order - b.order))
         .map((found) => found.item);
 };
 
@@ -460,6 +464,46 @@ export const insertNewContainer = (editor, type) => {
     editor.view.focus();
 };
 
+/** @type {Object} A new block formula, as the "/" menu inserts it: no TeX yet, which its popover asks for. */
+const NEW_MATH = {type: 'blockMath', attrs: {latex: ''}};
+
+/**
+ * Insert a block formula at the caret (insertBlock()) and open its popover. The formula is the block before the
+ * caret's new line, or the selected node where a cap left no room for that line (insertBlockTransaction()).
+ *
+ * @param {Object} editor The editor.
+ * @param {Function} open (pos) => void: opens the formula popover (editor/math.js).
+ * @returns {boolean} Whether it was inserted.
+ */
+export const insertMath = (editor, open) => {
+    if (!insertBlock(editor, NEW_MATH)) {
+        return false;
+    }
+    const {selection, doc} = editor.state;
+    let pos = null;
+    if (selection instanceof NodeSelection) {
+        pos = selection.node.type.name === 'blockMath' ? selection.from : null;
+    } else if (selection.$from.depth > 0) {
+        const $line = doc.resolve(selection.$from.before());
+        pos = $line.nodeBefore && $line.nodeBefore.type.name === 'blockMath' ? $line.pos - $line.nodeBefore.nodeSize : null;
+    }
+    if (pos !== null) {
+        open(pos);
+    }
+    return true;
+};
+
+/**
+ * Insert the table of contents from a menu, at the top level (nodes.js tocTransaction()). A second one is refused
+ * by the caps' guard, which tells the author.
+ *
+ * @param {Object} editor The editor.
+ */
+export const insertToc = (editor) => {
+    editor.view.dispatch(tocTransaction(editor.state));
+    editor.view.focus();
+};
+
 /**
  * The cap a "/" menu entry would go past where the caret is, or null when it fits.
  *
@@ -495,9 +539,19 @@ export const slashRefusal = (editor, item, range = null) => {
         case 'embed':
             tr = insertBlockTransaction(state, {type: 'embed'});
             break;
+        case 'math':
+            tr = insertBlockTransaction(state, NEW_MATH);
+            break;
         case 'container':
             tr = containerTransaction(state, NEW_CONTAINERS[item.id]());
             break;
+        case 'toc':
+            // A second table of contents is refused by the guard's `toc` cap, named by the limits string.
+            tr = tocTransaction(state);
+            break;
+        case 'emoji':
+            // The picker inserts text, which no cap counts.
+            return null;
         case 'markdown':
             // The import inserts what fits and says what was left out (editor/fit.js): it is never refused whole.
             return null;

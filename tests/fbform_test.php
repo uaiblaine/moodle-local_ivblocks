@@ -158,6 +158,34 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
+     * Emoji go through the form into flexbook_items and come back byte for byte, whatever the database: a ZWJ
+     * sequence, a flag, a keycap and a variation-selector character, in a paragraph and in a callout's title.
+     */
+    public function test_emoji_round_trip_through_the_database(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $text = "a \u{1F469}\u{1F3FD}\u{200D}\u{1F4BB} \u{1F1E7}\u{1F1F7} 1\u{FE0F}\u{20E3} \u{26A0}\u{FE0F} z";
+        $json = json_encode(['type' => 'doc', 'content' => [
+            ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]],
+            ['type' => 'callout', 'content' => [
+                ['type' => 'ivTitle', 'content' => [['type' => 'text', 'text' => $text]]],
+                ['type' => 'ivBody', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'b']]]]],
+            ]],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => file_get_unused_draft_itemid()])
+        ));
+        $saved = $form->process_dynamic_submission();
+
+        $row = $DB->get_record('flexbook_items', ['id' => $saved->id], '*', MUST_EXIST);
+        $stored = document::decode($row->content);
+        $this->assertSame($text, $stored['content'][0]['content'][0]['text']);
+        $this->assertSame($text, $stored['content'][1]['content'][0]['content'][0]['text']);
+        $this->assertStringContainsString($text, $row->content, 'The row holds the characters, not escapes.');
+    }
+
+    /**
      * Saving again after the author removes the image deletes its file from the area.
      */
     public function test_removing_an_image_prunes_its_file(): void {
@@ -393,8 +421,14 @@ final class fbform_test extends \advanced_testcase {
         $config = $attribute('toolconfig');
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'highlights'],
+                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours'],
             array_keys($config)
+        );
+        // The formula flags are the activity's: its filters, and its filter settings for a user who may change them.
+        $this->assertTrue($config['math']['filter']);
+        $this->assertSame(
+            (new \moodle_url('/filter/manage.php', ['contextid' => $context->id]))->out(false),
+            $config['math']['filterSettings']
         );
         $this->assertSame(get_string('ed_toolbold', 'local_ivblocks'), $config['selection']['bold']);
         $this->assertSame(get_string('ed_slashlabel', 'local_ivblocks'), $config['slash']['label']);
@@ -421,6 +455,8 @@ final class fbform_test extends \advanced_testcase {
                 'containerBlocks' => document::CONTAINER_MAX_BLOCKS,
                 'accordionPanels' => document::ACCORDION_MAX_PANELS,
                 'flipcardRun' => document::FLIPCARD_RUN_MAX,
+                'toc' => document::TOC_MAX,
+                'mathLength' => document::MATH_MAX,
                 'listDepth' => document::LIST_MAX_DEPTH,
                 'listItems' => document::LIST_MAX_ITEMS,
             ],
@@ -429,9 +465,16 @@ final class fbform_test extends \advanced_testcase {
         );
         $this->assertSame(fbform::editor_limits(), $limits);
         // Every cap the block guard enforces has the text that names it, keyed alike (amd/src/editor/limits.js).
-        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun'], array_keys($config['limits']));
+        $this->assertSame(
+            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength'],
+            array_keys($config['limits'])
+        );
         foreach ($config['limits'] as $cap => $text) {
-            $this->assertStringContainsString((string) $limits[$cap], $text, $cap);
+            $this->assertArrayHasKey($cap, $limits);
+            // The text of the table of contents' cap says "one", not the number.
+            if ($cap !== 'toc') {
+                $this->assertStringContainsString((string) $limits[$cap], $text, $cap);
+            }
         }
     }
 

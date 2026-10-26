@@ -32,19 +32,28 @@
     <details> too: its front (the text and an optional image) is the <summary>, and its back, a sequence
     of blocks, is the body, so it turns with no script and reads front then back with CSS off.
 
+    A heading carries an `anchor` (false unless the document has a table of contents), written as its id. The
+    table of contents is a nav of nested links, its entries drawn by local_ivblocks/toc_list; it has no
+    content of its own, the server lists the document's headings.
+
+    A block formula (ismath) is its TeX between `\[` and `\]`, escaped here; Moodle's MathJax filter draws it when
+    format_text() runs over the document, and `nolink` keeps the glossary's and the activity names' links out of it.
+    With the filter off the learner reads the TeX between its delimiters.
+
     Example context (json):
     {
         "isparagraph": true, "isheading": false, "isbulletlist": false, "isorderedlist": false,
         "isblockquote": false, "ishorizontalrule": false, "isimage": false, "isembed": false,
         "istable": false, "iscallout": false, "isaccordion": false, "isreveal": false, "isflipcards": false,
+        "istoc": false, "ismath": false,
         "html": "Some <strong>bold</strong> text.", "align": "center"
     }
 }}
 {{#isparagraph}}<p{{#align}} class="local-ivblocks-align-{{align}}"{{/align}}>{{{html}}}</p>{{/isparagraph}}
 {{#isheading}}
-    {{#h2}}<h2 class="h4{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h2>{{/h2}}
-    {{#h3}}<h3 class="h5{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h3>{{/h3}}
-    {{#h4}}<h4 class="h6{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h4>{{/h4}}
+    {{#h2}}<h2{{#anchor}} id="{{anchor}}"{{/anchor}} class="h4{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h2>{{/h2}}
+    {{#h3}}<h3{{#anchor}} id="{{anchor}}"{{/anchor}} class="h5{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h3>{{/h3}}
+    {{#h4}}<h4{{#anchor}} id="{{anchor}}"{{/anchor}} class="h6{{#align}} local-ivblocks-align-{{align}}{{/align}}">{{{html}}}</h4>{{/h4}}
 {{/isheading}}
 {{#isbulletlist}}
     <ul class="local-ivblocks-list">
@@ -60,6 +69,7 @@
     <blockquote class="local-ivblocks-quote blockquote">{{#children}}{{> local_ivblocks/node }}{{/children}}</blockquote>
 {{/isblockquote}}
 {{#ishorizontalrule}}<hr class="local-ivblocks-delimiter">{{/ishorizontalrule}}
+{{#ismath}}<div class="local-ivblocks-math-block nolink">\[ {{latex}} \]</div>{{/ismath}}
 {{#isimage}}
     <figure class="local-ivblocks-figure{{#wide}} local-ivblocks-stretched{{/wide}}">
         <img src="{{url}}" alt="{{alt}}" class="img-fluid">
@@ -136,3 +146,9 @@
         {{/cards}}
     </div>
 {{/isflipcards}}
+{{#istoc}}
+    <nav class="local-ivblocks-toc" aria-labelledby="{{tocid}}">
+        <p class="local-ivblocks-toc-title" id="{{tocid}}">{{toctitle}}</p>
+        {{> local_ivblocks/toc_list }}
+    </nav>
+{{/istoc}}

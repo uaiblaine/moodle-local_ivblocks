@@ -86,7 +86,8 @@ amd/src/fbmain.js           mounts the editor in the modal; image upload; the he
 amd/src/editor/editor.js    mount(): the Tiptap editor and its interface, wired from the modules beside it
 amd/src/editor/schema.js    the schema-bearing extensions; nodes.js our nodes' views and commands
 amd/src/editor/             slash.js "/" menu, bubble.js selection toolbar, handles.js "+" and grip, tablebar.js,
-                            toolbar.js (full screen, Escape), commands.js, limits.js caps, ui.js controls
+                            toolbar.js (full screen, Escape), commands.js, limits.js caps, ui.js controls,
+                            emoji.js the emoji grid, math.js formula views, popover, preview and input rules
 amd/src/editor/paste.js     every paste and the Markdown import, fitted to the caps (fit.js); officepaste.js, markdown.js
 amd/src/paste/              the editor-independent Office cleaner (office.js; filters.js ports Gutenberg, GPL)
 amd/src/libraries/          the vendored Tiptap bundles (thirdpartylibs.xml, docs/VENDOR.md)

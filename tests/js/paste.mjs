@@ -103,11 +103,12 @@ const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 const strings = {
     label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
-        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider',
+        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
         reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
-        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', link: 'Link', subscript: 'Subscript',
+        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour',
+        textColorNone: 'Default colour', link: 'Link', subscript: 'Subscript',
         superscript: 'Superscript', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right',
         alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
     link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
@@ -124,9 +125,10 @@ const strings = {
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
         revealPrompt: 'Prompt', revealBody: 'Answer', flipcard: 'Flip card', flipcardFront: 'Front', flipcardBack: 'Back',
         flipcardImage: 'Front image', front: 'Front', back: 'Back', imageUpload: 'Upload', moodleImage: 'Moodle image',
-        embed: 'Video'},
+        embed: 'Video', toc: 'Table of contents', tocEmpty: 'Headings you add (levels 2 to 4) are listed here.'},
     limits: {maxBlocks: 'At most 500 blocks.', containerBlocks: 'At most 50 blocks in a body.',
-        accordionPanels: 'At most 30 panels.', flipcardRun: 'At most 24 cards in a grid.'},
+        accordionPanels: 'At most 30 panels.', flipcardRun: 'At most 24 cards in a grid.',
+        toc: 'A document holds one table of contents.', mathLength: 'A formula holds at most 20 characters.'},
     image: {image: 'Image', alt: 'Alt', caption: 'Caption', wide: 'Wide', replace: 'Replace image', pending: 'No file yet.'},
     markdown: {title: 'Import Markdown', text: 'Markdown text', placeholder: 'Type here', file: 'Open a file',
         convert: 'Convert to blocks', cancel: 'Cancel', empty: 'Nothing to import.', fileError: 'Unreadable.',
@@ -137,6 +139,8 @@ const strings = {
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
+    textColours: [{name: 'blue', label: 'Blue'}, {name: 'red', label: 'Red'}, {name: 'green', label: 'Green'},
+        {name: 'grey', label: 'Grey'}],
 };
 
 const {mount} = load('local_ivblocks/editor/editor');
@@ -153,7 +157,7 @@ document.getElementById('modal').addEventListener('keydown', (e) => {
     }
 });
 // The server's caps as fbform::editor_limits() passes them.
-const LIMITS = {tableRows: 50, tableColumns: 12, maxBlocks: 500, containerBlocks: 50, accordionPanels: 30, flipcardRun: 24,
+const LIMITS = {tableRows: 50, tableColumns: 12, maxBlocks: 500, containerBlocks: 50, accordionPanels: 30, flipcardRun: 24, toc: 1,
     listDepth: 3, listItems: 200};
 let toasts = [];
 const fresh = (content, extra = {}) => {
@@ -416,6 +420,25 @@ check('the Word source is still the cleaner\'s, Google Docs now too', officeSour
     check('a late paste lands where the caret was, mapped through later typing', outline(json).startsWith('paragraph(Xbefore),paragraph(Pasted),image()')
         || outline(json).startsWith('paragraph(XbeforePasted),image()'), outline(json));
     check('…with its uploaded image', find(json, (n) => n.type === 'image')[0].attrs.src.endsWith('late.png'));
+}
+
+// 3b. Text colour (PLAN-v4, D2): a style="color" from Word or the web brings none in; our own span keeps its name.
+{
+    const styled = fresh({type: 'doc', content: [p('')]});
+    pasteEvent(styled.editor, {'text/html': '<p><span style="color:#ff0000">x</span></p>'});
+    await settle(styled);
+    check('a pasted style="color" brings no textColor mark', !JSON.stringify(styled.editor.getJSON()).includes('textColor')
+        && textOf(styled.editor.getJSON()).includes('x'), styled.editor.getJSON());
+    const named = fresh({type: 'doc', content: [p('')]});
+    pasteEvent(named.editor, {'text/html': '<p><span data-iv-color="red">x</span></p>'});
+    await settle(named);
+    check('a pasted span[data-iv-color] keeps its palette name', JSON.stringify(named.editor.getJSON())
+        .includes('{"type":"textColor","attrs":{"color":"red"}}'), named.editor.getJSON());
+    const forged = fresh({type: 'doc', content: [p('')]});
+    pasteEvent(forged.editor, {'text/html': '<p><span data-iv-color="red d-none">x</span></p>'});
+    await settle(forged);
+    check('a pasted colour name that is not one word adds no class to the editor', !forged.editor.getHTML().includes('d-none')
+        && !JSON.stringify(forged.editor.getJSON()).includes('d-none'), forged.editor.getHTML());
 }
 
 // 4. Markdown: the detection, the mapping and the paste.
@@ -699,6 +722,95 @@ check('fit: content within every cap is unchanged', !fit.fitContent([p('a'), dee
     await settle(made);
     check('an empty paragraph is replaced by the pasted heading', made.editor.getJSON().content[0].type === 'heading',
         made.editor.getJSON().content.map((n) => n.type));
+}
+
+// 9. A paste carrying a second table of contents keeps one (PLAN-v4, D4): the others are left out, and the limits text says so.
+{
+    const tocs = (ed) => JSON.stringify(ed.getJSON()).split('tableOfContents').length - 1;
+    const html = '<p>before</p><div data-iv-toc></div><p>after</p>';
+    let made = fresh(doc(p('one'), {type: 'tableOfContents'}, p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': html});
+    await settle(made);
+    check('a table of contents pasted into a document that has one is left out, the rest goes in', tocs(made.editor) === 1
+        && made.editor.getText().includes('before') && made.editor.getText().includes('after'), made.editor.getText());
+    check('…and the limits text tells the author', toasts.includes('A document holds one table of contents.'), toasts);
+    made = fresh(doc(p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': '<div data-iv-toc></div><p>mid</p><div data-iv-toc></div>'});
+    await settle(made);
+    check('two in one paste keep the first', tocs(made.editor) === 1 && made.editor.getText().includes('mid'), made.editor.getJSON());
+    made = fresh(doc(p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': '<div data-iv-toc></div>'});
+    await settle(made);
+    check('one into a document with none goes in', tocs(made.editor) === 1, made.editor.getJSON());
+    check('fitContent leaves the first and counts the rest', (() => {
+        const result = fit.fitContent([{type: 'tableOfContents'}, p('a'), {type: 'tableOfContents'}], {...LIMITS, toc: 1,
+            containerBlocks: 50, listDepth: 3, listItems: 200, tableRows: 50, tableColumns: 12});
+        return result.tocsDropped === 1 && result.nodes.length === 2;
+    })());
+}
+
+// 10. Formulas (PLAN-v4, D5): the Markdown import maps $…$ and $$ blocks, and a formula over the cap is left out with
+// the limits note.
+{
+    const lexer = await md.loadLexer();
+    const nodesOf = (text) => md.markdownNodes(lexer(text)).nodes;
+    const inline = nodesOf('Area $\\pi r^2$ and **bold**');
+    check('Markdown: $…$ inside text becomes an inline formula, its TeX as typed', JSON.stringify(inline[0].content)
+        === JSON.stringify([{type: 'text', text: 'Area '}, {type: 'inlineMath', attrs: {latex: '\\pi r^2'}},
+            {type: 'text', text: ' and '}, {type: 'text', text: 'bold', marks: [{type: 'bold'}]}]), inline);
+    check('Markdown: a lone $a$ makes a paragraph of one formula, and counts as Markdown', JSON.stringify(nodesOf('$a$'))
+        === JSON.stringify([{type: 'paragraph', content: [{type: 'inlineMath', attrs: {latex: 'a'}}]}])
+        && md.isMarkdown(lexer('$a$')));
+    const prices = nodesOf('It costs $5 and $10 today, or $ x$.');
+    check('Markdown: prices and a TeX starting with a space stay text, by Pandoc\'s rule',
+        !JSON.stringify(prices).includes('inlineMath') && !md.isMarkdown(lexer('It costs $5 and $10 today.')), prices);
+    check('Markdown: an escaped \\$ opens nothing', !JSON.stringify(nodesOf('a \\$x$ b')).includes('inlineMath'));
+    const display = nodesOf('Before\n\n$$\nx^2 + y_1 * z_2 * w\n\\frac{a}{b}\n$$\n\nAfter');
+    check('Markdown: $$ on lines of their own around TeX becomes a block formula, emphasis marks untouched',
+        JSON.stringify(display) === JSON.stringify([
+            {type: 'paragraph', content: [{type: 'text', text: 'Before'}]},
+            {type: 'blockMath', attrs: {latex: 'x^2 + y_1 * z_2 * w\n\\frac{a}{b}'}},
+            {type: 'paragraph', content: [{type: 'text', text: 'After'}]},
+        ]), display);
+    check('Markdown: a $$ block inside a list item too', JSON.stringify(nodesOf('- item\n\n  $$\n  a\n  $$\n'))
+        .includes('"blockMath"'));
+    check('the paste hint sees maths', md.mayBeMarkdown('see $x$ here') && md.mayBeMarkdown('$$\nx\n$$'));
+
+    let made = fresh(doc(p('first'), p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/plain': 'The area is $\\pi r^2$.\n\n$$\ne = mc^2\n$$'});
+    await settle(made);
+    const json = JSON.stringify(made.editor.getJSON());
+    check('a Markdown paste brings both formulas in', json.includes('"inlineMath"') && json.includes('"latex":"\\\\pi r^2"')
+        && json.includes('"blockMath"') && json.includes('"latex":"e = mc^2"'), made.editor.getJSON());
+
+    const tex = 'x'.repeat(30);
+    made = fresh(doc(p('')), {limits: {...LIMITS, mathLength: 20}});
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': `<p>a<span data-iv-math data-latex="${tex}"></span>b</p>`
+        + '<div data-iv-math data-latex="y^2"></div><table><tr><td><div data-iv-math data-latex="' + tex + '"></div></td></tr></table>'});
+    await settle(made);
+    const pasted = JSON.stringify(made.editor.getJSON());
+    check('a pasted formula over the cap is left out, the others go in', !pasted.includes(tex) && pasted.includes('"latex":"y^2"')
+        && made.editor.getText().includes('ab'), made.editor.getJSON());
+    check('…and the limits text says why', toasts.includes('A formula holds at most 20 characters.'), toasts);
+    check('…and a cell it emptied keeps a line', made.editor.getJSON().content.some((n) => n.type === 'table'));
+    toasts = [];
+    made = fresh(doc(p('')), {limits: {...LIMITS, mathLength: 20}});
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': '<p>a<span data-iv-math data-latex="z"></span></p>'});
+    await settle(made);
+    check('a formula within the cap pastes with no note', JSON.stringify(made.editor.getJSON()).includes('"latex":"z"')
+        && toasts.length === 0, toasts);
+    const fitted = fit.fitContent([{type: 'paragraph', content: [{type: 'inlineMath', attrs: {latex: tex}}]},
+        {type: 'blockMath', attrs: {latex: 'ok'}}], {...LIMITS, mathLength: 20});
+    check('fitContent drops the formula over the cap and counts it', fitted.mathDropped === 1 && fitted.changed
+        && JSON.stringify(fitted.nodes) === JSON.stringify([{type: 'paragraph', content: []},
+            {type: 'blockMath', attrs: {latex: 'ok'}}]), fitted);
+    check('fitContent with no cap given keeps it', fit.fitContent([{type: 'blockMath', attrs: {latex: tex}}], LIMITS).mathDropped === 0);
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);
