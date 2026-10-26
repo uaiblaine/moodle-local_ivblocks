@@ -41,6 +41,10 @@ final class integration_test extends \advanced_testcase {
         global $CFG;
         require_once($CFG->dirroot . '/mod/flexbook/lib.php');
 
+        // The fragment renders a row only for an enabled content type, and the setting's install default may leave
+        // this one out: it depends on what else the site installs. The Behat features set the same list.
+        set_config('enablecontenttypes', 'ivplugin_richtext,local_ivblocks', 'mod_flexbook');
+
         $course = $this->getDataGenerator()->create_course();
         $flexbook = $this->getDataGenerator()->create_module('flexbook', ['course' => $course->id]);
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
