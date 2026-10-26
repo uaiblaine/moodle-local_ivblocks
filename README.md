@@ -37,6 +37,15 @@ Blocks
 - **Table of contents** ("Table of contents" in the "/" menu): one per document, at the top level. It lists the
   level 2 to 4 headings that show on load as nested links, built from the document when it is shown, so nothing
   about the headings is stored. Headings inside an accordion, a reveal or a flip card are left out of it.
+- **Formula** ("Formula (TeX)" in the "/" menu for a formula on a line of its own; "Formula" in the selection
+  toolbar turns the selected text into one inside the line; or type `$x^2$` and a space, or `$$` on an empty
+  line): the document stores the TeX, up to 2,000 characters, and the learner's page draws it with Moodle's MathJax
+  filter ("MathJax" under Site administration > Plugins > Filters). The plugin adds no library. With the filter off
+  in a course or an activity, learners see the TeX source between its delimiters instead, and the editor warns the
+  teacher: a note when the first formula goes in, a warning in the formula's editor with a link to the activity's
+  filter settings for a teacher who may change them, and a dashed outline on every formula. The editor previews a
+  formula through the same filter; on Moodle 4.5 the preview appears only once MathJax is on the page, and until
+  then the formula shows as its TeX source.
 
 The callout, an accordion panel, a reveal's answer and a flip card's back each hold blocks of their own
 (text, lists, images, tables, videos), up to 50, though not another accordion, reveal or flip card. A

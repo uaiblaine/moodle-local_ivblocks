@@ -27,6 +27,7 @@
 import {BubbleMenu, Extension, TextSelection} from 'local_ivblocks/libraries/tiptap';
 import {TURN_INTO, canTurnInto, isKind, linkHref, placeOf, turnInto} from 'local_ivblocks/editor/commands';
 import {iconButton, menuButton, popover, rovingToolbar, setDisabled} from 'local_ivblocks/editor/ui';
+import {formulaTransaction} from 'local_ivblocks/editor/math';
 
 /** @type {Object} The icon of each kind of "turn into", as the "/" menu shows it. */
 const KIND_ICONS = {paragraph: 'text', heading2: 'heading2', heading3: 'heading3', heading4: 'heading4',
@@ -134,15 +135,19 @@ export const showsOverText = (editor, element) => {
 };
 
 /**
- * The selection toolbar: marks, highlight, text colour, link, subscript and superscript, alignment and "turn into". It stays
- * in one row; what does not fit (sub- and superscript, alignment) goes to a "More" menu.
+ * The selection toolbar: marks, highlight, text colour, link, formula, subscript and superscript, alignment and "turn
+ * into". It stays in one row; what does not fit (sub- and superscript, alignment) goes to a "More" menu.
+ *
+ * "Formula" turns the selected text into an inline formula whose TeX is that text (editor/math.js
+ * formulaTransaction()): only within one textblock, over text alone, and within the server's cap.
  *
  * @param {Function} editorOf Returns the editor, which exists only after the extension is made.
  * @param {HTMLElement} host The editor's holder, where the link popover goes.
  * @param {Object} strings The tool config.
+ * @param {Object} caps limits.js capsOf(): the formula's mathLength.
  * @returns {Object} {element, extension, refresh, fit}.
  */
-export const selectionToolbar = (editorOf, host, strings) => {
+export const selectionToolbar = (editorOf, host, strings, caps = {}) => {
     const s = strings.selection || {};
     const element = document.createElement('div');
     element.className = 'local-ivblocks-ed-bubble local-ivblocks-ed-toolbar';
@@ -201,6 +206,17 @@ export const selectionToolbar = (editorOf, host, strings) => {
     const link = toggle(s.link, 'link', () => editLink(editorOf(), host, strings.link || {}),
         () => editorOf().isActive('link'), () => editorOf().can().setLink({href: 'https://example.org'}));
 
+    const mathLength = caps.mathLength === undefined ? Infinity : caps.mathLength;
+    const formula = iconButton(s.math, 'math', () => {
+        const editor = editorOf();
+        const tr = formulaTransaction(editor.state, mathLength);
+        if (tr) {
+            editor.view.dispatch(tr.scrollIntoView());
+            editor.view.focus();
+        }
+    });
+    refreshers.push(() => setDisabled(formula, formulaTransaction(editorOf().state, mathLength) === null));
+
     // The groups the toolbar gives up first when it does not fit in one row: sub- and superscript, alignment.
     const lowPriority = [];
     const low = (node) => {
@@ -246,6 +262,7 @@ export const selectionToolbar = (editorOf, host, strings) => {
         highlight.element,
         textColor.element,
         link,
+        formula,
         low(separator()),
         low(mark(s.subscript, 'subscript', 'toggleSubscript', 'subscript')),
         low(mark(s.superscript, 'superscript', 'toggleSuperscript', 'superscript')),

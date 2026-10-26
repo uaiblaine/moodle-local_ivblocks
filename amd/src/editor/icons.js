@@ -34,6 +34,7 @@ const PATHS = {
     quote: '<path d="M6 17c-1.5 0-2-1-2-3 0-4 2-6 5-7M15 17c-1.5 0-2-1-2-3 0-4 2-6 5-7"/>',
     divider: '<path d="M3 12h18M8 6h8M8 18h8"/>',
     toc: '<path d="M4 6h2M10 6h10M7 12h2M13 12h7M7 18h2M13 18h7"/>',
+    math: '<path d="M11 5H4l4 7-4 7h7"/><path d="M14 10l6 6M20 10l-6 6"/>',
     table: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
     moodleImage: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'

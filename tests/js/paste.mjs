@@ -128,7 +128,7 @@ const strings = {
         embed: 'Video', toc: 'Table of contents', tocEmpty: 'Headings you add (levels 2 to 4) are listed here.'},
     limits: {maxBlocks: 'At most 500 blocks.', containerBlocks: 'At most 50 blocks in a body.',
         accordionPanels: 'At most 30 panels.', flipcardRun: 'At most 24 cards in a grid.',
-        toc: 'A document holds one table of contents.'},
+        toc: 'A document holds one table of contents.', mathLength: 'A formula holds at most 20 characters.'},
     image: {image: 'Image', alt: 'Alt', caption: 'Caption', wide: 'Wide', replace: 'Replace image', pending: 'No file yet.'},
     markdown: {title: 'Import Markdown', text: 'Markdown text', placeholder: 'Type here', file: 'Open a file',
         convert: 'Convert to blocks', cancel: 'Cancel', empty: 'Nothing to import.', fileError: 'Unreadable.',
@@ -750,6 +750,67 @@ check('fit: content within every cap is unchanged', !fit.fitContent([p('a'), dee
             containerBlocks: 50, listDepth: 3, listItems: 200, tableRows: 50, tableColumns: 12});
         return result.tocsDropped === 1 && result.nodes.length === 2;
     })());
+}
+
+// 10. Formulas (PLAN-v4, D5): the Markdown import maps $…$ and $$ blocks, and a formula over the cap is left out with
+// the limits note.
+{
+    const lexer = await md.loadLexer();
+    const nodesOf = (text) => md.markdownNodes(lexer(text)).nodes;
+    const inline = nodesOf('Area $\\pi r^2$ and **bold**');
+    check('Markdown: $…$ inside text becomes an inline formula, its TeX as typed', JSON.stringify(inline[0].content)
+        === JSON.stringify([{type: 'text', text: 'Area '}, {type: 'inlineMath', attrs: {latex: '\\pi r^2'}},
+            {type: 'text', text: ' and '}, {type: 'text', text: 'bold', marks: [{type: 'bold'}]}]), inline);
+    check('Markdown: a lone $a$ makes a paragraph of one formula, and counts as Markdown', JSON.stringify(nodesOf('$a$'))
+        === JSON.stringify([{type: 'paragraph', content: [{type: 'inlineMath', attrs: {latex: 'a'}}]}])
+        && md.isMarkdown(lexer('$a$')));
+    const prices = nodesOf('It costs $5 and $10 today, or $ x$.');
+    check('Markdown: prices and a TeX starting with a space stay text, by Pandoc\'s rule',
+        !JSON.stringify(prices).includes('inlineMath') && !md.isMarkdown(lexer('It costs $5 and $10 today.')), prices);
+    check('Markdown: an escaped \\$ opens nothing', !JSON.stringify(nodesOf('a \\$x$ b')).includes('inlineMath'));
+    const display = nodesOf('Before\n\n$$\nx^2 + y_1 * z_2 * w\n\\frac{a}{b}\n$$\n\nAfter');
+    check('Markdown: $$ on lines of their own around TeX becomes a block formula, emphasis marks untouched',
+        JSON.stringify(display) === JSON.stringify([
+            {type: 'paragraph', content: [{type: 'text', text: 'Before'}]},
+            {type: 'blockMath', attrs: {latex: 'x^2 + y_1 * z_2 * w\n\\frac{a}{b}'}},
+            {type: 'paragraph', content: [{type: 'text', text: 'After'}]},
+        ]), display);
+    check('Markdown: a $$ block inside a list item too', JSON.stringify(nodesOf('- item\n\n  $$\n  a\n  $$\n'))
+        .includes('"blockMath"'));
+    check('the paste hint sees maths', md.mayBeMarkdown('see $x$ here') && md.mayBeMarkdown('$$\nx\n$$'));
+
+    let made = fresh(doc(p('first'), p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/plain': 'The area is $\\pi r^2$.\n\n$$\ne = mc^2\n$$'});
+    await settle(made);
+    const json = JSON.stringify(made.editor.getJSON());
+    check('a Markdown paste brings both formulas in', json.includes('"inlineMath"') && json.includes('"latex":"\\\\pi r^2"')
+        && json.includes('"blockMath"') && json.includes('"latex":"e = mc^2"'), made.editor.getJSON());
+
+    const tex = 'x'.repeat(30);
+    made = fresh(doc(p('')), {limits: {...LIMITS, mathLength: 20}});
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': `<p>a<span data-iv-math data-latex="${tex}"></span>b</p>`
+        + '<div data-iv-math data-latex="y^2"></div><table><tr><td><div data-iv-math data-latex="' + tex + '"></div></td></tr></table>'});
+    await settle(made);
+    const pasted = JSON.stringify(made.editor.getJSON());
+    check('a pasted formula over the cap is left out, the others go in', !pasted.includes(tex) && pasted.includes('"latex":"y^2"')
+        && made.editor.getText().includes('ab'), made.editor.getJSON());
+    check('…and the limits text says why', toasts.includes('A formula holds at most 20 characters.'), toasts);
+    check('…and a cell it emptied keeps a line', made.editor.getJSON().content.some((n) => n.type === 'table'));
+    toasts = [];
+    made = fresh(doc(p('')), {limits: {...LIMITS, mathLength: 20}});
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': '<p>a<span data-iv-math data-latex="z"></span></p>'});
+    await settle(made);
+    check('a formula within the cap pastes with no note', JSON.stringify(made.editor.getJSON()).includes('"latex":"z"')
+        && toasts.length === 0, toasts);
+    const fitted = fit.fitContent([{type: 'paragraph', content: [{type: 'inlineMath', attrs: {latex: tex}}]},
+        {type: 'blockMath', attrs: {latex: 'ok'}}], {...LIMITS, mathLength: 20});
+    check('fitContent drops the formula over the cap and counts it', fitted.mathDropped === 1 && fitted.changed
+        && JSON.stringify(fitted.nodes) === JSON.stringify([{type: 'paragraph', content: []},
+            {type: 'blockMath', attrs: {latex: 'ok'}}]), fitted);
+    check('fitContent with no cap given keeps it', fit.fitContent([{type: 'blockMath', attrs: {latex: tex}}], LIMITS).mathDropped === 0);
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

@@ -664,6 +664,112 @@
     color: var(--local-ivblocks-ed-muted);
 }
 
+/* Formulas in the editor (amd/src/editor/math.js): the TeX in a monospace chip until MathJax's output replaces it. */
+.local-ivblocks-editor .local-ivblocks-ed-math {
+    position: relative;
+    cursor: pointer;
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathinline {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathblock {
+    display: block;
+    margin: 0.5rem 0;
+    text-align: center;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathsource {
+    padding: 0 0.25rem;
+    font-family: var(--bs-font-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 0.875em;
+    color: var(--local-ivblocks-ed-fg);
+    background-color: var(--local-ivblocks-ed-hover);
+    border: 1px solid var(--local-ivblocks-ed-border);
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathblock .local-ivblocks-ed-mathsource {
+    display: inline-block;
+    white-space: pre-wrap;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathsource.local-ivblocks-ed-mathempty {
+    color: var(--local-ivblocks-ed-muted);
+}
+
+/* The typeset output takes no room until MathJax has drawn it, but keeps a layout MathJax 2 can measure. */
+.local-ivblocks-editor .local-ivblocks-ed-mathrender.local-ivblocks-ed-pending {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathrender [hidden],
+.local-ivblocks-editor .local-ivblocks-ed-math [hidden] {
+    display: none;
+}
+
+/* With the filter off the page shows the TeX, not the formula: every formula says so. */
+.local-ivblocks-editor .local-ivblocks-ed-math.local-ivblocks-ed-mathoff {
+    outline: 0.15rem dashed var(--bs-warning, var(--warning, #f0ad4e));
+    outline-offset: 0.1rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathdialog {
+    width: 28rem;
+    max-width: calc(100% - 1rem);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathdialog .local-ivblocks-ed-mathtex {
+    font-family: var(--bs-font-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    resize: vertical;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathhelp,
+.local-ivblocks-editor .local-ivblocks-ed-mathnote {
+    font-size: 0.875em;
+    color: var(--local-ivblocks-ed-muted);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathpreview {
+    position: relative;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.5rem;
+    overflow-x: auto;
+    border: 1px solid var(--local-ivblocks-ed-border);
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathpreviewname {
+    font-size: 0.75em;
+    color: var(--local-ivblocks-ed-muted);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathwarning {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875em;
+    color: var(--bs-warning-text-emphasis, #664d03);
+    background-color: var(--bs-warning-bg-subtle, #fff3cd);
+    border: 1px solid var(--bs-warning-border-subtle, #ffe69c);
+    border-radius: 0.2rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathwarning p {
+    margin: 0 0 0.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-mathwarning a {
+    color: inherit;
+    text-decoration: underline;
+}
+
 /* A stored document that did not open (fbmain.js): read-only, and shown as such. */
 .local-ivblocks-editor.local-ivblocks-ed-blocked .local-ivblocks-ed-content {
     opacity: 0.6;
@@ -798,6 +904,18 @@
 .local-ivblocks-editor mark .local-ivblocks-color-grey,
 .local-ivblocks-editor .local-ivblocks-color-grey mark {
     color: var(--bs-secondary-color, #2a2e31);
+}
+
+/* Formulas (document::inline_html(), node.mustache), drawn by Moodle's MathJax filter: an inline one never wraps
+   inside, a block one stands centred and scrolls when wider than the page. */
+.local-ivblocks-content .local-ivblocks-math {
+    white-space: nowrap;
+}
+
+.local-ivblocks-content .local-ivblocks-math-block {
+    margin: 1rem 0;
+    overflow-x: auto;
+    text-align: center;
 }
 
 /* The table of contents (document::TOC_TYPES): a quiet box that follows the theme, its nested lists indented. */

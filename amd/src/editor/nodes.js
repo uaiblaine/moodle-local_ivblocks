@@ -467,7 +467,8 @@ const tocView = (node, getPos, editor, s) => {
  *
  * @param {Object} options {strings: the `nodes` and `image` sections of the tool config, chooseImage: (source)
  *     => Promise of an image URL or null, where source is "upload" or "moodle"; caps: limits.js capsOf();
- *     messages: cap name => the text that names it; refuse: (cap name) => void, which tells the author}.
+ *     messages: cap name => the text that names it; refuse: (cap name) => void, which tells the author; math:
+ *     editor/math.js mathSupport()}.
  * @returns {Object} Node type => node view constructor.
  */
 const views = (options) => {
@@ -564,6 +565,8 @@ const views = (options) => {
         image: ({node, getPos, editor}) => imageView(node, getPos, editor, s, options.chooseImage),
         embed: ({node, getPos, editor}) => embedView(node, getPos, editor, s),
         tableOfContents: ({node, getPos, editor}) => tocView(node, getPos, editor, s),
+        // The formulas' views come from editor/math.js, which shares one context with their popover.
+        ...(options.math ? options.math.views : {}),
     };
 };
 

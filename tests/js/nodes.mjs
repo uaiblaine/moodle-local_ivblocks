@@ -117,7 +117,10 @@ const strings = {
         embed: 'Video', toc: 'Table of contents', tocEmpty: 'Headings you add (levels 2 to 4) are listed here.'},
     limits: {maxBlocks: 'At most 500 blocks.', containerBlocks: 'At most 50 blocks in a body.',
         accordionPanels: 'At most 30 panels.', flipcardRun: 'At most 24 cards in a grid.',
-        toc: 'A document holds one table of contents.'},
+        toc: 'A document holds one table of contents.', mathLength: 'A formula holds at most 2000 characters.'},
+    math: {block: 'Formula (TeX)', inline: 'Formula', tex: 'TeX', preview: 'Preview', noPreview: 'Not previewed here.',
+        help: 'Formulas are drawn by MathJax.', filterOff: 'The MathJax filter is off.', settings: 'Filter settings', ok: 'OK',
+        cancel: 'Cancel', filter: true, filterSettings: false},
     image: {image: 'Image', alt: 'Alt', caption: 'Caption', wide: 'Wide', replace: 'Replace image'},
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
@@ -140,7 +143,8 @@ document.getElementById('modal').addEventListener('keydown', (e) => {
     }
 });
 // The server's caps as fbform::editor_limits() passes them.
-const LIMITS = {tableRows: 50, tableColumns: 12, maxBlocks: 500, containerBlocks: 50, accordionPanels: 30, flipcardRun: 24, toc: 1};
+const LIMITS = {tableRows: 50, tableColumns: 12, maxBlocks: 500, containerBlocks: 50, accordionPanels: 30, flipcardRun: 24, toc: 1,
+    mathLength: 2000};
 let toasts = [];
 const fresh = (content, extra = {}) => {
     toasts = [];

@@ -124,6 +124,55 @@ final class integration_test extends \advanced_testcase {
     }
 
     /**
+     * Formulas reach the learner through Moodle's MathJax filter, which format_text() runs over the whole render: with the
+     * filter on (the PHPUnit site's default) the formulas sit in its equation wrapper, and with it off in the activity
+     * or the course the learner gets the TeX between its delimiters and no wrapper.
+     */
+    public function test_formulas_render_through_the_filter(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/flexbook/lib.php');
+        $this->resetAfterTest();
+        [$course, $cm, , $student] = $this->setup_interaction();
+        $context = \context_module::instance($cm->id);
+        $item = $this->getDataGenerator()->get_plugin_generator('mod_flexbook')->create_interaction([
+            'flexbookid' => (int) $cm->instance,
+            'type' => 'blocks',
+            'title' => 'Maths',
+            'content' => document::encode(['type' => 'doc', 'content' => [
+                ['type' => 'paragraph', 'content' => [
+                    ['type' => 'text', 'text' => 'Area '],
+                    ['type' => 'inlineMath', 'attrs' => ['latex' => '\\pi r^2']],
+                ]],
+                ['type' => 'blockMath', 'attrs' => ['latex' => 'e^{i\\pi} + 1 = 0']],
+            ]]),
+        ]);
+        $this->setUser($student);
+        $render = function () use ($item): string {
+            \filter_manager::reset_caches();
+            return flexbook_output_fragment_getcontent(['id' => $item->id]);
+        };
+
+        $this->assertArrayHasKey('mathjaxloader', filter_get_active_in_context($context), 'The site default: the filter on.');
+        $html = $render();
+        $this->assertStringContainsString('filter_mathjaxloader_equation', $html);
+        $this->assertStringContainsString('\\( \\pi r^2 \\)', $html);
+        $this->assertStringContainsString('\\[ e^{i\\pi} + 1 = 0 \\]', $html);
+        $this->assertStringContainsString('local-ivblocks-math nolink', $html);
+        $this->assertStringContainsString('local-ivblocks-math-block nolink', $html);
+
+        filter_set_local_state('mathjaxloader', $context->id, TEXTFILTER_OFF);
+        $html = $render();
+        $this->assertStringNotContainsString('filter_mathjaxloader_equation', $html, 'Off in the activity.');
+        $this->assertStringContainsString('<span class="local-ivblocks-math nolink">\\( \\pi r^2 \\)</span>', $html);
+        $this->assertStringContainsString('\\[ e^{i\\pi} + 1 = 0 \\]', $html);
+
+        filter_set_local_state('mathjaxloader', $context->id, TEXTFILTER_INHERIT);
+        $this->assertStringContainsString('filter_mathjaxloader_equation', $render(), 'Back on.');
+        filter_set_local_state('mathjaxloader', \context_course::instance($course->id)->id, TEXTFILTER_OFF);
+        $this->assertStringNotContainsString('filter_mathjaxloader_equation', $render(), 'Off in the course.');
+    }
+
+    /**
      * Duplicating the activity carries the interaction, its document and its image into the copy.
      */
     public function test_duplicated_activity_keeps_the_document_and_its_image(): void {

@@ -185,6 +185,8 @@ export default class Blocks extends Base {
             notify: (text) => addToast(escapeHtml(text), {type: 'warning'}),
             // What a paste or an import left out: a note that stays until the author closes it.
             inform: (text) => addToast(escapeHtml(text), {type: 'info', autohide: false, closeButton: true}),
+            // A formula's preview: the page's MathJax filter typesets the equation inside the container it is handed.
+            typesetMath: (container) => notifyFilter([container]),
             onContentError: (error, created) => {
                 window.console.error(error);
                 if (created) {

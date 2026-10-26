@@ -36,12 +36,16 @@
     table of contents is a nav of nested links, its entries drawn by local_ivblocks/toc_list; it has no
     content of its own, the server lists the document's headings.
 
+    A block formula (ismath) is its TeX between `\[` and `\]`, escaped here; Moodle's MathJax filter draws it when
+    format_text() runs over the document, and `nolink` keeps the glossary's and the activity names' links out of it.
+    With the filter off the learner reads the TeX between its delimiters.
+
     Example context (json):
     {
         "isparagraph": true, "isheading": false, "isbulletlist": false, "isorderedlist": false,
         "isblockquote": false, "ishorizontalrule": false, "isimage": false, "isembed": false,
         "istable": false, "iscallout": false, "isaccordion": false, "isreveal": false, "isflipcards": false,
-        "istoc": false,
+        "istoc": false, "ismath": false,
         "html": "Some <strong>bold</strong> text.", "align": "center"
     }
 }}
@@ -65,6 +69,7 @@
     <blockquote class="local-ivblocks-quote blockquote">{{#children}}{{> local_ivblocks/node }}{{/children}}</blockquote>
 {{/isblockquote}}
 {{#ishorizontalrule}}<hr class="local-ivblocks-delimiter">{{/ishorizontalrule}}
+{{#ismath}}<div class="local-ivblocks-math-block nolink">\[ {{latex}} \]</div>{{/ismath}}
 {{#isimage}}
     <figure class="local-ivblocks-figure{{#wide}} local-ivblocks-stretched{{/wide}}">
         <img src="{{url}}" alt="{{alt}}" class="img-fluid">

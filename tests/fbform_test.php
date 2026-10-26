@@ -421,8 +421,14 @@ final class fbform_test extends \advanced_testcase {
         $config = $attribute('toolconfig');
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'emoji', 'highlights', 'textColours'],
+                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours'],
             array_keys($config)
+        );
+        // The formula flags are the activity's: its filters, and its filter settings for a user who may change them.
+        $this->assertTrue($config['math']['filter']);
+        $this->assertSame(
+            (new \moodle_url('/filter/manage.php', ['contextid' => $context->id]))->out(false),
+            $config['math']['filterSettings']
         );
         $this->assertSame(get_string('ed_toolbold', 'local_ivblocks'), $config['selection']['bold']);
         $this->assertSame(get_string('ed_slashlabel', 'local_ivblocks'), $config['slash']['label']);
@@ -450,6 +456,7 @@ final class fbform_test extends \advanced_testcase {
                 'accordionPanels' => document::ACCORDION_MAX_PANELS,
                 'flipcardRun' => document::FLIPCARD_RUN_MAX,
                 'toc' => document::TOC_MAX,
+                'mathLength' => document::MATH_MAX,
                 'listDepth' => document::LIST_MAX_DEPTH,
                 'listItems' => document::LIST_MAX_ITEMS,
             ],
@@ -458,7 +465,10 @@ final class fbform_test extends \advanced_testcase {
         );
         $this->assertSame(fbform::editor_limits(), $limits);
         // Every cap the block guard enforces has the text that names it, keyed alike (amd/src/editor/limits.js).
-        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc'], array_keys($config['limits']));
+        $this->assertSame(
+            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength'],
+            array_keys($config['limits'])
+        );
         foreach ($config['limits'] as $cap => $text) {
             $this->assertArrayHasKey($cap, $limits);
             // The text of the table of contents' cap says "one", not the number.

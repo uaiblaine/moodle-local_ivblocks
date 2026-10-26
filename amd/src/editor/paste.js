@@ -155,8 +155,8 @@ export const pasteHandler = (options) => {
     const strings = options.strings || {};
 
     /**
-     * Content fitted to the caps at a selection (fit.js fitContent()); a table of contents it leaves out is
-     * reported with the limits note, as a refusal at that cap is.
+     * Content fitted to the caps at a selection (fit.js fitContent()); a table of contents or a formula it leaves out
+     * is reported with the limits note, as a refusal at that cap is.
      *
      * @param {Object[]} nodes The content's top-level blocks, as JSON.
      * @param {Object|null} selection Where it goes, or null for the caret.
@@ -168,6 +168,9 @@ export const pasteHandler = (options) => {
             countOf(state.doc, 'tableOfContents'));
         if (fitted.tocsDropped > 0 && options.refuse) {
             options.refuse('toc');
+        }
+        if (fitted.mathDropped > 0 && options.refuse) {
+            options.refuse('mathLength');
         }
         return fitted;
     };

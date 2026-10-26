@@ -55,6 +55,7 @@ export const SLASH_ITEMS = [
     {id: 'image', icon: 'image', keys: 'image picture photo upload', kind: 'image'},
     {id: 'moodleImage', icon: 'moodleImage', keys: 'image picture moodle files repository', kind: 'image'},
     {id: 'embed', icon: 'embed', keys: 'video youtube vimeo embed', kind: 'embed'},
+    {id: 'math', icon: 'math', keys: 'math formula equation tex latex', kind: 'math'},
     {id: 'accordion', icon: 'accordion', keys: 'accordion collapse panel toggle', kind: 'container'},
     {id: 'reveal', icon: 'reveal', keys: 'reveal answer hidden toggle', kind: 'container'},
     {id: 'flipcard', icon: 'flipcard', keys: 'flipcard flip card', kind: 'container'},
@@ -463,6 +464,35 @@ export const insertNewContainer = (editor, type) => {
     editor.view.focus();
 };
 
+/** @type {Object} A new block formula, as the "/" menu inserts it: no TeX yet, which its popover asks for. */
+const NEW_MATH = {type: 'blockMath', attrs: {latex: ''}};
+
+/**
+ * Insert a block formula at the caret (insertBlock()) and open its popover. The formula is the block before the
+ * caret's new line, or the selected node where a cap left no room for that line (insertBlockTransaction()).
+ *
+ * @param {Object} editor The editor.
+ * @param {Function} open (pos) => void: opens the formula popover (editor/math.js).
+ * @returns {boolean} Whether it was inserted.
+ */
+export const insertMath = (editor, open) => {
+    if (!insertBlock(editor, NEW_MATH)) {
+        return false;
+    }
+    const {selection, doc} = editor.state;
+    let pos = null;
+    if (selection instanceof NodeSelection) {
+        pos = selection.node.type.name === 'blockMath' ? selection.from : null;
+    } else if (selection.$from.depth > 0) {
+        const $line = doc.resolve(selection.$from.before());
+        pos = $line.nodeBefore && $line.nodeBefore.type.name === 'blockMath' ? $line.pos - $line.nodeBefore.nodeSize : null;
+    }
+    if (pos !== null) {
+        open(pos);
+    }
+    return true;
+};
+
 /**
  * Insert the table of contents from a menu, at the top level (nodes.js tocTransaction()). A second one is refused
  * by the caps' guard, which tells the author.
@@ -508,6 +538,9 @@ export const slashRefusal = (editor, item, range = null) => {
             break;
         case 'embed':
             tr = insertBlockTransaction(state, {type: 'embed'});
+            break;
+        case 'math':
+            tr = insertBlockTransaction(state, NEW_MATH);
             break;
         case 'container':
             tr = containerTransaction(state, NEW_CONTAINERS[item.id]());

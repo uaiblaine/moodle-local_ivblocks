@@ -156,7 +156,11 @@ const IvDoc = Node.create({
  * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render;
  * - tableOfContents: an atom with no attributes and no content, at the document's top level, at most one (the
  *   limits guard holds the number). It renders as an empty marker: the server lists the document's headings at
- *   render, and the node view draws the same list while editing.
+ *   render, and the node view draws the same list while editing;
+ * - inlineMath and blockMath: a formula as TeX in `latex`, an inline atom without marks and a block atom (PLAN-v4, D5).
+ *   The names and the attribute are Tiptap's Mathematics extension's, so a later switch reads the same documents.
+ *   Neither sits in an ivTitle, whose `text*` excludes both. Each renders as an empty marker holding the TeX in
+ *   data-latex; the learner's page draws it with Moodle's MathJax filter, and editor/math.js gives the views.
  *
  * @returns {Array} Tiptap node extensions.
  */
@@ -188,6 +192,14 @@ const ownNodes = () => [
     Node.create({name: 'tableOfContents', group: 'toc', atom: true, selectable: true, draggable: true,
         parseHTML: () => [{tag: 'div[data-iv-toc]'}],
         renderHTML: () => ['div', {'data-iv-toc': ''}]}),
+    Node.create({name: 'inlineMath', group: 'inline', inline: true, atom: true, marks: '', selectable: true,
+        addAttributes: () => ({latex: dataAttribute('latex', '', text)}),
+        parseHTML: () => [{tag: 'span[data-iv-math]'}],
+        renderHTML: ({HTMLAttributes}) => ['span', mergeAttributes(HTMLAttributes, {'data-iv-math': ''})]}),
+    Node.create({name: 'blockMath', group: 'block', atom: true, selectable: true,
+        addAttributes: () => ({latex: dataAttribute('latex', '', text)}),
+        parseHTML: () => [{tag: 'div[data-iv-math]'}],
+        renderHTML: ({HTMLAttributes}) => ['div', mergeAttributes(HTMLAttributes, {'data-iv-math': ''})]}),
 ];
 
 /**

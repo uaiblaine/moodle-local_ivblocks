@@ -45,6 +45,7 @@ import {popover} from 'local_ivblocks/editor/ui';
 import {pasteHandler} from 'local_ivblocks/editor/paste';
 import {openEmojiPicker} from 'local_ivblocks/editor/emoji';
 import {askMarkdown} from 'local_ivblocks/editor/markdown';
+import {mathSupport} from 'local_ivblocks/editor/math';
 
 /** @type {Object} The document of a new item: one empty paragraph, since a document holds one block at least. */
 export const EMPTY_DOCUMENT = {type: 'doc', content: [{type: 'paragraph'}]};
@@ -73,6 +74,8 @@ let serial = 0;
  *     notify: (text) => void, which shows a short message (a toast), for a change refused at a cap;
  *     inform: (text) => void, which shows a note that stays until closed, for what a paste or an import left out
  *         (notify when absent);
+ *     typesetMath: (container) => void, which asks the page's MathJax filter to typeset a container holding a
+ *         `.filter_mathjaxloader_equation` (absent: formulas are never previewed, editor/math.js);
  *     onContentError: (error, created) => void.
  * @returns {Object} {editor, settled: () => a promise that resolves when no upload is running}.
  */
@@ -232,7 +235,15 @@ export const mount = (holder, options) => {
         openEmojiPicker(holder, control || rangeReference(editor.view, from, to), editor, strings.emoji || {});
     };
 
-    const selection = selectionToolbar(() => editor, holder, strings);
+    const math = mathSupport({
+        host: holder,
+        strings: strings.math || {},
+        caps,
+        tooLong: messages.mathLength,
+        typesetMath: options.typesetMath,
+        notify: options.notify,
+    });
+    const selection = selectionToolbar(() => editor, holder, strings, caps);
     const table = tableToolbar(() => editor, strings.table, caps);
     const handles = blockHandles(holder, strings);
 
@@ -248,6 +259,7 @@ export const mount = (holder, options) => {
                 caps,
                 messages,
                 refuse,
+                math,
             }),
             // Every empty line carries the class; styles.css shows the general text on the document's empty line
             // with the caret, and a container's own texts on its title and its body's first line.
@@ -271,13 +283,14 @@ export const mount = (holder, options) => {
             slashMenu({
                 host: holder,
                 strings: strings.slash || {},
-                actions: {chooseImage, askVideo, importMarkdown, pickEmoji},
+                actions: {chooseImage, askVideo, importMarkdown, pickEmoji, editMath: (pos) => math.open(editor, pos)},
                 refuse,
             }),
             selection.extension,
             table.extension,
             handles.extension,
             MoveKeys,
+            math.extension,
             limitGuard(caps, refuse),
             linkKeys(holder, strings.link || {}),
             EscapeKeys,

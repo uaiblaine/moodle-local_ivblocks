@@ -79,10 +79,11 @@ const strings = {
     label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
         heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
-        table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
-        reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', emoji: 'Emoji', markdown: 'Import Markdown'},
+        table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
+        accordion: 'Accordion', reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', emoji: 'Emoji', markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
-        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour', textColorNone: 'Default colour', link: 'Link', subscript: 'Subscript',
+        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour', textColorNone: 'Default colour', link: 'Link',
+        math: 'Formula', subscript: 'Subscript',
         superscript: 'Superscript', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right',
         alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
     link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
@@ -173,7 +174,7 @@ const caret = (editor) => {
 // 1. The "/" menu's entries and filter.
 const top = {inTitle: false, inBody: false, inCell: false};
 const ids = (items) => items.map((item) => item.id).join(',');
-check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 19);
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 20);
 check('the table of contents follows the divider, with its icon and keywords', ids(commands.slashItems(strings.slash, '', top))
     .includes('divider,toc,table') && ids(commands.slashItems(strings.slash, 'summary', top)) === 'toc'
     && ids(commands.slashItems(strings.slash, 'index', top)) === 'toc' && commands.SLASH_ITEMS.find((item) => item.id === 'toc').icon === 'toc');
@@ -184,11 +185,11 @@ check('"/h2" finds heading 2 by its short name', ids(commands.slashItems(strings
 check('accents fold: "/titulo" finds "Título 2"', ids(commands.slashItems(strings.slash, 'titulo', top)) === 'heading2');
 check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).length === 0);
 const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
-check('no container is offered inside a container body', inBody.length === 14
+check('no container is offered inside a container body', inBody.length === 15
     && !inBody.some((item) => item.kind === 'container'), ids(inBody));
 check('nor the table of contents, which sits at the top level only', !inBody.some((item) => item.id === 'toc'), ids(inBody));
 const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
-check('no container and no table inside a table cell', inCell.length === 13 && !inCell.some((item) => item.id === 'table'),
+check('no container and no table inside a table cell', inCell.length === 14 && !inCell.some((item) => item.id === 'table'),
     ids(inCell));
 check('nor the table of contents in a cell', !inCell.some((item) => item.id === 'toc'), ids(inCell));
 
@@ -541,7 +542,7 @@ check('Remove takes the link off', !JSON.stringify(editor.getJSON()).includes('"
 const bubble = editor.extensionManager.extensions.find((e) => e.name === 'bubbleMenu').options.element;
 const bubbleButtons = [...bubble.querySelectorAll('button:not([role^="menuitem"])')].filter((b) => !b.closest('[hidden]'));
 check('the selection toolbar is a named toolbar', bubble.getAttribute('role') === 'toolbar' && bubble.getAttribute('aria-label') === 'Formatting');
-check('it has every control: 5 marks, highlight, text colour, link, sub, sup, 4 alignments, turn into', bubbleButtons.length === 15,
+check('it has every control: 5 marks, highlight, text colour, link, formula, sub, sup, 4 alignments, turn into', bubbleButtons.length === 16,
     bubbleButtons.map((b) => b.getAttribute('aria-label') || b.textContent));
 check('every control is named', bubbleButtons.every((b) => (b.getAttribute('aria-label') || b.textContent).trim() !== ''));
 check('one tab stop (roving)', bubbleButtons.filter((b) => b.tabIndex === 0).length === 1);
@@ -782,7 +783,7 @@ outside.remove();
 // 13b. The More menu: low-priority groups move into it when the row does not fit.
 const moreWrap = bar.querySelector('.local-ivblocks-ed-menu [aria-label="More"]').closest('.local-ivblocks-ed-menu');
 check('More is hidden while the row fits', moreWrap.hidden === true
-    && bar.querySelectorAll('button:not([role^="menuitem"])').length === 16);
+    && bar.querySelectorAll('button:not([role^="menuitem"])').length === 17);
 bar.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.click());
 let narrow = true;
 Object.defineProperty(bar, 'scrollWidth', {configurable: true, get: () => (narrow && !moreWrap.hidden ? 300 : (narrow ? 900 : 300))});
@@ -802,7 +803,7 @@ check('its menu holds sub, super and the four alignments', moreItems.map((i) => 
     === 'Subscript,Superscript,Align left,Centre,Align right,Justify', moreItems.map((i) => i.textContent));
 check('arrows skip the hidden controls', (() => {
     const visible = [...bar.querySelectorAll('button:not([role^="menuitem"])')].filter((b) => !b.closest('[hidden]'));
-    return visible.length === 10 && !visible.some((b) => b.getAttribute('aria-label') === 'Justify');
+    return visible.length === 11 && !visible.some((b) => b.getAttribute('aria-label') === 'Justify');
 })());
 if (!bar.isConnected) {
     holder.append(bar);
@@ -851,6 +852,243 @@ key(editor, 'Enter');
 await tick();
 check('from a list item it lands after the list, at the top level', outline(editor.getJSON()).endsWith(
     'bulletList(listItem(paragraph(item ))),tableOfContents()'), outline(editor.getJSON()));
+
+// 15. Formulas (PLAN-v4, D5): the "/" entry, the popover, the toolbar's "Formula", the typing rules and the alerts.
+{
+    const typeText = (ed, typed) => {
+        for (const ch of typed) {
+            const {from, to} = ed.state.selection;
+            const handled = ed.view.someProp('handleTextInput', (f) => f(ed.view, from, to, ch, () => ed.state.tr.insertText(ch, from, to)));
+            if (!handled) {
+                ed.view.dispatch(ed.state.tr.insertText(ch, from, to));
+            }
+        }
+    };
+    const mathStrings = {block: 'Formula (TeX)', inline: 'Formula', tex: 'TeX', preview: 'Preview',
+        noPreview: 'Not previewed here: the page draws it with MathJax.',
+        help: 'Formulas are drawn on the learner\'s page by Moodle\'s MathJax filter; the preview here may be missing.',
+        filterOff: 'The MathJax filter is off in this activity: learners will see the TeX source, not the formula.',
+        settings: 'Filter settings', ok: 'OK', cancel: 'Cancel', filter: true, filterSettings: 'http://x/filter/manage.php?contextid=5'};
+    const tooLong = 'A formula holds at most 20 characters.';
+    let typesets = [];
+    let renders = true;
+    let toasts = [];
+    // The page's MathJax, stubbed: it leaves an mjx-container in the equation it is handed, or nothing.
+    const typesetMath = (container) => {
+        typesets.push(container);
+        if (renders) {
+            container.querySelector('.filter_mathjaxloader_equation').append(document.createElement('mjx-container'));
+        }
+    };
+    const mathEditor = (content, math = {}, extra = {}) => {
+        typesets = [];
+        toasts = [];
+        return fresh(content, {
+            strings: {...strings, math: {...mathStrings, ...math}, limits: {mathLength: tooLong}},
+            limits: {tableRows: 50, tableColumns: 12, mathLength: 20},
+            notify: (text) => toasts.push(text),
+            typesetMath,
+            ...extra,
+        });
+    };
+    const dialog = () => holder.querySelector('.local-ivblocks-ed-mathdialog');
+    const click = (element) => element.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    const buttonOf = (box, label) => [...box.querySelectorAll('button')].find((b) => b.textContent === label);
+    const mathNodes = (ed) => {
+        const found = [];
+        ed.state.doc.descendants((node, pos) => {
+            if (node.type.name === 'inlineMath' || node.type.name === 'blockMath') {
+                found.push({type: node.type.name, latex: node.attrs.latex, pos});
+            }
+        });
+        return found;
+    };
+
+    // "/math" inserts a block formula and opens its popover.
+    made = mathEditor(doc(p('first'), p('')));
+    editor = made.editor;
+    caretIn(editor, '', 0);
+    editor.commands.focus();
+    editor.commands.insertContent('/math');
+    await tick();
+    const option = [...holder.querySelectorAll('[role="option"]')].find((o) => o.textContent === 'Formula (TeX)');
+    check('"/math" finds "Formula (TeX)" by its keywords too', Boolean(option)
+        && ids(commands.slashItems(strings.slash, 'latex', top)) === 'math' && ids(commands.slashItems(strings.slash, 'equation', top)) === 'math');
+    key(editor, 'Enter');
+    await tick(40);
+    let box = dialog();
+    check('"/math" inserts a block formula in place of the line', mathNodes(editor).length === 1 && mathNodes(editor)[0].type === 'blockMath'
+        && outline(editor.getJSON()).startsWith('paragraph(first),blockMath()'), outline(editor.getJSON()));
+    check('…and opens its popover, named, with the TeX field focused', box && box.getAttribute('role') === 'dialog'
+        && box.getAttribute('aria-label') === 'Formula (TeX)' && document.activeElement === box.querySelector('textarea'));
+    const area = box.querySelector('textarea');
+    check('the text area\'s maxlength is the server\'s cap from the limits', area.maxLength === 20);
+    const help = box.querySelector('.local-ivblocks-ed-mathhelp');
+    check('the help line is under the TeX field, and describes it', help && help.textContent === mathStrings.help
+        && area.getAttribute('aria-describedby').split(' ').includes(help.id));
+    check('with the filter on there is no warning, and a preview', !box.querySelector('.local-ivblocks-ed-mathwarning')
+        && box.querySelector('.local-ivblocks-ed-mathpreview') !== null);
+    area.value = 'x'.repeat(20);
+    area.dispatchEvent(new window.Event('input', {bubbles: true}));
+    check('at the cap the popover says why typing stops', box.querySelector('.local-ivblocks-ed-error').textContent === tooLong);
+    area.value = 'x^2';
+    area.dispatchEvent(new window.Event('input', {bubbles: true}));
+    check('under it the message goes', box.querySelector('.local-ivblocks-ed-error').textContent === '');
+    typesets = [];
+    await tick(350);
+    check('the preview follows the text after a pause, through typesetMath with a container holding the equation',
+        typesets.length === 1 && typesets[0].querySelector('.filter_mathjaxloader_equation').textContent === '\\[ x^2 \\]'
+        && box.querySelector('.local-ivblocks-ed-mathpreview mjx-container') !== null);
+    click(buttonOf(box, 'OK'));
+    check('OK stores the TeX, closes, and selects the formula', !box.isConnected && mathNodes(editor)[0].latex === 'x^2'
+        && editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name === 'blockMath');
+    const chip = editor.view.dom.querySelector('.local-ivblocks-ed-mathblock');
+    check('the node view shows the typeset formula and hides the source', chip && chip.querySelector('mjx-container') !== null
+        && chip.querySelector('.local-ivblocks-ed-mathsource').hidden === true && !chip.classList.contains('local-ivblocks-ed-mathoff')
+        && chip.title === '');
+
+    // Enter on the selected formula opens the popover; Escape closes it, keeps the TeX and never reaches the modal.
+    modalEscapes = 0;
+    key(editor, 'Enter');
+    box = dialog();
+    check('Enter on a selected formula opens its popover with its TeX', box && box.querySelector('textarea').value === 'x^2');
+    box.querySelector('textarea').value = 'changed';
+    box.querySelector('textarea').dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    check('Escape closes it without a change, and stays out of the modal', !box.isConnected && mathNodes(editor)[0].latex === 'x^2'
+        && modalEscapes === 0);
+    click(editor.view.dom.querySelector('.local-ivblocks-ed-mathblock'));
+    box = dialog();
+    check('a click on a formula opens its popover', Boolean(box));
+    box.querySelector('textarea').value = '   ';
+    click(buttonOf(box, 'OK'));
+    check('OK with empty TeX deletes the formula', mathNodes(editor).length === 0, outline(editor.getJSON()));
+
+    // Cancel on a formula with no TeX yet (just inserted) takes it away again.
+    caretIn(editor, '', 0);
+    editor.commands.insertContent('/math');
+    await tick();
+    key(editor, 'Enter');
+    await tick(40);
+    click(buttonOf(dialog(), 'Cancel'));
+    check('Cancel on a new empty formula removes it', mathNodes(editor).length === 0, outline(editor.getJSON()));
+
+    // The selection toolbar's "Formula".
+    made = mathEditor(doc(p('so a+b is'), p('next')));
+    editor = made.editor;
+    editor.commands.focus();
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 4, 7)));
+    const formulaButton = made.editor.extensionManager.extensions.find((e) => e.name === 'bubbleMenu').options.element
+        .querySelector('[aria-label="Formula"]');
+    check('"Formula" is in the selection toolbar and available over text', formulaButton
+        && formulaButton.getAttribute('aria-disabled') === 'false');
+    click(formulaButton);
+    check('it turns the selected text into an inline formula of that TeX', mathNodes(editor).length === 1
+        && mathNodes(editor)[0].type === 'inlineMath' && mathNodes(editor)[0].latex === 'a+b'
+        && editor.state.doc.firstChild.textContent === 'so  is', mathNodes(editor));
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2, editor.state.doc.content.size - 2)));
+    check('it is unavailable over two blocks', formulaButton.getAttribute('aria-disabled') === 'true');
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 6)));
+    check('…and over a formula with text around it', formulaButton.getAttribute('aria-disabled') === 'true');
+    made = mathEditor(doc(p('x'.repeat(30))));
+    made.editor.commands.focus();
+    made.editor.view.dispatch(made.editor.state.tr.setSelection(TextSelection.create(made.editor.state.doc, 1, 25)));
+    check('…and over text longer than the cap', made.editor.extensionManager.extensions.find((e) => e.name === 'bubbleMenu')
+        .options.element.querySelector('[aria-label="Formula"]').getAttribute('aria-disabled') === 'true');
+
+    // Typing: $…$ and a space, by Pandoc's rule; $$ on an empty line; Backspace undoes either.
+    made = mathEditor(doc(p('')));
+    editor = made.editor;
+    caretIn(editor, '', 0);
+    typeText(editor, 'see $x^2$ ');
+    check('"$x^2$ " makes an inline formula and keeps the space', mathNodes(editor).length === 1 && mathNodes(editor)[0].latex === 'x^2'
+        && editor.state.doc.firstChild.textContent === 'see  ' && editor.state.doc.firstChild.child(2).text === ' ',
+    editor.getJSON());
+    key(editor, 'Backspace');
+    check('Backspace right after gives the typed text back', mathNodes(editor).length === 0
+        && editor.state.doc.firstChild.textContent === 'see $x^2$ ', editor.state.doc.firstChild.textContent);
+    made = mathEditor(doc(p('')));
+    editor = made.editor;
+    caretIn(editor, '', 0);
+    typeText(editor, 'costs $5 and $10 ');
+    check('"costs $5 and $10 " stays text', mathNodes(editor).length === 0
+        && editor.state.doc.firstChild.textContent === 'costs $5 and $10 ', editor.state.doc.firstChild.textContent);
+    typeText(editor, 'or $ x$ and $y $ ');
+    check('nor does a TeX that starts or ends with a space', mathNodes(editor).length === 0);
+    made = mathEditor(doc(p('above'), p('')));
+    editor = made.editor;
+    caretIn(editor, '', 0);
+    typeText(editor, '$$');
+    check('"$$" on an empty line makes a block formula', mathNodes(editor).length === 1 && mathNodes(editor)[0].type === 'blockMath',
+        outline(editor.getJSON()));
+    key(editor, 'Backspace');
+    await tick(40);
+    check('Backspace straight after gives "$$" back, and no popover opens', mathNodes(editor).length === 0 && !dialog()
+        && editor.getText().includes('$$'), outline(editor.getJSON()));
+    made = mathEditor(doc(p('above'), p('')));
+    editor = made.editor;
+    caretIn(editor, '', 0);
+    typeText(editor, '$$');
+    await tick(40);
+    check('…and otherwise its popover opens on the new formula', dialog() !== null
+        && document.activeElement === dialog().querySelector('textarea'));
+    click(buttonOf(dialog(), 'Cancel'));
+    made = mathEditor(doc(p('a $$ b')));
+    caretIn(made.editor, 'a $$ b', 6);
+    typeText(made.editor, '$$');
+    check('"$$" in a line with text stays text', mathNodes(made.editor).length === 0);
+    made = mathEditor(doc(titled('callout', '', [p('x')])));
+    caretIn(made.editor, '', 0);
+    typeText(made.editor, '$t$ ');
+    check('"$t$ " in a title stays text', mathNodes(made.editor).length === 0
+        && made.editor.getJSON().content[0].content[0].content[0].text === '$t$ ');
+
+    // With the filter off: one toast, the warning and its link, the outline and the title, and never a typeset.
+    made = mathEditor(doc(p('x'), {type: 'blockMath', attrs: {latex: 'old'}}, p('')), {filter: false});
+    editor = made.editor;
+    check('a formula opened with the filter off says so in its title and outline, and raises no toast', toasts.length === 0
+        && editor.view.dom.querySelector('.local-ivblocks-ed-mathblock').classList.contains('local-ivblocks-ed-mathoff')
+        && editor.view.dom.querySelector('.local-ivblocks-ed-mathblock').title === mathStrings.filterOff);
+    caretIn(editor, '', 0);
+    typeText(editor, '$a$ ');
+    check('the first formula inserted raises the toast once', toasts.length === 1 && toasts[0] === mathStrings.filterOff, toasts);
+    typeText(editor, '$b$ ');
+    check('…and the next one does not', toasts.length === 1, toasts);
+    const off = editor.view.dom.querySelector('.local-ivblocks-ed-mathinline');
+    check('each formula carries the outline and the warning as its title', off.classList.contains('local-ivblocks-ed-mathoff')
+        && off.title === mathStrings.filterOff);
+    check('nothing is typeset with the filter off', typesets.length === 0);
+    click(off);
+    box = dialog();
+    const warning = box && box.querySelector('.local-ivblocks-ed-mathwarning');
+    check('the popover shows the warning, with a link to the filter settings in a new tab', warning
+        && warning.textContent.includes(mathStrings.filterOff) && warning.querySelector('a').getAttribute('href') === mathStrings.filterSettings
+        && warning.querySelector('a').textContent === 'Filter settings' && warning.querySelector('a').target === '_blank'
+        && !box.querySelector('.local-ivblocks-ed-mathpreview'));
+    check('…and the help line too', box.querySelector('.local-ivblocks-ed-mathhelp').textContent === mathStrings.help);
+    click(buttonOf(box, 'Cancel'));
+    made = mathEditor(doc(p('x'), {type: 'blockMath', attrs: {latex: 'old'}}), {filter: false, filterSettings: false});
+    click(made.editor.view.dom.querySelector('.local-ivblocks-ed-mathblock'));
+    check('without the capability the warning has no link', dialog().querySelector('.local-ivblocks-ed-mathwarning')
+        && !dialog().querySelector('.local-ivblocks-ed-mathwarning a'));
+    click(buttonOf(dialog(), 'Cancel'));
+
+    // Where nothing can preview, the source stays with the "not previewed" title, which is not a warning.
+    made = mathEditor(doc(p('x'), {type: 'blockMath', attrs: {latex: 'old'}}), {}, {typesetMath: undefined});
+    let quiet = made.editor.view.dom.querySelector('.local-ivblocks-ed-mathblock');
+    check('without typesetMath the chip keeps the source, titled "not previewed", no outline', quiet.title === mathStrings.noPreview
+        && quiet.querySelector('.local-ivblocks-ed-mathsource').hidden === false && !quiet.classList.contains('local-ivblocks-ed-mathoff'));
+    renders = false;
+    made = mathEditor(doc(p('x'), {type: 'blockMath', attrs: {latex: 'old'}}));
+    quiet = made.editor.view.dom.querySelector('.local-ivblocks-ed-mathblock');
+    check('a formula opened with the editor is typeset once it is in the page', typesets.length === 0);
+    await tick(40);
+    check('while MathJax may still answer the title is empty', quiet.title === '' && typesets.length === 1
+        && typesets[0].isConnected);
+    await tick(2100);
+    check('when it has not answered in time the source stays, titled "not previewed"', quiet.title === mathStrings.noPreview
+        && quiet.querySelector('.local-ivblocks-ed-mathsource').hidden === false);
+    renders = true;
+}
 
 // 14. Item 4 still opens whole.
 const item4 = JSON.parse(readFileSync(new URL('item4.json', import.meta.url), 'utf8'));

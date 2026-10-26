@@ -52,15 +52,20 @@ class editor_strings {
      * - paste: the note on what a paste or an import left out or changed (amd/src/editor/paste.js NOTICES), each text
      *   with `{count}` where the editor puts its number, and the server's caps in it;
      * - emoji: the picker's group name and its help line (the characters are in amd/src/editor/emoji.js, with no names);
+     * - math: the formula popover and node views (amd/src/editor/math.js), and what the teacher is told about the learner's
+     *   page (PLAN-v4, D5): `filter` is whether Moodle's MathJax filter is active in the activity's context, which
+     *   resolves the site's, the category's and the course's settings, and `filterSettings` the URL of the filter
+     *   settings of that context for a user who may change them there, false for any other;
      * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
      *   the value the mark stores and its name;
      * - textColours: the text colours the editor offers, exactly document::TEXT_COLOURS, each with its name (the
      *   palette name the mark stores) and its label.
      *
+     * @param \context $context The activity's module context, whose filters and capabilities the `math` section reads.
      * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'], textColours one of
-     *     ['name', 'label'].
+     *     ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false.
      */
-    public static function tool_config(): array {
+    public static function tool_config(\context $context): array {
         $highlights = [];
         foreach (document::HIGHLIGHT_COLOURS as $name => $color) {
             $highlights[] = ['name' => $name, 'color' => $color, 'label' => self::colour_name($name)];
@@ -89,6 +94,7 @@ class editor_strings {
                 'image' => self::str('ed_toolimage'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
                 'embed' => self::str('ed_toolembed'),
+                'math' => self::str('ed_toolmath'),
                 'accordion' => self::str('ed_toolaccordion'),
                 'reveal' => self::str('ed_toolreveal'),
                 'flipcard' => self::str('ed_toolflipcard'),
@@ -108,6 +114,7 @@ class editor_strings {
                 'textColor' => self::str('ed_textcolour'),
                 'textColorNone' => self::str('ed_textcolournone'),
                 'link' => self::str('ed_toollink'),
+                'math' => self::str('ed_mathinline'),
                 'subscript' => self::str('ed_subscript'),
                 'superscript' => self::str('ed_superscript'),
                 'alignLeft' => self::str('ed_alignleft'),
@@ -163,6 +170,7 @@ class editor_strings {
                 'accordionPanels' => get_string('ed_limitpanels', 'local_ivblocks', document::ACCORDION_MAX_PANELS),
                 'flipcardRun' => get_string('ed_limitflipcards', 'local_ivblocks', document::FLIPCARD_RUN_MAX),
                 'toc' => self::str('ed_limittoc'),
+                'mathLength' => get_string('ed_mathtoolong', 'local_ivblocks', document::MATH_MAX),
             ],
             'full' => [
                 'label' => self::str('ed_fulltoolbar'),
@@ -236,8 +244,35 @@ class editor_strings {
                 'grid' => self::str('ed_emojigrid'),
                 'help' => self::str('ed_emojihelp'),
             ],
+            'math' => self::math($context),
             'highlights' => $highlights,
             'textColours' => $textcolours,
+        ];
+    }
+
+    /**
+     * The formula section: its texts, and what the learner's page will do with a formula in this context.
+     *
+     * The flag is read when the form opens: a filter switched on meanwhile shows at the next open.
+     *
+     * @param \context $context The activity's module context.
+     * @return array Key => text, with `filter` (bool) and `filterSettings` (a URL, or false).
+     */
+    private static function math(\context $context): array {
+        $settings = new \moodle_url('/filter/manage.php', ['contextid' => $context->id]);
+        return [
+            'block' => self::str('ed_toolmath'),
+            'inline' => self::str('ed_mathinline'),
+            'tex' => self::str('ed_mathtex'),
+            'preview' => self::str('ed_mathpreview'),
+            'noPreview' => self::str('ed_mathnopreview'),
+            'help' => self::str('ed_mathhelp'),
+            'filterOff' => self::str('ed_mathfilteroff'),
+            'settings' => self::str('ed_mathfiltersettings'),
+            'ok' => get_string('ok'),
+            'cancel' => get_string('cancel'),
+            'filter' => array_key_exists('mathjaxloader', filter_get_active_in_context($context)),
+            'filterSettings' => has_capability('moodle/filter:manage', $context) ? $settings->out(false) : false,
         ];
     }
 

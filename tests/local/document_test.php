@@ -1556,4 +1556,183 @@ final class document_test extends \advanced_testcase {
         $this->assertCount(3, $first);
         $this->assertSame([], array_intersect($first, $second));
     }
+
+    /**
+     * An inline formula.
+     *
+     * @param mixed $latex Its TeX.
+     * @return array
+     */
+    private static function im($latex): array {
+        return ['type' => 'inlineMath', 'attrs' => ['latex' => $latex]];
+    }
+
+    /**
+     * A block formula.
+     *
+     * @param mixed $latex Its TeX.
+     * @return array
+     */
+    private static function bm($latex): array {
+        return ['type' => 'blockMath', 'attrs' => ['latex' => $latex]];
+    }
+
+    /**
+     * The hostile TeX of the formula tests: submitted TeX => what normalise() stores, null when the formula is dropped.
+     *
+     * @return array
+     */
+    private static function hostile_tex(): array {
+        return [
+            '\\(x\\)' => 'x',
+            '\\[x\\]' => 'x',
+            'a\\)b\\]c' => 'abc',
+            '$x$' => 'x',
+            '$$x$$' => 'x',
+            '$' => null,
+            '$$' => null,
+            '\\(\\)' => null,
+            '\\href{javascript:alert(1)}{x}' => '{javascript:alert(1)}{x}',
+            '\\htmlClass{x}{y}' => '{x}{y}',
+            '\\require{xyz}' => '{xyz}',
+            '\\url{http://x}\\class{a}{b}\\cssId{c}{d}\\style{e}{f}\\html{g}' => '{http://x}{a}{b}{c}{d}{e}{f}{g}',
+            '\\htmlStyle{a}{b}\\htmlId{c}{d}\\htmlData{e}{f}\\data{g}{h}\\unicode{x41}' => '{a}{b}{c}{d}{e}{f}{g}{h}{x41}',
+            // Other words, and other cases, are not the dropped ones.
+            '\\hrefx{a}\\Href{b}\\alpha' => '\\hrefx{a}\\Href{b}\\alpha',
+            // A dropped token between a control word and letters leaves a space, or the word would grow into \href.
+            '\\h$ref{x}' => '\\h ref{x}',
+            '<script>alert(1)</script>' => '<script>alert(1)</script>',
+            'a < b & c' => 'a < b & c',
+            str_repeat('x', 10240) => null,
+            'x\\' => 'x',
+            'x\\ $' => 'x',
+            '\\ x' => '\\ x',
+            'a\\\\(b' => 'a\\\\(b',
+            '\\$5' => '\\$5',
+            "  x^2 \n" => 'x^2',
+            "x\x07y\u{E000}z\u{E001}" => 'xyz',
+        ];
+    }
+
+    /**
+     * A formula's TeX is read token by token: the delimiters, a bare `$`, a lone trailing backslash and the control words
+     * that reach outside the formula go, `\\(` and `\$` stay, and markup is kept as text; empty TeX drops the formula.
+     */
+    public function test_math_tex_is_cleaned(): void {
+        foreach (self::hostile_tex() as $submitted => $expected) {
+            $out = document::normalise(self::doc(self::bm((string) $submitted)));
+            $label = substr((string) $submitted, 0, 40);
+            if ($expected === null) {
+                $this->assertSame([], $out['content'], $label);
+                continue;
+            }
+            $this->assertSame([self::bm($expected)], $out['content'], $label);
+            $paragraph = ['type' => 'paragraph', 'content' => [self::t('a'), self::im((string) $submitted)]];
+            $inline = document::normalise(self::doc($paragraph));
+            $this->assertSame(self::im($expected), $inline['content'][0]['content'][1], $label);
+        }
+        $this->assertSame([], document::normalise(self::doc(self::bm(['x'])))['content'], 'Not a string.');
+        $this->assertSame([self::bm('5')], document::normalise(self::doc(self::bm(5)))['content']);
+        $this->assertSame([], document::normalise(self::doc(['type' => 'blockMath']))['content'], 'No TeX.');
+    }
+
+    /**
+     * The cap counts characters of the cleaned TeX: MATH_MAX characters stay, one more drops the formula whole, never a
+     * cut part of it, and dropped tokens do not count.
+     */
+    public function test_math_cap(): void {
+        $kept = str_repeat('é', document::MATH_MAX);
+        $this->assertSame([self::bm($kept)], document::normalise(self::doc(self::bm($kept)))['content']);
+        $this->assertSame([], document::normalise(self::doc(self::bm($kept . 'x')))['content']);
+        $paragraph = ['type' => 'paragraph', 'content' => [self::t('a'), self::im($kept . 'x')]];
+        $this->assertSame([self::p('a')], document::normalise(self::doc($paragraph))['content']);
+        $this->assertSame([self::bm($kept)], document::normalise(self::doc(self::bm('\\(' . $kept . '\\)')))['content']);
+        $this->assertSame(2000, document::MATH_MAX);
+    }
+
+    /**
+     * normalise() of a formula's normalised TeX finds nothing more to do, for every hostile fixture.
+     */
+    public function test_math_normalise_is_idempotent(): void {
+        foreach (array_keys(self::hostile_tex()) as $submitted) {
+            $doc = self::doc(
+                self::bm((string) $submitted),
+                ['type' => 'paragraph', 'content' => [self::t('a'), self::im((string) $submitted), self::t('b')]]
+            );
+            $once = document::normalise($doc);
+            $this->assertSame($once, document::normalise($once), substr((string) $submitted, 0, 40));
+        }
+    }
+
+    /**
+     * Where formulas sit: an inline one in text, without marks and never in a title; a block one wherever a block may sit,
+     * the document, a body, a quote, a list item and a cell. A paragraph holding only a formula is not blank, and a
+     * formula keeps its TeX and nothing else.
+     */
+    public function test_math_nodes_where_they_may_sit(): void {
+        $marked = ['type' => 'inlineMath', 'attrs' => ['latex' => 'x', 'evil' => 1], 'marks' => [['type' => 'bold']]];
+        $out = document::normalise(self::doc(['type' => 'paragraph', 'content' => [$marked]]));
+        $this->assertSame([['type' => 'paragraph', 'content' => [self::im('x')]]], $out['content']);
+        $out = document::normalise(self::doc(['type' => 'heading', 'attrs' => ['level' => 2], 'content' => [self::im('y')]]));
+        $this->assertSame([self::im('y')], $out['content'][0]['content'], 'A heading of a formula alone is kept.');
+
+        $callout = self::titled('callout', 'T', [self::bm('a'), self::p('b')]);
+        $callout['content'][0]['content'][] = self::im('t');
+        $out = document::normalise(self::doc($callout));
+        $this->assertSame([self::t('T')], $out['content'][0]['content'][0]['content'], 'No formula in a title.');
+        $this->assertSame(self::bm('a'), $out['content'][0]['content'][1]['content'][0], 'A block formula in a body.');
+
+        $quote = ['type' => 'blockquote', 'content' => [self::bm('q')]];
+        $this->assertSame([$quote], document::normalise(self::doc($quote))['content']);
+        $list = ['type' => 'bulletList', 'content' => [['type' => 'listItem', 'content' => [self::p('i'), self::bm('l')]]]];
+        $this->assertSame([$list], document::normalise(self::doc($list))['content']);
+        $table = ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+            ['type' => 'tableCell', 'content' => [self::bm('c')]],
+        ]]]];
+        $cell = document::normalise(self::doc($table))['content'][0]['content'][0]['content'][0];
+        $this->assertSame([self::bm('c')], $cell['content'], 'A block formula in a cell.');
+        $this->assert_allowed_attributes(document::normalise(self::doc($callout, $quote, $list, $table)));
+    }
+
+    /**
+     * The render: an inline formula is its escaped TeX between `\(` and `\)` in a `nolink` span, a block one between `\[`
+     * and `\]` in a `nolink` div; markup in the TeX never reaches the page as markup; a formula beside a coloured
+     * highlight leaves the highlight's and the colour's markup as it was; forged tokens in text render no formula.
+     */
+    public function test_math_render(): void {
+        $this->resetAfterTest();
+        $paragraph = ['type' => 'paragraph', 'content' => [self::t('Area '), self::im('\\pi r^2 < 1 & <script>x</script>'),
+            self::t(' here')]];
+        $html = $this->render(self::doc($paragraph));
+        $this->assertStringContainsString(
+            '<p>Area <span class="local-ivblocks-math nolink">\\( \\pi r^2 &lt; 1 &amp; &lt;script&gt;x&lt;/script&gt; \\)</span>'
+                . ' here</p>',
+            $html
+        );
+        $this->assertStringNotContainsString('<script', $html);
+
+        $html = $this->render(self::doc(self::bm("a < b & c\n\\\\ d")));
+        $this->assertStringContainsString(
+            "<div class=\"local-ivblocks-math-block nolink\">\\[ a &lt; b &amp; c\n\\\\ d \\]</div>",
+            $html
+        );
+
+        $marks = [
+            ['type' => 'highlight', 'attrs' => ['color' => '#f8d7da']],
+            ['type' => 'textColor', 'attrs' => ['color' => 'red']],
+        ];
+        $beside = ['type' => 'paragraph', 'content' => [self::im('x'), self::t('red', $marks), self::im('y')]];
+        $this->assertStringContainsString(
+            '<p><span class="local-ivblocks-math nolink">\\( x \\)</span><mark class="local-ivblocks-mark local-ivblocks-mark-red">'
+                . '<span class="local-ivblocks-color local-ivblocks-color-red">red</span></mark>'
+                . '<span class="local-ivblocks-math nolink">\\( y \\)</span></p>',
+            $this->render(self::doc($beside))
+        );
+        $forged = $this->render(self::doc(self::p("a\u{E000}math\u{E001}b\u{E000}/math\u{E001}c")));
+        $this->assertStringNotContainsString('local-ivblocks-math', $forged);
+        $this->assertSame(
+            '<span class="local-ivblocks-math nolink">x</span>',
+            document::clean_inline("\u{E000}math\u{E001}x\u{E000}/math\u{E001}")
+        );
+    }
 }
