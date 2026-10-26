@@ -78,7 +78,7 @@ const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 const strings = {
     label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
-        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider',
+        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
         reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', emoji: 'Emoji', markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
@@ -99,7 +99,8 @@ const strings = {
         exclusive: 'One open', addPanel: 'Add panel', panel: 'Panel', panelOpen: 'Open', panelTitle: 'Panel title',
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
         revealPrompt: 'Prompt', revealBody: 'Answer', flipcard: 'Flip card', flipcardFront: 'Front', flipcardBack: 'Back',
-        flipcardImage: 'Front image', imageUpload: 'Upload', moodleImage: 'Moodle image', embed: 'Video'},
+        flipcardImage: 'Front image', imageUpload: 'Upload', moodleImage: 'Moodle image', embed: 'Video',
+        toc: 'Table of contents', tocEmpty: 'Headings you add (levels 2 to 4) are listed here.'},
     image: {image: 'Image', alt: 'Alt', caption: 'Caption', wide: 'Wide', replace: 'Replace image'},
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
@@ -172,7 +173,10 @@ const caret = (editor) => {
 // 1. The "/" menu's entries and filter.
 const top = {inTitle: false, inBody: false, inCell: false};
 const ids = (items) => items.map((item) => item.id).join(',');
-check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 18);
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 19);
+check('the table of contents follows the divider, with its icon and keywords', ids(commands.slashItems(strings.slash, '', top))
+    .includes('divider,toc,table') && ids(commands.slashItems(strings.slash, 'summary', top)) === 'toc'
+    && ids(commands.slashItems(strings.slash, 'index', top)) === 'toc' && commands.SLASH_ITEMS.find((item) => item.id === 'toc').icon === 'toc');
 check('every entry has an icon and its lang string', commands.slashItems(strings.slash, '', top)
     .every((item) => item.icon && item.label === strings.slash[item.id]));
 check('"/head" finds the headings', ids(commands.slashItems(strings.slash, 'head', top)) === 'heading2,heading3,heading4');
@@ -182,9 +186,11 @@ check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).len
 const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
 check('no container is offered inside a container body', inBody.length === 14
     && !inBody.some((item) => item.kind === 'container'), ids(inBody));
+check('nor the table of contents, which sits at the top level only', !inBody.some((item) => item.id === 'toc'), ids(inBody));
 const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
 check('no container and no table inside a table cell', inCell.length === 13 && !inCell.some((item) => item.id === 'table'),
     ids(inCell));
+check('nor the table of contents in a cell', !inCell.some((item) => item.id === 'toc'), ids(inCell));
 
 // 1b. Ranking, with the pt_br labels from lang/pt_br.
 const ptLang = readFileSync(`${root}lang/pt_br/local_ivblocks.php`, 'utf8');
@@ -225,8 +231,9 @@ editor.commands.insertContent('/tab');
 await tick();
 let listbox = holder.querySelector('[role="listbox"]');
 check('typing "/tab" opens a listbox', listbox !== null);
-check('it lists the table, filtered as typed', listbox && [...listbox.querySelectorAll('[role="option"]')]
-    .map((o) => o.textContent).join() === 'Table', listbox && listbox.textContent);
+check('it lists the table first, filtered as typed (the table of contents matches "tab" too, and comes after it)', listbox
+    && [...listbox.querySelectorAll('[role="option"]')].map((o) => o.textContent).join() === 'Table,Table of contents',
+    listbox && listbox.textContent);
 check('the editor points at the active option', listbox
     && editor.view.dom.getAttribute('aria-activedescendant') === listbox.querySelector('[aria-selected="true"]').id
     && editor.view.dom.getAttribute('aria-controls') === listbox.id);
@@ -819,6 +826,31 @@ check('when it fits again the groups come back', moreWrap.hidden === true
     && bar.querySelector('[aria-label="Superscript"]').hidden === false);
 delete bar.scrollWidth;
 delete bar.clientWidth;
+
+// 13b. "/toc" inserts the table of contents at the top level, from a body too, with the caret on the line after it.
+made = fresh(doc(p('Intro'), p('')));
+({editor} = made);
+editor.commands.focus('end');
+editor.commands.insertContent('/toc');
+await tick();
+key(editor, 'Enter');
+await tick();
+check('"/toc" puts a table of contents in the empty line and a new line under it', outline(editor.getJSON())
+    === 'paragraph(Intro),tableOfContents()' && editor.state.doc.childCount === 3, outline(editor.getJSON()));
+check('its node view is drawn, labelled, with the empty text', holder.querySelector('.local-ivblocks-ed-toc .local-ivblocks-ed-name')
+    .textContent === 'Table of contents' && holder.querySelector('.local-ivblocks-ed-tocempty').textContent.startsWith('Headings you add'));
+check('the caret is on the line after it', editor.state.selection.$from.parent.type.name === 'paragraph'
+    && editor.state.selection.$from.index(0) === 2);
+made = fresh(doc(titled('callout', 'c', [p('in body')]), {type: 'bulletList', content: [{type: 'listItem', content: [p('item')]}]}));
+({editor} = made);
+editor.commands.focus();
+caretIn(editor, 'item', 4);
+editor.commands.insertContent(' /toc');
+await tick();
+key(editor, 'Enter');
+await tick();
+check('from a list item it lands after the list, at the top level', outline(editor.getJSON()).endsWith(
+    'bulletList(listItem(paragraph(item ))),tableOfContents()'), outline(editor.getJSON()));
 
 // 14. Item 4 still opens whole.
 const item4 = JSON.parse(readFileSync(new URL('item4.json', import.meta.url), 'utf8'));

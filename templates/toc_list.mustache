@@ -1,0 +1,36 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_ivblocks/toc_list
+
+    A list of a table of contents' entries: each a link to a heading of the document, with the entries nested
+    under it drawn by this partial calling itself, since an entry's own `entries` are its children. The text is
+    the heading's plain text and is escaped here. Every entry carries every key (haschildren included), because
+    Mustache looks a missing key up in the enclosing entry.
+
+    Example context (json):
+    {
+        "entries": [
+            {"text": "Introduction", "anchor": "ivb-4-h1", "haschildren": true, "entries": [
+                {"text": "Background", "anchor": "ivb-4-h2", "haschildren": false, "entries": [] },
+                {"text": "Aims", "anchor": "ivb-4-h3", "haschildren": false, "entries": [] }
+            ]},
+            {"text": "Method", "anchor": "ivb-4-h4", "haschildren": false, "entries": [] }
+        ]
+    }
+}}
+<ol>{{#entries}}<li><a href="#{{anchor}}">{{text}}</a>{{#haschildren}}{{> local_ivblocks/toc_list }}{{/haschildren}}</li>{{/entries}}</ol>

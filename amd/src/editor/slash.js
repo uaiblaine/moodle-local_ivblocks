@@ -28,7 +28,7 @@
  */
 import {Extension, PluginKey, Suggestion as suggestion} from 'local_ivblocks/libraries/tiptap';
 import {
-    insertBlock, insertNewContainer, newTable, placeOf, slashItems, slashRefusal, turnInto,
+    insertBlock, insertNewContainer, insertToc, newTable, placeOf, slashItems, slashRefusal, turnInto,
 } from 'local_ivblocks/editor/commands';
 import {icon} from 'local_ivblocks/editor/icons';
 
@@ -75,6 +75,9 @@ export const runItem = (editor, item, actions) => {
             break;
         case 'container':
             insertNewContainer(editor, item.id);
+            break;
+        case 'toc':
+            insertToc(editor);
             break;
         case 'emoji':
             actions.pickEmoji();

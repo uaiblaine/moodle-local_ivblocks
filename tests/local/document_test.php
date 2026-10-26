@@ -138,6 +138,37 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * A heading.
+     *
+     * @param int $level Its level.
+     * @param string $text Its text.
+     * @param array $marks The text's marks.
+     * @return array
+     */
+    private static function h(int $level, string $text, array $marks = []): array {
+        return ['type' => 'heading', 'attrs' => ['level' => $level], 'content' => [self::t($text, $marks)]];
+    }
+
+    /**
+     * The table of contents node.
+     *
+     * @return array
+     */
+    private static function toc(): array {
+        return ['type' => 'tableOfContents'];
+    }
+
+    /**
+     * The nav of a rendered document, or '' when it has none.
+     *
+     * @param string $html The rendered page.
+     * @return string
+     */
+    private static function nav(string $html): string {
+        return preg_match('~<nav .*?</nav>~', $html, $match) ? $match[0] : '';
+    }
+
+    /**
      * A test fixture, decoded (an Editor.js one converted).
      *
      * @param string $name The file name under tests/fixtures.
@@ -1324,5 +1355,205 @@ final class document_test extends \advanced_testcase {
         $this->assertSame(1, substr_count($html, 'local-ivblocks-warning-body'));
         $this->assertSame(1, substr_count($html, '<table'));
         $this->assertSame(1, substr_count($html, '<p>cell</p>'));
+    }
+
+    /**
+     * The table of contents is an atom at the top level: the first one is kept, any later one is dropped, with no
+     * attribute, and a document made of it alone is not empty.
+     */
+    public function test_toc_first_is_kept(): void {
+        $second = ['type' => 'tableOfContents', 'attrs' => ['x' => 1]];
+        $doc = document::normalise(self::doc(self::p('a'), self::toc(), self::p('b'), $second));
+        $this->assertSame(['paragraph', 'tableOfContents', 'paragraph'], self::types($doc));
+        $this->assertSame(['type' => 'tableOfContents'], $doc['content'][1]);
+        $this->assertSame(['tableOfContents'], self::types(document::normalise(self::doc(self::toc(), self::toc()))));
+        $this->assertFalse(document::is_empty(document::normalise(self::doc(self::toc()))));
+        $types = self::types(document::normalise(self::doc(self::toc(), self::p('a'), self::toc(), self::toc())));
+        $this->assertSame(document::TOC_MAX, count(array_filter($types, fn(string $type): bool => $type === 'tableOfContents')));
+    }
+
+    /**
+     * A table of contents in an ivBody, a list item, a quote or a table cell is dropped, and what surrounds it is
+     * kept; at the top level it stays.
+     */
+    public function test_toc_stays_at_the_top(): void {
+        $hosts = [
+            fn(array $node): array => self::titled('callout', 'host', [$node, self::p('kept')]),
+            fn(array $node): array => ['type' => 'bulletList', 'content' => [
+                ['type' => 'listItem', 'content' => [self::p('kept'), $node]],
+            ]],
+            fn(array $node): array => ['type' => 'blockquote', 'content' => [$node, self::p('kept')]],
+            fn(array $node): array => ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [$node, self::p('kept')]],
+            ]]]],
+        ];
+        foreach ($hosts as $host) {
+            $doc = document::normalise(self::doc($host(self::toc())));
+            $this->assertSame(0, substr_count(document::encode($doc), 'tableOfContents'), $doc['content'][0]['type']);
+            $this->assertStringContainsString('"kept"', document::encode($doc));
+            // A table of contents that is dropped from a host does not use the document's one.
+            $both = document::normalise(self::doc($host(self::toc()), self::toc()));
+            $this->assertSame(1, substr_count(document::encode($both), 'tableOfContents'));
+        }
+    }
+
+    /**
+     * Normalising twice changes nothing, with several tables of contents at several depths; the table counts as a
+     * block of the document.
+     */
+    public function test_toc_normalise_is_idempotent_and_counts_as_a_block(): void {
+        $doc = self::doc(
+            self::toc(),
+            self::titled('callout', 'c', [self::toc(), self::h(2, 'a')]),
+            self::toc(),
+            self::h(3, 'b')
+        );
+        $once = document::normalise($doc);
+        $this->assertSame($once, document::normalise($once));
+        $this->assertSame($once, document::normalise(document::decode(document::encode($once))));
+        $this->assert_allowed_attributes($once);
+
+        $paragraphs = array_fill(0, document::MAX_BLOCKS + 10, self::p('p'));
+        $full = document::normalise(self::doc(self::toc(), ...$paragraphs));
+        $this->assertCount(document::MAX_BLOCKS, $full['content']);
+        $this->assertSame('tableOfContents', $full['content'][0]['type']);
+        $late = document::normalise(self::doc(...$paragraphs, ...[self::toc()]));
+        $this->assertNotContains('tableOfContents', self::types($late), 'No room is left for it after the cap.');
+    }
+
+    /**
+     * Anchors and links agree: every heading of a document with a table of contents has `ivb-<item>-h<n>`, n counting
+     * all the headings, and each listed one is linked by the same id.
+     */
+    public function test_toc_anchors_and_links_match(): void {
+        $html = $this->render(
+            self::doc(self::h(2, 'One'), self::toc(), self::h(3, 'Two'), self::p('text'), self::h(2, 'Three')),
+            7
+        );
+        $this->assertStringContainsString('<h2 id="ivb-7-h1" class="h4">One</h2>', $html);
+        $this->assertStringContainsString('<h3 id="ivb-7-h2" class="h5">Two</h3>', $html);
+        $this->assertStringContainsString('<h2 id="ivb-7-h3" class="h4">Three</h2>', $html);
+        $this->assertSame(
+            '<nav class="local-ivblocks-toc" aria-labelledby="ivb-7-toc"><p class="local-ivblocks-toc-title" id="ivb-7-toc">'
+                . get_string('toclabel', 'local_ivblocks') . '</p><ol>'
+                . '<li><a href="#ivb-7-h1">One</a><ol><li><a href="#ivb-7-h2">Two</a></li></ol></li>'
+                . '<li><a href="#ivb-7-h3">Three</a></li></ol></nav>',
+            self::nav($html)
+        );
+        preg_match_all('~href="#([^"]+)"~', $html, $links);
+        preg_match_all('~<h[234] id="([^"]+)"~', $html, $ids);
+        $this->assertSame($links[1], $ids[1]);
+    }
+
+    /**
+     * Nesting by level: an H3 under the H2 before it, an H4 under the H3 before it; a heading with no parent of the
+     * level above goes to the deepest open level above it, or to the top.
+     */
+    public function test_toc_nests_by_level(): void {
+        $html = $this->render(self::doc(
+            self::toc(),
+            self::h(3, 'Early'),
+            self::h(2, 'A'),
+            self::h(4, 'Skip'),
+            self::h(3, 'B'),
+            self::h(4, 'C'),
+            self::h(2, 'D')
+        ), 7);
+        $link = fn(int $n, string $text): string => '<a href="#ivb-7-h' . $n . '">' . $text . '</a>';
+        $this->assertStringContainsString(
+            '<ol><li>' . $link(1, 'Early') . '</li>'
+                . '<li>' . $link(2, 'A') . '<ol><li>' . $link(3, 'Skip') . '</li>'
+                . '<li>' . $link(4, 'B') . '<ol><li>' . $link(5, 'C') . '</li></ol></li></ol></li>'
+                . '<li>' . $link(6, 'D') . '</li></ol>',
+            self::nav($html)
+        );
+    }
+
+    /**
+     * A heading in an accordion, a reveal or a flip card is not listed but takes its number, so the next listed one
+     * skips it; a heading in a callout, a quote, a list item or a table cell is listed.
+     */
+    public function test_toc_lists_what_shows_on_load(): void {
+        $html = $this->render(self::doc(
+            self::toc(),
+            self::h(2, 'Top'),
+            ['type' => 'accordion', 'content' => [self::titled('accordionPanel', 'p', [self::h(2, 'InPanel')])]],
+            self::titled('reveal', 'r', [self::h(2, 'InReveal')]),
+            self::titled('flipcard', 'f', [self::h(2, 'InCard')]),
+            self::titled('callout', 'c', [self::h(3, 'InCallout')]),
+            ['type' => 'blockquote', 'content' => [self::h(3, 'InQuote')]],
+            ['type' => 'bulletList', 'content' => [['type' => 'listItem', 'content' => [self::p('i'), self::h(3, 'InItem')]]]],
+            self::h(2, 'Last')
+        ), 5);
+        $nav = self::nav($html);
+        foreach (['InPanel', 'InReveal', 'InCard'] as $hidden) {
+            $this->assertStringNotContainsString($hidden, $nav);
+            $this->assertStringContainsString('>' . $hidden . '</h2>', $html, 'It is still drawn, and numbered.');
+        }
+        // Top 1, InPanel 2, InReveal 3, InCard 4, InCallout 5, InQuote 6, InItem 7, Last 8.
+        $this->assertStringContainsString('<h2 id="ivb-5-h2" class="h4">InPanel</h2>', $html);
+        $this->assertStringContainsString('<h2 id="ivb-5-h4" class="h4">InCard</h2>', $html);
+        foreach ([[1, 'Top'], [5, 'InCallout'], [6, 'InQuote'], [7, 'InItem'], [8, 'Last']] as [$n, $text]) {
+            $this->assertStringContainsString('<a href="#ivb-5-h' . $n . '">' . $text . '</a>', $nav);
+        }
+        $this->assertSame(5, substr_count($nav, '<a '));
+
+        $cell = document::normalise(self::doc(self::toc(), self::table([['x']])));
+        $cell['content'][1]['content'][0]['content'][0]['content'] = [self::p('c'), self::h(4, 'InCell')];
+        $this->assertStringContainsString('<a href="#ivb-5-h1">InCell</a>', self::nav($this->render($cell, 5)));
+    }
+
+    /**
+     * The entry is the heading's plain text, escaped, with no mark: a bold heading with markup in its text.
+     */
+    public function test_toc_entry_text_is_plain_and_escaped(): void {
+        $html = $this->render(self::doc(
+            self::toc(),
+            ['type' => 'heading', 'attrs' => ['level' => 2], 'content' => [
+                self::t('A <b>x</b>', [['type' => 'bold']]),
+                self::t(' & c', [['type' => 'highlight']]),
+            ]]
+        ));
+        $nav = self::nav($html);
+        $this->assertStringContainsString('<strong>', $html, 'The heading itself keeps its marks.');
+        $this->assertStringContainsString('<li><a href="#ivb-7-h1">A &lt;b&gt;x&lt;/b&gt; &amp; c</a></li>', $nav);
+        $this->assertStringNotContainsString('<b>', $nav);
+        $this->assertStringNotContainsString('<strong>', $nav);
+        $this->assertStringNotContainsString('<mark', $nav);
+    }
+
+    /**
+     * A document with no table of contents writes no id on any heading; a table with nothing to list renders no nav.
+     */
+    public function test_toc_absent_or_empty(): void {
+        $plain = $this->render(self::doc(self::h(2, 'One'), self::h(3, 'Two'), self::p('x')));
+        $this->assertStringNotContainsString(' id=', $plain);
+        $this->assertStringContainsString('<h2 class="h4">One</h2>', $plain);
+
+        $empty = $this->render(self::doc(self::toc(), self::p('x')));
+        $this->assertStringNotContainsString('<nav', $empty);
+        $this->assertStringContainsString('<p>x</p>', $empty);
+        $hidden = $this->render(self::doc(
+            self::toc(),
+            self::titled('reveal', 'r', [self::h(2, 'Hidden')])
+        ));
+        $this->assertStringNotContainsString('<nav', $hidden);
+        $this->assertStringContainsString('id="ivb-7-h1"', $hidden);
+        $this->assertSame([], document::export_for_template(document::normalise(self::doc(self::toc())), 1, 7)['nodes']);
+    }
+
+    /**
+     * The same document rendered as two items shares no anchor and no title id, since interactions share a page.
+     */
+    public function test_toc_ids_are_unique_per_item(): void {
+        $doc = self::doc(self::toc(), self::h(2, 'One'), self::h(3, 'Two'));
+        $ids = function (int $itemid) use ($doc): array {
+            preg_match_all('~ id="([^"]+)"~', $this->render($doc, $itemid), $found);
+            return $found[1];
+        };
+        $first = $ids(7);
+        $second = $ids(8);
+        $this->assertCount(3, $first);
+        $this->assertSame([], array_intersect($first, $second));
     }
 }

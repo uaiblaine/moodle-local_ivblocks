@@ -644,6 +644,26 @@
     outline: 0.2rem solid var(--bs-primary, var(--primary, #0f6cbf));
 }
 
+/* The table of contents in the editor (nodes.js tocView): the same list, its entries buttons. */
+.local-ivblocks-editor .local-ivblocks-ed-toc {
+    background-color: var(--local-ivblocks-ed-hover);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-toc ol {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-toc .local-ivblocks-ed-tocentry {
+    padding: 0;
+    text-align: left;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-toc .local-ivblocks-ed-tocempty {
+    margin: 0;
+    color: var(--local-ivblocks-ed-muted);
+}
+
 /* A stored document that did not open (fbmain.js): read-only, and shown as such. */
 .local-ivblocks-editor.local-ivblocks-ed-blocked .local-ivblocks-ed-content {
     opacity: 0.6;
@@ -778,6 +798,42 @@
 .local-ivblocks-editor mark .local-ivblocks-color-grey,
 .local-ivblocks-editor .local-ivblocks-color-grey mark {
     color: var(--bs-secondary-color, #2a2e31);
+}
+
+/* The table of contents (document::TOC_TYPES): a quiet box that follows the theme, its nested lists indented. */
+.local-ivblocks-content .local-ivblocks-toc {
+    max-width: 40rem;
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    color: var(--bs-body-color, #1d2125);
+    background-color: var(--bs-tertiary-bg, var(--light, #f8f9fa));
+    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-content .local-ivblocks-toc .local-ivblocks-toc-title {
+    margin: 0 0 0.5rem;
+    font-weight: 700;
+}
+
+.local-ivblocks-content .local-ivblocks-toc ol {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.local-ivblocks-content .local-ivblocks-toc li {
+    margin: 0.125rem 0;
+}
+
+.local-ivblocks-content .local-ivblocks-toc li > ol {
+    margin-top: 0.125rem;
+}
+
+/* A heading with an anchor stops clear of a fixed navbar (Boost's is 60px high) when a link scrolls to it. */
+.local-ivblocks-content h2[id],
+.local-ivblocks-content h3[id],
+.local-ivblocks-content h4[id] {
+    scroll-margin-top: 5rem;
 }
 
 /* Themes often give blockquote a bar of their own; this rule is more specific, so the quote has one bar. */

@@ -210,6 +210,7 @@ class fbform extends \mod_flexbook\form\base_form {
             'containerBlocks' => document::CONTAINER_MAX_BLOCKS,
             'accordionPanels' => document::ACCORDION_MAX_PANELS,
             'flipcardRun' => document::FLIPCARD_RUN_MAX,
+            'toc' => document::TOC_MAX,
             'listDepth' => document::LIST_MAX_DEPTH,
             'listItems' => document::LIST_MAX_ITEMS,
         ];

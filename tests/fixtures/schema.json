@@ -143,7 +143,7 @@
       "attrs": {}
     },
     "doc": {
-      "content": "(block | container)+",
+      "content": "(block | container | toc)+",
       "attrs": {}
     },
     "ivTitle": {
@@ -212,6 +212,11 @@
           "default": ""
         }
       }
+    },
+    "tableOfContents": {
+      "group": "toc",
+      "atom": true,
+      "attrs": {}
     }
   },
   "marks": {

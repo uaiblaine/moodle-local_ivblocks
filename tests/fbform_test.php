@@ -449,6 +449,7 @@ final class fbform_test extends \advanced_testcase {
                 'containerBlocks' => document::CONTAINER_MAX_BLOCKS,
                 'accordionPanels' => document::ACCORDION_MAX_PANELS,
                 'flipcardRun' => document::FLIPCARD_RUN_MAX,
+                'toc' => document::TOC_MAX,
                 'listDepth' => document::LIST_MAX_DEPTH,
                 'listItems' => document::LIST_MAX_ITEMS,
             ],
@@ -457,9 +458,13 @@ final class fbform_test extends \advanced_testcase {
         );
         $this->assertSame(fbform::editor_limits(), $limits);
         // Every cap the block guard enforces has the text that names it, keyed alike (amd/src/editor/limits.js).
-        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun'], array_keys($config['limits']));
+        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc'], array_keys($config['limits']));
         foreach ($config['limits'] as $cap => $text) {
-            $this->assertStringContainsString((string) $limits[$cap], $text, $cap);
+            $this->assertArrayHasKey($cap, $limits);
+            // The text of the table of contents' cap says "one", not the number.
+            if ($cap !== 'toc') {
+                $this->assertStringContainsString((string) $limits[$cap], $text, $cap);
+            }
         }
     }
 

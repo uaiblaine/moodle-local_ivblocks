@@ -103,7 +103,7 @@ const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 const strings = {
     label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
-        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider',
+        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
         reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
@@ -125,9 +125,10 @@ const strings = {
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
         revealPrompt: 'Prompt', revealBody: 'Answer', flipcard: 'Flip card', flipcardFront: 'Front', flipcardBack: 'Back',
         flipcardImage: 'Front image', front: 'Front', back: 'Back', imageUpload: 'Upload', moodleImage: 'Moodle image',
-        embed: 'Video'},
+        embed: 'Video', toc: 'Table of contents', tocEmpty: 'Headings you add (levels 2 to 4) are listed here.'},
     limits: {maxBlocks: 'At most 500 blocks.', containerBlocks: 'At most 50 blocks in a body.',
-        accordionPanels: 'At most 30 panels.', flipcardRun: 'At most 24 cards in a grid.'},
+        accordionPanels: 'At most 30 panels.', flipcardRun: 'At most 24 cards in a grid.',
+        toc: 'A document holds one table of contents.'},
     image: {image: 'Image', alt: 'Alt', caption: 'Caption', wide: 'Wide', replace: 'Replace image', pending: 'No file yet.'},
     markdown: {title: 'Import Markdown', text: 'Markdown text', placeholder: 'Type here', file: 'Open a file',
         convert: 'Convert to blocks', cancel: 'Cancel', empty: 'Nothing to import.', fileError: 'Unreadable.',
@@ -156,7 +157,7 @@ document.getElementById('modal').addEventListener('keydown', (e) => {
     }
 });
 // The server's caps as fbform::editor_limits() passes them.
-const LIMITS = {tableRows: 50, tableColumns: 12, maxBlocks: 500, containerBlocks: 50, accordionPanels: 30, flipcardRun: 24,
+const LIMITS = {tableRows: 50, tableColumns: 12, maxBlocks: 500, containerBlocks: 50, accordionPanels: 30, flipcardRun: 24, toc: 1,
     listDepth: 3, listItems: 200};
 let toasts = [];
 const fresh = (content, extra = {}) => {
@@ -721,6 +722,34 @@ check('fit: content within every cap is unchanged', !fit.fitContent([p('a'), dee
     await settle(made);
     check('an empty paragraph is replaced by the pasted heading', made.editor.getJSON().content[0].type === 'heading',
         made.editor.getJSON().content.map((n) => n.type));
+}
+
+// 9. A paste carrying a second table of contents keeps one (PLAN-v4, D4): the others are left out, and the limits text says so.
+{
+    const tocs = (ed) => JSON.stringify(ed.getJSON()).split('tableOfContents').length - 1;
+    const html = '<p>before</p><div data-iv-toc></div><p>after</p>';
+    let made = fresh(doc(p('one'), {type: 'tableOfContents'}, p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': html});
+    await settle(made);
+    check('a table of contents pasted into a document that has one is left out, the rest goes in', tocs(made.editor) === 1
+        && made.editor.getText().includes('before') && made.editor.getText().includes('after'), made.editor.getText());
+    check('…and the limits text tells the author', toasts.includes('A document holds one table of contents.'), toasts);
+    made = fresh(doc(p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': '<div data-iv-toc></div><p>mid</p><div data-iv-toc></div>'});
+    await settle(made);
+    check('two in one paste keep the first', tocs(made.editor) === 1 && made.editor.getText().includes('mid'), made.editor.getJSON());
+    made = fresh(doc(p('')));
+    caretIn(made.editor, '', 0);
+    pasteEvent(made.editor, {'text/html': '<div data-iv-toc></div>'});
+    await settle(made);
+    check('one into a document with none goes in', tocs(made.editor) === 1, made.editor.getJSON());
+    check('fitContent leaves the first and counts the rest', (() => {
+        const result = fit.fitContent([{type: 'tableOfContents'}, p('a'), {type: 'tableOfContents'}], {...LIMITS, toc: 1,
+            containerBlocks: 50, listDepth: 3, listItems: 200, tableRows: 50, tableColumns: 12});
+        return result.tocsDropped === 1 && result.nodes.length === 2;
+    })());
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

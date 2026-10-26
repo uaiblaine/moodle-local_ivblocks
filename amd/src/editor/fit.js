@@ -28,6 +28,10 @@
  *   (limits.js) lets in where the caret is; the rest is left out and counted, so the document never goes past a
  *   cap and what is already in it never changes for the paste.
  *
+ * A table of contents is held to caps.toc as a whole document is: the content keeps as many as the document has
+ * room for (none when it holds one already) and drops the others, wherever they sit, which the caller reports with
+ * the limits note of the `toc` cap (tocsDropped).
+ *
  * The content is ProseMirror JSON in fitContent(), so the same rules serve the Office paste, the Markdown paste
  * and import, and any other paste.
  *
@@ -269,18 +273,41 @@ const fitNode = (node, caps, notices, lists) => {
 };
 
 /**
+ * Nodes without the tables of contents past a number, in document order.
+ *
+ * @param {Object[]} nodes The nodes.
+ * @param {Object} room {left: how many more tables of contents may stay, dropped: how many were taken out}; both
+ *     are updated.
+ * @returns {Object[]}
+ */
+const withoutTocs = (nodes, room) => nodes.flatMap((node) => {
+    if (node && node.type === 'tableOfContents') {
+        if (room.left > 0) {
+            room.left--;
+            return [node];
+        }
+        room.dropped++;
+        return [];
+    }
+    return node && Array.isArray(node.content) ? [{...node, content: withoutTocs(node.content, room)}] : [node];
+});
+
+/**
  * Content brought within the caps that apply inside its blocks.
  *
  * @param {Object[]|null} nodes The content's top-level blocks, as JSON (a Fragment's toJSON()).
  * @param {Object} caps limits.js capsOf(), with listDepth and listItems.
  * @param {number} lists How many lists enclose the place it goes to.
- * @returns {Object} {nodes, notices (newNotices()), changed: whether anything was changed}.
+ * @param {number} tocs How many tables of contents the document holds already.
+ * @returns {Object} {nodes, notices (newNotices()), changed: whether anything was changed, tocsDropped: the
+ *     tables of contents left out}.
  */
-export const fitContent = (nodes, caps, lists = 0) => {
+export const fitContent = (nodes, caps, lists = 0, tocs = 0) => {
     const notices = newNotices();
     const before = Array.isArray(nodes) ? nodes : [];
-    const after = before.flatMap((node) => fitNode(node, caps, notices, lists));
-    return {nodes: after, notices, changed: JSON.stringify(after) !== JSON.stringify(before)};
+    const room = {left: Math.max(0, caps.toc - tocs), dropped: 0};
+    const after = withoutTocs(before.flatMap((node) => fitNode(node, caps, notices, lists)), room);
+    return {nodes: after, notices, changed: JSON.stringify(after) !== JSON.stringify(before), tocsDropped: room.dropped};
 };
 
 /**

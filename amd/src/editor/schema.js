@@ -130,16 +130,17 @@ const TextColor = Mark.create({
 });
 
 /**
- * The document: blocks, and the containers that sit at its top level only. A container holds an ivBody,
- * an ivBody holds blocks, and no block is a container, so the nesting is one level deep by construction
- * (PLAN-v3, D2; the server's document::CONTAINER_TYPES).
+ * The document: blocks, and the containers and the table of contents that sit at its top level only. A container
+ * holds an ivBody, an ivBody holds blocks, and no block is a container, so the nesting is one level deep by
+ * construction (PLAN-v3, D2; the server's document::CONTAINER_TYPES). The table of contents is in a group of its
+ * own, `toc`, so no body, item or cell can hold it (PLAN-v4, D4; document::TOC_TYPES).
  *
  * @type {object}
  */
 const IvDoc = Node.create({
     name: 'doc',
     topNode: true,
-    content: '(block | container)+',
+    content: '(block | container | toc)+',
 });
 
 /**
@@ -152,7 +153,10 @@ const IvDoc = Node.create({
  * - ivBody: a container's blocks;
  * - callout, accordion (exclusive) of accordionPanel (open), reveal (label), flipcard (with an optional
  *   front image): the containers;
- * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render.
+ * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render;
+ * - tableOfContents: an atom with no attributes and no content, at the document's top level, at most one (the
+ *   limits guard holds the number). It renders as an empty marker: the server lists the document's headings at
+ *   render, and the node view draws the same list while editing.
  *
  * @returns {Array} Tiptap node extensions.
  */
@@ -180,6 +184,10 @@ const ownNodes = () => [
             caption: dataAttribute('caption', '', text),
         }),
         ...marked('data-iv-embed')}),
+    // No content hole: an atom has no content, which marked() would give it.
+    Node.create({name: 'tableOfContents', group: 'toc', atom: true, selectable: true, draggable: true,
+        parseHTML: () => [{tag: 'div[data-iv-toc]'}],
+        renderHTML: () => ['div', {'data-iv-toc': ''}]}),
 ];
 
 /**

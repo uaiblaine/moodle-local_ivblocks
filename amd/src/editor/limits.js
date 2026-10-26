@@ -24,7 +24,8 @@
  * - accordionPanels: panels in one accordion (document::ACCORDION_MAX_PANELS);
  * - flipcardRun: consecutive flip cards, which the learner page draws as one grid (document::FLIPCARD_RUN_MAX).
  *   Two cards side by side are one run whatever the order they came in, so a full run takes no more cards; a
- *   block between two cards starts a new one.
+ *   block between two cards starts a new one;
+ * - toc: tables of contents in the document (document::TOC_MAX).
  *
  * One ProseMirror filterTransaction holds every path that changes the document: typing, paste, drop, a drag of a
  * block, the menus, undo and redo, and Tiptap's own commands. A transaction is refused, whole, when it takes the
@@ -39,7 +40,7 @@
 import {Extension, Plugin, PluginKey} from 'local_ivblocks/libraries/tiptap';
 
 /** @type {string[]} The cap names, most specific first: the order a refusal is reported in. */
-export const CAPS = ['flipcardRun', 'accordionPanels', 'containerBlocks', 'maxBlocks'];
+export const CAPS = ['toc', 'flipcardRun', 'accordionPanels', 'containerBlocks', 'maxBlocks'];
 
 /** @type {string[]} Nodes whose children count as blocks of the document (document::blocks(), $counted). */
 const COUNTED = ['doc', 'ivBody', 'blockquote'];
@@ -59,12 +60,29 @@ export const limitsKey = new PluginKey('ivLimits');
  */
 export const capsOf = (given) => {
     const caps = {};
-    ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'tableRows', 'tableColumns', 'listDepth', 'listItems']
+    ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'tableRows', 'tableColumns', 'listDepth',
+        'listItems']
         .forEach((name) => {
             const value = given ? Number(given[name]) : NaN;
             caps[name] = Number.isInteger(value) && value > 0 ? value : Infinity;
         });
     return caps;
+};
+
+/**
+ * How many nodes of a type a document holds, at any depth.
+ *
+ * @param {Object} doc The document.
+ * @param {string} name The node type's name.
+ * @returns {number}
+ */
+export const countOf = (doc, name) => {
+    let found = 0;
+    doc.descendants((node) => {
+        found += node.type.name === name ? 1 : 0;
+        return !node.isTextblock;
+    });
+    return found;
 };
 
 /**
@@ -77,8 +95,9 @@ export const capsOf = (given) => {
  * @returns {Object} Cap name => blocks past it (0 within it).
  */
 export const excess = (doc, caps) => {
-    const over = {flipcardRun: 0, accordionPanels: 0, containerBlocks: 0, maxBlocks: 0};
+    const over = {toc: 0, flipcardRun: 0, accordionPanels: 0, containerBlocks: 0, maxBlocks: 0};
     let blocks = 0;
+    let tocs = 0;
     const visit = (node) => {
         const name = node.type.name;
         if (COUNTED.includes(name)) {
@@ -92,6 +111,7 @@ export const excess = (doc, caps) => {
         }
         let run = 0;
         node.forEach((child) => {
+            tocs += child.type.name === 'tableOfContents' ? 1 : 0;
             run = child.type.name === 'flipcard' ? run + 1 : 0;
             if (run > caps.flipcardRun) {
                 over.flipcardRun++;
@@ -103,6 +123,7 @@ export const excess = (doc, caps) => {
     };
     visit(doc);
     over.maxBlocks = Math.max(0, blocks - caps.maxBlocks);
+    over.toc = Math.max(0, tocs - caps.toc);
     return over;
 };
 

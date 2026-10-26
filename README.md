@@ -34,6 +34,9 @@ Blocks
 - **Reveal**: a question and a button that shows a hidden answer.
 - **Flip card**: a front of text, an image or both (the image's alternative text is the front text, or a
   field of its own when there is none) and a back; consecutive cards form a grid (up to 24).
+- **Table of contents** ("Table of contents" in the "/" menu): one per document, at the top level. It lists the
+  level 2 to 4 headings that show on load as nested links, built from the document when it is shown, so nothing
+  about the headings is stored. Headings inside an accordion, a reveal or a flip card are left out of it.
 
 The callout, an accordion panel, a reveal's answer and a flip card's back each hold blocks of their own
 (text, lists, images, tables, videos), up to 50, though not another accordion, reveal or flip card. A

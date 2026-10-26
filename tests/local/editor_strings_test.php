@@ -57,6 +57,22 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The table of contents has its strings: the "/" menu entry and the node's label share one text, the empty state
+     * and the limit have their own, and the learner's title is a string of the plugin.
+     */
+    public function test_table_of_contents_strings(): void {
+        $config = editor_strings::tool_config();
+        $this->assertSame(get_string('ed_tooltoc', 'local_ivblocks'), $config['slash']['toc']);
+        $this->assertSame(get_string('ed_tooltoc', 'local_ivblocks'), $config['nodes']['toc']);
+        $this->assertSame(get_string('ed_tocempty', 'local_ivblocks'), $config['nodes']['tocEmpty']);
+        $this->assertSame(get_string('ed_limittoc', 'local_ivblocks'), $config['limits']['toc']);
+        foreach (['ed_tooltoc', 'ed_tocempty', 'ed_limittoc', 'toclabel'] as $id) {
+            $this->assertTrue(get_string_manager()->string_exists($id, 'local_ivblocks'), $id);
+        }
+        $this->assertSame(1, document::TOC_MAX, 'The limit text says "one".');
+    }
+
+    /**
      * The config has a section per part of the editor (the keys amd/src/editor/ reads) and every text is set.
      */
     public function test_tool_config_shape(): void {
@@ -69,7 +85,7 @@ final class editor_strings_test extends \advanced_testcase {
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout', 'emoji', 'markdown',
+            'toc', 'table', 'image', 'moodleImage', 'embed', 'accordion', 'reveal', 'flipcard', 'callout', 'emoji', 'markdown',
         ], array_keys($config['slash']));
         $this->assertSame([
             'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'textColor', 'textColorNone',
@@ -86,7 +102,7 @@ final class editor_strings_test extends \advanced_testcase {
             'merge', 'split', 'delete', 'maxRows', 'maxColumns',
         ], array_keys($config['table']));
         // The keys are the cap names of fbform::editor_limits(), which amd/src/editor/limits.js reads.
-        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun'], array_keys($config['limits']));
+        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc'], array_keys($config['limits']));
         $this->assertSame(['label', 'undo', 'redo', 'emoji', 'markdown'], array_keys($config['full']));
         $this->assertSame(['grid', 'help'], array_keys($config['emoji']));
         $this->assertSame(get_string('ed_toolemoji', 'local_ivblocks'), $config['slash']['emoji']);
@@ -95,7 +111,8 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame([
             'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
             'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
-            'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed',
+            'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed', 'toc',
+            'tocEmpty',
         ], array_keys($config['nodes']));
         $this->assertSame(['image', 'alt', 'caption', 'wide', 'replace', 'pending'], array_keys($config['image']));
         $this->assertSame(
@@ -138,6 +155,7 @@ final class editor_strings_test extends \advanced_testcase {
             $config['limits']['flipcardRun']
         );
         $this->assertStringContainsString((string) document::FLIPCARD_RUN_MAX, $config['limits']['flipcardRun']);
+        $this->assertSame(get_string('ed_limittoc', 'local_ivblocks'), $config['limits']['toc']);
         // A note's number is written by the editor where the text says {count}; the caps are the server's.
         foreach (['imagesSkipped', 'imagesPending', 'blocksDropped', 'columnsDropped'] as $key) {
             $this->assertStringContainsString(editor_strings::COUNT, $config['paste'][$key], $key);

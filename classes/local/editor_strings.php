@@ -84,6 +84,7 @@ class editor_strings {
                 'orderedList' => self::str('ed_toolorderedlist'),
                 'quote' => self::str('ed_toolquote'),
                 'divider' => self::str('ed_tooldelimiter'),
+                'toc' => self::str('ed_tooltoc'),
                 'table' => self::str('ed_tooltable'),
                 'image' => self::str('ed_toolimage'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
@@ -161,6 +162,7 @@ class editor_strings {
                 'containerBlocks' => get_string('ed_limitcontainer', 'local_ivblocks', document::CONTAINER_MAX_BLOCKS),
                 'accordionPanels' => get_string('ed_limitpanels', 'local_ivblocks', document::ACCORDION_MAX_PANELS),
                 'flipcardRun' => get_string('ed_limitflipcards', 'local_ivblocks', document::FLIPCARD_RUN_MAX),
+                'toc' => self::str('ed_limittoc'),
             ],
             'full' => [
                 'label' => self::str('ed_fulltoolbar'),
@@ -195,6 +197,8 @@ class editor_strings {
                 'imageUpload' => self::str('ed_imageupload'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
                 'embed' => self::str('ed_toolembed'),
+                'toc' => self::str('ed_tooltoc'),
+                'tocEmpty' => self::str('ed_tocempty'),
             ],
             'image' => [
                 'image' => self::str('ed_toolimage'),

@@ -28,7 +28,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import {Extension, Fragment, NodeSelection, Slice, TextSelection} from 'local_ivblocks/libraries/tiptap';
-import {NEW_CONTAINERS, bodyAfterTitle, containerTransaction} from 'local_ivblocks/editor/nodes';
+import {NEW_CONTAINERS, bodyAfterTitle, containerTransaction, tocTransaction} from 'local_ivblocks/editor/nodes';
 import {refusalOf} from 'local_ivblocks/editor/limits';
 
 /** @type {string[]} The kinds of "turn into", in the order the menus list them. */
@@ -50,6 +50,7 @@ export const SLASH_ITEMS = [
     {id: 'orderedList', icon: 'orderedList', keys: 'ol numbered ordered list', kind: 'turn'},
     {id: 'quote', icon: 'quote', keys: 'blockquote quote', kind: 'turn'},
     {id: 'divider', icon: 'divider', keys: 'hr divider rule line separator', kind: 'divider'},
+    {id: 'toc', icon: 'toc', keys: 'toc contents summary index', kind: 'toc'},
     {id: 'table', icon: 'table', keys: 'table grid', kind: 'table'},
     {id: 'image', icon: 'image', keys: 'image picture photo upload', kind: 'image'},
     {id: 'moodleImage', icon: 'moodleImage', keys: 'image picture moodle files repository', kind: 'image'},
@@ -137,11 +138,12 @@ const matchRank = (item, words) => {
 /**
  * The "/" menu's entries that fit a place, filtered by what the author typed after the "/", and ranked: names
  * that start with it, then names with a word that starts with it, then any other match (keywords count like
- * names; accents and case do not matter); the menu's order within each group.
+ * names; accents and case do not matter); within each group of a typed query the shorter name first, so "/table"
+ * picks "Table" before "Table of contents", then the menu's order (all of it, for an empty query).
  *
- * A container (accordion, reveal, flip card, callout) sits at the top level only. From inside a container's body
- * or a table cell it would land outside the block the author is writing in, so it is not offered there; and a
- * table is not offered inside a table.
+ * A container (accordion, reveal, flip card, callout) and the table of contents sit at the top level only. From
+ * inside a container's body or a table cell they would land outside the block the author is writing in, so they are
+ * not offered there; and a table is not offered inside a table.
  *
  * @param {Object} strings The tool config's `slash` section: id => name.
  * @param {string} query What follows the "/".
@@ -151,12 +153,12 @@ const matchRank = (item, words) => {
 export const slashItems = (strings, query, place) => {
     const words = fold(query).split(/\s+/).filter((word) => word !== '');
     return SLASH_ITEMS
-        .filter((item) => !(item.kind === 'container' && (place.inBody || place.inCell)))
+        .filter((item) => !(['container', 'toc'].includes(item.kind) && (place.inBody || place.inCell)))
         .filter((item) => !(item.kind === 'table' && place.inCell))
         .map((item) => ({...item, label: strings[item.id] || item.id}))
         .map((item, order) => ({item, order, rank: matchRank(item, words)}))
         .filter((found) => found.rank !== null)
-        .sort((a, b) => (a.rank - b.rank) || (a.order - b.order))
+        .sort((a, b) => (a.rank - b.rank) || (words.length ? a.item.label.length - b.item.label.length : 0) || (a.order - b.order))
         .map((found) => found.item);
 };
 
@@ -462,6 +464,17 @@ export const insertNewContainer = (editor, type) => {
 };
 
 /**
+ * Insert the table of contents from a menu, at the top level (nodes.js tocTransaction()). A second one is refused
+ * by the caps' guard, which tells the author.
+ *
+ * @param {Object} editor The editor.
+ */
+export const insertToc = (editor) => {
+    editor.view.dispatch(tocTransaction(editor.state));
+    editor.view.focus();
+};
+
+/**
  * The cap a "/" menu entry would go past where the caret is, or null when it fits.
  *
  * A dry run of the entry's own insert, on the document without the "/query" the menu deletes first, so an entry
@@ -498,6 +511,10 @@ export const slashRefusal = (editor, item, range = null) => {
             break;
         case 'container':
             tr = containerTransaction(state, NEW_CONTAINERS[item.id]());
+            break;
+        case 'toc':
+            // A second table of contents is refused by the guard's `toc` cap, named by the limits string.
+            tr = tocTransaction(state);
             break;
         case 'emoji':
             // The picker inserts text, which no cap counts.
