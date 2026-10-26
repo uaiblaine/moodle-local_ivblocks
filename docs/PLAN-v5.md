@@ -4,8 +4,8 @@ v5 brings to the block editor the cards of Koenig, the editor of the Ghost CMS, 
 material. Each is rebuilt as a node of our own on the Tiptap bundle we already ship, not by adopting Koenig.
 
 It was written on 2026-10-26, on top of 0.5.0 (`docs/PLAN-v4.md`; release PR #12, open when this was
-written). Nothing is implemented. The owner accepted the proposals the same day (at the end); questions 6 and 8
-had no single proposal and stay open until S4 and S6.
+written). Nothing is implemented. The owner accepted the proposals the same day (at the end), and answered
+questions 6 and 8 in a second round.
 
 The rules of v1 to v4 hold:
 - **Never trust the editor's JSON:** normalise on save, and clean or escape again on render.
@@ -221,13 +221,16 @@ The owner accepted the proposals as written:
 4. **Gallery:** 9 images at most, rows of up to three, and a plain link to the full image (no lightbox, no
    script on the learner's page).
 5. **File card types:** documents (PDF, Office, OpenDocument, plain text, CSV, ZIP).
-6. **Video:** no single proposal was written. Open: a size cap below `maxbytes`, and WebVTT captions. To be
-   decided before S4.
+6. **Video** (second round, the proposal as put in chat):
+   - **Size cap:** the plugin's own `VIDEO_MAX_BYTES`, 100 MB, below the site's `maxbytes` and passed in
+     `data-limits`, because a large video weighs on every course backup.
+   - **Captions:** yes, WebVTT tracks (`.vtt`), one or more per video, each a file of the item's area with
+     its language and label, rendered as `<track kind="subtitles">`. Captions are accessibility.
 7. **Bookmark:** the thumbnail is stored as a copy in the item's area, and the service is limited to 30
    previews a minute per user.
-8. **Embed providers:** the plan named examples, not a list. Open: the providers beyond YouTube and Vimeo
-   (SoundCloud, Spotify, published Google Slides and Docs, H5P.com, GeoGebra were named). To be decided
-   before S6.
+8. **Embed providers** (second round, the proposal as put in chat):
+   - **First:** published Google Slides and Docs, H5P.com and GeoGebra, the most useful in a lesson.
+   - **Later, if the owner asks:** SoundCloud and Spotify.
 9. **Widths:** regular and wide only.
 10. **Releases:** 0.6.0 without the bookmark, 0.7.0 with it, after its security review.
 11. **Code block:** still out.
