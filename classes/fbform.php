@@ -20,11 +20,13 @@ use local_ivblocks\local\document;
 use local_ivblocks\local\editor_strings;
 
 /**
- * The flexbook edit form of the Editor.js content type.
+ * The flexbook edit form of the block editor content type.
  *
  * The editor itself is mounted by local_ivblocks/fbmain into the holder this form prints. The
- * document travels in the hidden "content" field, which the JavaScript fills from editor.save() when
- * the save button is pressed, and the images in the user draft area named by "blocksdraftitemid".
+ * document travels in the hidden "content" field, which the JavaScript fills when the save button is
+ * pressed, and the images in the user draft area named by "blocksdraftitemid". The editor posts a ProseMirror
+ * document; an Editor.js one (a client of the Editor.js line still open in a browser) is converted by
+ * document::decode(), and the row stores the first shape either way.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -35,9 +37,10 @@ class fbform extends \mod_flexbook\form\base_form {
      * Prepare the draft area from the stored document.
      *
      * The document is read from the row, not from the "content" argument the editor's JavaScript
-     * posts: that is the client's copy of the item list and decides nothing. It is normalised before the
-     * editor sees it, since a row can be written without this form (mod_flexbook's create_interaction and
-     * quick_edit services store `content` as sent) and the editor puts every field back with innerHTML.
+     * posts: that is the client's copy of the item list and decides nothing. A row in the Editor.js shape is
+     * converted (document::decode()), and the result normalised before the editor sees it, since a row can
+     * be written without this form (mod_flexbook's create_interaction and quick_edit services store
+     * `content` as sent).
      *
      * @return void
      */
@@ -117,12 +120,12 @@ class fbform extends \mod_flexbook\form\base_form {
             $submitted
         );
         $document = document::normalise(
-            document::decode($rewritten) ?? ['blocks' => []],
+            document::decode($rewritten) ?? ['type' => 'doc', 'content' => []],
             (int) $fromform->contextid,
             (int) $fromform->id
         );
-        if (!$document['blocks']) {
-            // Validation saw blocks, but none survived (an image whose file never reached the area, or blocks
+        if (document::is_empty($document)) {
+            // Validation saw content, but none survived (an image whose file never reached the area, or blocks
             // with nothing to show): roll the row back and tell the author, rather than keep an empty document.
             $transaction->rollback(new \moodle_exception('nokeptblocks', 'local_ivblocks'));
         }
@@ -156,12 +159,7 @@ class fbform extends \mod_flexbook\form\base_form {
             'static',
             'blocksholder',
             get_string('content', 'local_ivblocks'),
-            $OUTPUT->render_from_template('local_ivblocks/editor', [
-                'messages' => json_encode(editor_strings::messages(), JSON_UNESCAPED_UNICODE),
-                'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
-                'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
-                'imagetypes' => json_encode(array_keys(document::image_types())),
-            ])
+            $OUTPUT->render_from_template('local_ivblocks/editor', $this->editor_context())
         );
 
         $this->completion_tracking_field('none', [
@@ -181,7 +179,44 @@ class fbform extends \mod_flexbook\form\base_form {
     }
 
     /**
-     * The options of core's file picker for the "Image from Moodle files" tool.
+     * The context of the editor's holder (templates/editor.mustache): what local_ivblocks/fbmain needs besides the
+     * document, which travels in the hidden "content" field.
+     *
+     * @return array toolconfig (every text of the editor, and the highlight colours), filepicker (core's file
+     *     picker options), imagetypes (the image mimetypes this site can store) and limits (the caps the editor
+     *     enforces so the author learns of them, which normalise() applies again), each as JSON.
+     */
+    protected function editor_context(): array {
+        return [
+            'toolconfig' => json_encode(editor_strings::tool_config(), JSON_UNESCAPED_UNICODE),
+            'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
+            'imagetypes' => json_encode(array_keys(document::image_types())),
+            'limits' => json_encode(self::editor_limits()),
+        ];
+    }
+
+    /**
+     * The caps of document::normalise() that the editor enforces before a save would cut there: the table toolbar
+     * (amd/src/editor/tablebar.js), the block caps' guard (amd/src/editor/limits.js), which reads each name, and the
+     * shaping of pasted and imported content (amd/src/editor/fit.js).
+     *
+     * @return array Cap name => the server's constant.
+     */
+    public static function editor_limits(): array {
+        return [
+            'tableRows' => document::TABLE_MAX_ROWS,
+            'tableColumns' => document::TABLE_MAX_COLS,
+            'maxBlocks' => document::MAX_BLOCKS,
+            'containerBlocks' => document::CONTAINER_MAX_BLOCKS,
+            'accordionPanels' => document::ACCORDION_MAX_PANELS,
+            'flipcardRun' => document::FLIPCARD_RUN_MAX,
+            'listDepth' => document::LIST_MAX_DEPTH,
+            'listItems' => document::LIST_MAX_ITEMS,
+        ];
+    }
+
+    /**
+     * The options of core's file picker for "Image from Moodle files".
      *
      * The same call lib/form/editor.php makes for Tiny's image dialogue: every repository the site
      * enables, offered only the image types the image block accepts (document::image_types(), so no SVG,
@@ -215,7 +250,7 @@ class fbform extends \mod_flexbook\form\base_form {
     }
 
     /**
-     * Refuse a document with no blocks.
+     * Refuse a document with no content.
      *
      * @param array $data Submitted data.
      * @param array $files Submitted files.
@@ -224,8 +259,9 @@ class fbform extends \mod_flexbook\form\base_form {
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
         $document = document::decode($data['content'] ?? '');
-        // Only the shape is checked here: the images still carry draft URLs until the save rewrites them.
-        if ($document === null || empty($document['blocks'])) {
+        // Only the shape is checked here: the images still carry draft URLs until the save rewrites them, so
+        // normalise() would drop them.
+        if ($document === null || empty($document['content'])) {
             $errors['blocksholder'] = get_string('emptydocument', 'local_ivblocks');
         }
         return $errors;

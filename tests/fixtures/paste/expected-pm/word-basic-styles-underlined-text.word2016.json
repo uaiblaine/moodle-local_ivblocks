@@ -1,0 +1,30 @@
+{
+  "fixture": "word-basic-styles-underlined-text.word2016",
+  "path": "word/basic-styles-underlined-text.word2016.html",
+  "source": "word",
+  "html": "<p><u>Whole text underlined</u></p>",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "marks": [
+              {
+                "type": "underline"
+              }
+            ],
+            "text": "Whole text underlined"
+          }
+        ]
+      }
+    ]
+  },
+  "note": "",
+  "uploads": []
+}

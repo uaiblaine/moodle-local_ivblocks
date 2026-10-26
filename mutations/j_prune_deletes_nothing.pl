@@ -1,5 +1,5 @@
 # Literal replacement: q!! interpolates nothing, so the PHP variables stay as written.
-my $from = q!                $file->delete();
+my $from = q!            $file->delete();
 !;
 my $to = q!!;
 my $i = index($_, $from);

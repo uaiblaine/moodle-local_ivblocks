@@ -1,0 +1,95 @@
+{
+  "fixture": "word-image-online-offline.word2016",
+  "path": "word/image-online-offline.word2016.html",
+  "source": "word",
+  "html": "<p>Kitty from internet:</p><img src=\"local-ivblocks-paste:0\"><p>My drawing:</p><img src=\"local-ivblocks-paste:1\"><p>hehehehe :D</p><img src=\"local-ivblocks-paste:2\">",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Kitty from internet:"
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "http://x/draftfile.php/5/user/draft/1/image-1.jpg",
+          "alt": null,
+          "title": null,
+          "width": null,
+          "height": null,
+          "caption": "",
+          "wide": false
+        }
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "My drawing:"
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "http://x/draftfile.php/5/user/draft/1/image-2.png",
+          "alt": null,
+          "title": null,
+          "width": null,
+          "height": null,
+          "caption": "",
+          "wide": false
+        }
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "hehehehe :D"
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "http://x/draftfile.php/5/user/draft/1/image-3.png",
+          "alt": null,
+          "title": null,
+          "width": null,
+          "height": null,
+          "caption": "",
+          "wide": false
+        }
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        }
+      }
+    ]
+  },
+  "note": "",
+  "uploads": [
+    "image-1.jpg image/jpeg 9415",
+    "image-2.png image/png 322",
+    "image-3.png image/png 424"
+  ]
+}

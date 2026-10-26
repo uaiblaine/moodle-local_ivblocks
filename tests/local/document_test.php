@@ -17,11 +17,11 @@
 namespace local_ivblocks\local;
 
 /**
- * Tests for the Editor.js document model: what normalise() keeps, what the learner render prints,
- * and which files a save prunes.
+ * Tests for the ProseMirror document model: what normalise() keeps within its caps, which files a save
+ * keeps and prunes, and what the learner render prints.
  *
- * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
- * stays in this docblock.
+ * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage and
+ * the data provider stay in docblocks.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -32,39 +32,142 @@ final class document_test extends \advanced_testcase {
     /**
      * A document holding the given blocks.
      *
-     * @param array $blocks Blocks as [type, data].
+     * @param array ...$blocks The blocks.
      * @return array
      */
-    private function doc(array $blocks): array {
-        return [
-            'time' => 1,
-            'version' => '2.31.7',
-            'blocks' => array_map(fn(array $b): array => ['id' => 'b' . $b[0], 'type' => $b[0], 'data' => $b[1]], $blocks),
-        ];
+    private static function doc(array ...$blocks): array {
+        return ['type' => 'doc', 'content' => $blocks];
     }
 
     /**
-     * The one block normalise() keeps from a single-block document, or null when it drops it.
+     * A paragraph of one text node.
      *
-     * @param string $type The block type.
-     * @param array $data The block data.
-     * @return array|null The stored data.
+     * @param string $text The text.
+     * @param array $marks The text's marks.
+     * @param array|null $attrs The paragraph's attributes.
+     * @return array
      */
-    private function one(string $type, array $data): ?array {
-        $blocks = document::normalise($this->doc([[$type, $data]]))['blocks'];
-        return $blocks ? $blocks[0]['data'] : null;
+    private static function p(string $text, array $marks = [], ?array $attrs = null): array {
+        $node = ['type' => 'paragraph', 'content' => [self::t($text, $marks)]];
+        if ($attrs !== null) {
+            $node['attrs'] = $attrs;
+        }
+        return $node;
     }
 
     /**
-     * Render a document through the learner template.
+     * A text node.
+     *
+     * @param string $text The text.
+     * @param array $marks Its marks.
+     * @return array
+     */
+    private static function t(string $text, array $marks = []): array {
+        return $marks ? ['type' => 'text', 'text' => $text, 'marks' => $marks] : ['type' => 'text', 'text' => $text];
+    }
+
+    /**
+     * A container node: a title, then a body of blocks.
+     *
+     * @param string $type callout, accordionPanel, reveal or flipcard.
+     * @param string $title The title text.
+     * @param array $blocks The body's blocks.
+     * @param array|null $attrs The node's attributes.
+     * @return array
+     */
+    private static function titled(string $type, string $title, array $blocks, ?array $attrs = null): array {
+        $node = ['type' => $type, 'content' => [
+            ['type' => 'ivTitle', 'content' => $title === '' ? [] : [self::t($title)]],
+            ['type' => 'ivBody', 'content' => $blocks],
+        ]];
+        if ($attrs !== null) {
+            $node['attrs'] = $attrs;
+        }
+        return $node;
+    }
+
+    /**
+     * An image node.
+     *
+     * @param string $src Its src.
+     * @param array $attrs Other attributes.
+     * @return array
+     */
+    private static function image(string $src, array $attrs = []): array {
+        return ['type' => 'image', 'attrs' => array_merge(['src' => $src], $attrs)];
+    }
+
+    /**
+     * A list of single-paragraph items.
+     *
+     * @param string $type bulletList or orderedList.
+     * @param array $items Item texts, or [text, nested list] pairs.
+     * @param array|null $attrs The list's attributes.
+     * @return array
+     */
+    private static function items(string $type, array $items, ?array $attrs = null): array {
+        $node = ['type' => $type, 'content' => array_map(function ($item): array {
+            if (is_array($item)) {
+                return ['type' => 'listItem', 'content' => [self::p($item[0]), $item[1]]];
+            }
+            return ['type' => 'listItem', 'content' => [self::p($item)]];
+        }, $items)];
+        if ($attrs !== null) {
+            $node['attrs'] = $attrs;
+        }
+        return $node;
+    }
+
+    /**
+     * A table of rows of single-paragraph cells.
+     *
+     * @param array $rows Rows of cell texts.
+     * @param bool $header Whether the first row holds header cells.
+     * @return array
+     */
+    private static function table(array $rows, bool $header = false): array {
+        $out = [];
+        foreach ($rows as $index => $row) {
+            $type = $header && $index === 0 ? 'tableHeader' : 'tableCell';
+            $out[] = ['type' => 'tableRow', 'content' => array_map(
+                fn(string $text): array => ['type' => $type, 'content' => [self::p($text)]],
+                $row
+            )];
+        }
+        return ['type' => 'table', 'content' => $out];
+    }
+
+    /**
+     * A test fixture, decoded (an Editor.js one converted).
+     *
+     * @param string $name The file name under tests/fixtures.
+     * @return array
+     */
+    private static function fixture(string $name): array {
+        return document::decode(file_get_contents(dirname(__DIR__) . '/fixtures/' . $name));
+    }
+
+    /**
+     * The types of a document's top-level nodes.
+     *
+     * @param array $document A document.
+     * @return string[]
+     */
+    private static function types(array $document): array {
+        return array_column($document['content'], 'type');
+    }
+
+    /**
+     * Render a document through the learner template, with no whitespace between tags.
      *
      * @param array $document The document.
-     * @param int $contextid Module context id for pluginfile URLs.
+     * @param int $itemid The interaction id.
      * @return string HTML.
      */
-    private function render(array $document, int $contextid = 1): string {
+    private function render(array $document, int $itemid = 7): string {
         global $OUTPUT;
-        return $OUTPUT->render_from_template('local_ivblocks/content', document::export_for_template($document, $contextid, 7));
+        $html = $OUTPUT->render_from_template('local_ivblocks/content', document::export_for_template($document, 1, $itemid));
+        return preg_replace('/>\s+</', '><', $html);
     }
 
     /**
@@ -87,213 +190,584 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * Every block type of the vendored Editor.js tools survives normalisation; unknown and raw blocks do not.
-     */
-    public function test_known_blocks_survive_and_others_drop(): void {
-        $doc = document::normalise($this->doc([
-            ['paragraph', ['text' => 'p']],
-            ['header', ['text' => 'h', 'level' => 3]],
-            ['list', ['style' => 'unordered', 'items' => [['content' => 'i', 'items' => []]]]],
-            ['image', ['file' => ['url' => '@@PLUGINFILE@@/a.png'], 'caption' => '']],
-            ['quote', ['text' => 'q', 'caption' => '', 'alignment' => 'left']],
-            ['delimiter', []],
-            ['table', ['withHeadings' => false, 'content' => [['a', 'b']]]],
-            ['warning', ['title' => 't', 'message' => 'm']],
-            ['embed', ['service' => 'youtube', 'source' => 'https://youtu.be/dQw4w9WgXcQ', 'caption' => '']],
-            ['raw', ['html' => '<iframe src="https://evil.example"></iframe>']],
-            ['code', ['code' => 'x']],
-            ['checklist', ['items' => []]],
-        ]));
-        $this->assertSame(
-            ['paragraph', 'header', 'list', 'image', 'quote', 'delimiter', 'table', 'warning', 'embed'],
-            array_column($doc['blocks'], 'type')
-        );
-        $this->assertStringContainsString('@@PLUGINFILE@@/a.png', document::encode($doc));
-    }
-
-    /**
-     * The blocks the editor's Markdown conversion makes (amd/src/mdconvert.js) are stored as they are: every
-     * field the converter writes survives normalise(), its markup changed only in the cleaner's spelling
-     * (`<br />`, entities), and the render keeps it while raw HTML and a script link stay text.
+     * Assert that every node and mark of a tree carries only the attributes the allow-list names.
      *
-     * tests/fixtures/markdown_conversion.json holds a Markdown text and the blocks the converter made of it
-     * with the vendored marked; the image launcher it holds is never saved by the editor.
+     * @param array $node A normalised node.
+     * @return void
      */
-    public function test_markdown_conversion_is_kept(): void {
-        $this->resetAfterTest();
-        $fixture = json_decode(file_get_contents(dirname(__DIR__) . '/fixtures/markdown_conversion.json'), true);
-        $converted = array_values(array_filter($fixture['blocks'], fn(array $b): bool => $b['type'] !== 'moodleimage'));
-        $stored = document::normalise($this->doc(array_map(fn(array $b): array => [$b['type'], $b['data']], $converted)));
-
-        // The list tool writes an empty `meta` on every item, which the stored document does not keep.
-        $items = function (array $list) use (&$items): array {
-            return array_map(fn(array $item): array => ['content' => $item['content'], 'items' => $items($item['items'])], $list);
-        };
-        // The cleaner writes `<br>` as `<br />` and may spell a character as an entity or not.
-        $canonical = function (array $data): array {
-            array_walk_recursive($data, function (&$value): void {
-                if (is_string($value)) {
-                    $value = html_entity_decode(str_replace('<br />', '<br>', $value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                }
-            });
-            return $data;
-        };
-        $this->assertSame(array_column($converted, 'type'), array_column($stored['blocks'], 'type'));
-        foreach ($converted as $i => $block) {
-            $expected = $block['data'];
-            if ($block['type'] === 'list') {
-                $expected['items'] = $items($expected['items']);
-            }
-            $actual = array_intersect_key($stored['blocks'][$i]['data'], $expected);
-            $this->assertSame($canonical($expected), $canonical($actual), $block['type']);
+    private function assert_allowed_attributes(array $node): void {
+        $this->assertArrayHasKey($node['type'], document::NODE_ATTRS);
+        $this->assertSame([], array_diff(array_keys($node['attrs'] ?? []), document::NODE_ATTRS[$node['type']]), $node['type']);
+        foreach ($node['marks'] ?? [] as $mark) {
+            $this->assertSame([], array_diff(array_keys($mark['attrs'] ?? []), document::MARK_ATTRS[$mark['type']]), $mark['type']);
         }
-
-        $html = $this->render($stored);
-        $this->assertStringContainsString('<b>bold</b>', $html);
-        $this->assertStringContainsString('<code class="inline-code">code &lt;tag&gt;</code>', $html);
-        $this->assertStringContainsString('<a href="https://moodle.org">a link</a>', $html);
-        $this->assertStringNotContainsString('javascript:', $html);
-        $this->assertStringContainsString('&lt;div onclick=', $html);
-        $this->assertStringNotContainsString('<div onclick', $html);
+        foreach ($node['content'] ?? [] as $child) {
+            $this->assert_allowed_attributes($child);
+        }
     }
 
     /**
-     * Inline markup is cleaned for storage: script, event handlers and javascript links go, while what the
-     * editor writes (bold, italic, underline, inline code, links, line breaks and the Marker's highlight)
-     * stays, and cleaning a stored document again changes nothing.
+     * Stored JSON is read in both shapes: ProseMirror as it is, Editor.js converted; anything else is not a document.
      */
-    public function test_stored_markup_is_cleaned(): void {
-        $hostile = '<b>b</b> <i>i</i> <u class="cdx-underline">u</u> <code class="inline-code">c</code>'
-            . ' <mark class="cdx-marker">hl</mark> <a href="https://moodle.org/">l</a> a<br>b'
-            . '<img src="x" onerror="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)">j</a>';
-        $doc = document::normalise($this->doc([
-            ['paragraph', ['text' => $hostile]],
-            ['accordion', ['title' => 'T<img src=x onerror=alert(4)>', 'body' => $hostile]],
-            ['table', ['content' => [[$hostile]]]],
-            ['list', ['style' => 'unordered', 'items' => [['content' => $hostile, 'items' => []]]]],
-        ]));
-        $json = document::encode($doc);
-        foreach (['onerror', '<script', 'javascript:'] as $needle) {
-            $this->assertStringNotContainsString($needle, $json);
-        }
-        $kept = ['<b>b</b>', '<i>i</i>', '<u class="cdx-underline">u</u>', '<code class="inline-code">c</code>',
-            '<mark class="cdx-marker">hl</mark>', 'href="https://moodle.org/"', 'a<br />b'];
-        foreach ($kept as $markup) {
-            $this->assertStringContainsString($markup, $doc['blocks'][0]['data']['text']);
-        }
-        $this->assertSame($doc, document::normalise($doc), 'Cleaning a stored document again changes nothing.');
+    public function test_decode_reads_both_shapes(): void {
+        $this->assertNull(document::decode(null));
+        $this->assertNull(document::decode('  '));
+        $this->assertNull(document::decode('not json'));
+        $this->assertNull(document::decode('["doc"]'));
+        $this->assertNull(document::decode('{"type":"paragraph"}'));
+        $this->assertSame(self::doc(), document::decode('{"blocks":[]}'));
+        $stored = document::encode(self::doc(self::p('x')));
+        $this->assertSame(['type' => 'doc', 'content' => [self::p('x')]], document::decode($stored));
+        $this->assertSame('heading', document::decode('{"blocks":[{"type":"header","data":{"text":"h"}}]}')['content'][0]['type']);
     }
 
     /**
-     * An image keeps its alternative text from the tune as escaped plain text, capped, and only an image
-     * keeps a tune; the page uses it as the alt and falls back to the caption without one.
+     * Stored JSON keeps its slashes unescaped, so the draft and pluginfile URL rewriting finds every URL.
      */
-    public function test_image_alternative_text(): void {
-        $image = fn(array $tunes, string $caption = ''): array => [
-            'id' => 'i', 'type' => 'image', 'tunes' => $tunes,
-            'data' => ['file' => ['url' => '@@PLUGINFILE@@/a.png'], 'caption' => $caption],
+    public function test_encode_keeps_slashes(): void {
+        $json = document::encode(self::doc(self::image('@@PLUGINFILE@@/a/b.png')));
+        $this->assertStringContainsString('"@@PLUGINFILE@@/a/b.png"', $json);
+        $this->assertStringNotContainsString('\/', $json);
+    }
+
+    /**
+     * The hostile fixture (spike/hostile.json, extended to every attribute) comes out with every node, mark and
+     * attribute the schema does not allow dropped, and the rest repaired.
+     */
+    public function test_hostile_input_is_normalised(): void {
+        $doc = document::normalise(self::fixture('hostile.json'));
+        $this->assertSame(
+            ['paragraph', 'heading', 'heading', 'image', 'image', 'embed', 'accordion', 'orderedList', 'paragraph', 'table',
+                'callout', 'flipcard'],
+            self::types($doc)
+        );
+        [$text, $h1, $h3, $image, $wide, $embed, $accordion, $list, $marks, $table, $callout, $card] = $doc['content'];
+
+        // Markup in text is text; a javascript link and an unknown mark leave their text, merged with its neighbour.
+        $this->assertArrayNotHasKey('attrs', $text, 'An alignment with a CSS tail is no alignment.');
+        $this->assertSame([
+            self::t('<script>alert(1)</script> & <b>not bold</b>js link'),
+            self::t('ok link', [['type' => 'link', 'attrs' => ['href' => 'https://moodle.org/?a=']]]),
+            self::t('x'),
+        ], $text['content']);
+
+        $this->assertSame(['level' => 2, 'textAlign' => 'right'], $h1['attrs']);
+        $this->assertSame(['level' => 2], $h3['attrs'], 'A level given as text is no level.');
+
+        $this->assertSame(
+            ['src' => '@@PLUGINFILE@@/a.png', 'alt' => '" onerror="alert(3)', 'caption' => '<i>cap</i>', 'wide' => false],
+            $image['attrs'],
+            'title, width and height drop; "yes" is not true.'
+        );
+        $this->assertTrue($wide['attrs']['wide']);
+        $this->assertSame(['service' => 'vimeo', 'id' => '123456789', 'caption' => 'ok'], $embed['attrs']);
+
+        // The panel without a title drops; the one left loses its title's marks and break, and the reveal in its body.
+        $this->assertSame(['exclusive' => false], $accordion['attrs']);
+        $this->assertCount(1, $accordion['content']);
+        $this->assertSame(['open' => false], $accordion['content'][0]['attrs']);
+        $this->assertSame([
+            ['type' => 'ivTitle', 'content' => [self::t('Panel')]],
+            ['type' => 'ivBody', 'content' => [self::p('body')]],
+        ], $accordion['content'][0]['content']);
+
+        // A list item starts with a paragraph; the callout in the nested item drops; the counter type is not kept.
+        $this->assertSame(['start' => 3], $list['attrs']);
+        $item = $list['content'][0]['content'];
+        $this->assertSame(['type' => 'paragraph'], $item[0]);
+        $this->assertSame([['type' => 'listItem', 'content' => [self::p('deep')]]], $item[1]['content']);
+
+        // Marks: one of each type, in schema order; inline code alone; a colour off the palette leaves a plain
+        // highlight; the private-use characters of the highlight tokens leave the text.
+        $this->assertSame([
+            self::t('marks', [['type' => 'bold'], ['type' => 'italic'], ['type' => 'highlight', 'attrs' => ['color' => '#fff3cd']],
+                ['type' => 'subscript']]),
+            self::t(' code', [['type' => 'code']]),
+            self::t(' red', [['type' => 'highlight']]),
+            self::t(' tokenmark-redforged/mark data'),
+        ], $marks['content']);
+
+        // The first cell's spans are clipped to the table, which leaves no room for the second; the empty row drops.
+        $this->assertSame([['type' => 'tableRow', 'content' => [
+            ['type' => 'tableHeader', 'attrs' => ['colspan' => 12, 'rowspan' => 50], 'content' => [['type' => 'paragraph']]],
+        ]]], $table['content']);
+
+        $this->assertSame([
+            ['type' => 'ivTitle', 'content' => [self::t('Body before title')]],
+            ['type' => 'ivBody', 'content' => [['type' => 'paragraph']]],
+        ], $callout['content'], 'The parts are rebuilt in order, an empty body made of one empty paragraph.');
+
+        $this->assertSame(['ivTitle', 'image', 'ivBody'], array_column($card['content'], 'type'));
+        $this->assertSame('bulletList', $card['content'][2]['content'][0]['type']);
+    }
+
+    /**
+     * Fixtures that normalise() must leave as it found them on a second pass.
+     *
+     * @return array
+     */
+    public static function fixtures_provider(): array {
+        return [
+            'hostile' => ['hostile.json'],
+            'item 4 of m502, converted' => ['editorjs-item4.json'],
+            'markdown conversion, converted' => ['markdown_conversion.json'],
         ];
-        $doc = document::normalise(['blocks' => [
-            $image(['imageAlt' => ['text' => '<b>Logo</b> &amp; "x"']]),
-            $image(['imageAlt' => ['text' => str_repeat('é', 300)]]),
-            $image([], 'The caption'),
-            ['type' => 'paragraph', 'tunes' => ['imageAlt' => ['text' => 'no']], 'data' => ['text' => 'p']],
-        ]]);
-        $this->assertSame(['imageAlt' => ['text' => 'Logo &amp; &quot;x&quot;']], $doc['blocks'][0]['tunes']);
-        $this->assertSame(str_repeat('é', document::IMAGE_ALT_MAX), $doc['blocks'][1]['tunes']['imageAlt']['text']);
-        $this->assertArrayNotHasKey('tunes', $doc['blocks'][2]);
-        $this->assertArrayNotHasKey('tunes', $doc['blocks'][3]);
-        $this->assertSame($doc, document::normalise($doc), 'Normalising a stored alternative text changes nothing.');
-
-        $html = $this->render($doc);
-        $this->assertStringContainsString('alt="Logo &amp; &quot;x&quot;"', $html);
-        $this->assertStringContainsString('alt="The caption"', $html);
     }
 
     /**
-     * Heading levels are clamped into the offered range.
+     * normalise() is idempotent on every fixture, and keeps only allowed attributes: export_for_template()
+     * normalises the stored row again, so a rule that changed a normalised value would change the page.
+     *
+     * @dataProvider fixtures_provider
+     * @param string $name The fixture.
      */
-    public function test_header_level_is_clamped(): void {
-        $this->assertSame(2, $this->one('header', ['text' => 'x', 'level' => 1])['level']);
-        $this->assertSame(4, $this->one('header', ['text' => 'x', 'level' => 9])['level']);
-        $this->assertSame(3, $this->one('header', ['text' => 'x', 'level' => 3])['level']);
+    public function test_normalise_is_idempotent(string $name): void {
+        $once = document::normalise(self::fixture($name));
+        $this->assertNotEmpty($once['content']);
+        $this->assertSame($once, document::normalise($once));
+        $this->assertSame($once, document::normalise(document::decode(document::encode($once))), 'Through storage too.');
+        $this->assertSame($once, document::normalise($once, 0, 0, false), 'The render keeps a stored row as it is.');
+        $this->assert_allowed_attributes($once);
     }
 
     /**
-     * A checklist becomes a plain list, an ordered list keeps only valid meta, legacy string items are read,
-     * and nesting stops at LIST_MAX_DEPTH.
+     * A heading keeps level 2 to 4; any other level, or none, is stored as 2.
      */
-    public function test_list_rules(): void {
-        $this->assertSame('unordered', $this->one('list', ['style' => 'checklist', 'items' => [['content' => 'a']]])['style']);
+    public function test_heading_levels(): void {
+        $level = function ($attrs): int {
+            $heading = ['type' => 'heading', 'content' => [self::t('h')]];
+            if ($attrs !== null) {
+                $heading['attrs'] = $attrs;
+            }
+            return document::normalise(self::doc($heading))['content'][0]['attrs']['level'];
+        };
+        $this->assertSame(3, $level(['level' => 3]));
+        $this->assertSame(4, $level(['level' => 4]));
+        $this->assertSame(2, $level(['level' => 1]));
+        $this->assertSame(2, $level(['level' => 5]));
+        $this->assertSame(2, $level(['level' => '3']));
+        $this->assertSame(2, $level(null));
+    }
 
-        $ordered = $this->one('list', [
-            'style' => 'ordered',
-            'meta' => ['start' => -5, 'counterType' => 'disc; color:red'],
-            'items' => ['legacy string item'],
-        ]);
-        $this->assertSame(['start' => 1, 'counterType' => 'numeric'], $ordered['meta']);
-        $this->assertSame('legacy string item', $ordered['items'][0]['content']);
-
-        $deep = ['content' => 'l4', 'items' => []];
-        foreach (['l3', 'l2', 'l1'] as $level) {
-            $deep = ['content' => $level, 'items' => [$deep]];
+    /**
+     * A paragraph or heading keeps one of the four alignments, and only those.
+     */
+    public function test_text_alignment(): void {
+        foreach (document::TEXT_ALIGNMENTS as $align) {
+            $doc = document::normalise(self::doc(
+                self::p('p', [], ['textAlign' => $align]),
+                ['type' => 'heading', 'attrs' => ['level' => 3, 'textAlign' => $align], 'content' => [self::t('h')]]
+            ));
+            $this->assertSame(['textAlign' => $align], $doc['content'][0]['attrs']);
+            $this->assertSame(['level' => 3, 'textAlign' => $align], $doc['content'][1]['attrs']);
         }
-        $items = $this->one('list', ['style' => 'unordered', 'items' => [$deep]])['items'];
-        $this->assertSame('l3', $items[0]['items'][0]['items'][0]['content']);
-        $this->assertSame([], $items[0]['items'][0]['items'][0]['items']);
-
-        $this->assertNull($this->one('list', ['style' => 'unordered', 'items' => [['content' => ' ']]]));
+        foreach (['start', 'CENTER', 'center;color:red', null, 1] as $align) {
+            $doc = document::normalise(self::doc(self::p('p', [], ['textAlign' => $align])));
+            $this->assertArrayNotHasKey('attrs', $doc['content'][0]);
+        }
     }
 
     /**
-     * A document keeps at most MAX_BLOCKS blocks, and a list level at most LIST_MAX_ITEMS items.
+     * A highlight keeps a colour of the palette (stored in lower case) and loses any other.
      */
-    public function test_block_and_list_item_caps(): void {
-        $blocks = array_fill(0, document::MAX_BLOCKS + 10, ['paragraph', ['text' => 'p']]);
-        $this->assertCount(document::MAX_BLOCKS, document::normalise($this->doc($blocks))['blocks']);
-
-        $items = array_fill(0, document::LIST_MAX_ITEMS + 50, ['content' => 'i', 'items' => []]);
-        $this->assertCount(document::LIST_MAX_ITEMS, $this->one('list', ['style' => 'unordered', 'items' => $items])['items']);
+    public function test_highlight_colours(): void {
+        $mark = function ($color): array {
+            $doc = document::normalise(self::doc(self::p('x', [['type' => 'highlight', 'attrs' => ['color' => $color]]])));
+            return $doc['content'][0]['content'][0]['marks'][0];
+        };
+        foreach (document::HIGHLIGHT_COLOURS as $hex) {
+            $this->assertSame(['type' => 'highlight', 'attrs' => ['color' => $hex]], $mark(strtoupper($hex)));
+        }
+        foreach (['#123456', 'yellow', 'var(--x)', '#fff3cd;x', ['#fff3cd'], null] as $color) {
+            $this->assertSame(['type' => 'highlight'], $mark($color));
+        }
     }
 
     /**
-     * A table is capped at TABLE_MAX_ROWS by TABLE_MAX_COLS, and rows that are not lists are skipped.
+     * A link keeps a target the purifier keeps, in the purifier's spelling, and nothing but its href.
      */
-    public function test_table_is_capped(): void {
-        $content = array_fill(0, 60, array_fill(0, 20, 'c'));
-        $content[0] = 'not a row';
-        $table = $this->one('table', ['withHeadings' => true, 'content' => $content]);
-        $this->assertCount(document::TABLE_MAX_ROWS - 1, $table['content']);
-        $this->assertCount(document::TABLE_MAX_COLS, $table['content'][0]);
-        $this->assertTrue($table['withHeadings']);
-        $this->assertNull($this->one('table', ['content' => 'x']));
+    public function test_link_targets(): void {
+        $href = function (string $href): ?string {
+            $link = ['type' => 'link', 'attrs' => ['href' => $href, 'target' => '_blank', 'rel' => 'opener', 'class' => 'x']];
+            $marks = document::normalise(self::doc(self::p('x', [$link])))['content'][0]['content'][0]['marks'] ?? [];
+            if ($marks) {
+                $this->assertSame(['href'], array_keys($marks[0]['attrs']));
+            }
+            return $marks[0]['attrs']['href'] ?? null;
+        };
+        $this->assertSame('https://moodle.org/x?a=1&b=2', $href('https://moodle.org/x?a=1&b=2'));
+        $this->assertSame('mailto:a@example.com', $href('mailto:a@example.com'));
+        $this->assertSame('/course/view.php?id=2', $href(' /course/view.php?id=2 '), 'A relative link is kept, as it was.');
+        $this->assertSame('https://a.example/%20b', $href('https://a.example/ b'));
+        $this->assertNull($href('javascript:alert(1)'));
+        $this->assertNull($href('JaVaScRiPt:alert(1)'));
+        $this->assertNull($href('data:text/html,<script>alert(1)</script>'));
+        $this->assertNull($href(''));
+        $this->assertNull($href('https://a.example/' . str_repeat('a', 2048)));
     }
 
     /**
-     * Empty quotes and warnings drop; a quote's alignment is one of two values.
+     * The highlight tokens in a link target never expand into a `mark` inside the href: one well-formed anchor.
      */
-    public function test_quote_and_warning_rules(): void {
-        $this->assertNull($this->one('quote', ['text' => '', 'caption' => 'c']));
-        $this->assertSame('left', $this->one('quote', ['text' => 'q', 'alignment' => 'justify'])['alignment']);
-        $this->assertSame('center', $this->one('quote', ['text' => 'q', 'alignment' => 'center'])['alignment']);
-        $this->assertNull($this->one('warning', ['title' => ' ', 'message' => '']));
+    public function test_link_target_cannot_forge_a_highlight_token(): void {
+        $this->resetAfterTest();
+        $href = "https://a.example/?q=\u{E000}mark\u{E001}x\u{E000}/mark\u{E001}";
+        $link = ['type' => 'link', 'attrs' => ['href' => $href]];
+        $html = $this->render(self::doc(self::p('click', [$link])));
+        $this->assertSame(1, substr_count($html, '<a '));
+        $this->assertStringNotContainsString('<mark', $html);
+        $this->assertMatchesRegularExpression(
+            '~<a rel="noopener" href="https://a\.example/\?q=markx/mark">click</a>~',
+            $html
+        );
+        $stored = document::normalise(self::doc(self::p('click', [$link])))['content'][0]['content'][0]['marks'][0];
+        $this->assertSame('https://a.example/?q=markx/mark', $stored['attrs']['href']);
     }
 
     /**
-     * An embed keeps only an allowed service whose link names a video, and its stored `embed` URL is
-     * rebuilt rather than taken from the editor.
+     * Unknown marks drop, a mark type appears once, marks follow the schema's order, and inline code stands alone.
+     */
+    public function test_marks_are_ordered_and_unique(): void {
+        $marks = function (array $marks): array {
+            return document::normalise(self::doc(self::p('x', $marks)))['content'][0]['content'][0]['marks'] ?? [];
+        };
+        $this->assertSame(
+            [['type' => 'bold'], ['type' => 'italic'], ['type' => 'strike'], ['type' => 'underline'], ['type' => 'superscript']],
+            $marks([['type' => 'superscript'], ['type' => 'underline'], ['type' => 'italic'], ['type' => 'evil'],
+                ['type' => 'bold'], ['type' => 'italic'], ['type' => 'strike'], 'bold'])
+        );
+        $this->assertSame([['type' => 'code']], $marks([['type' => 'bold'], ['type' => 'code'], ['type' => 'subscript']]));
+    }
+
+    /**
+     * Text loses control characters, the highlight tokens' private-use characters and invalid UTF-8, in text nodes
+     * and plain-text attributes alike; tabs and newlines stay.
+     */
+    public function test_text_is_cleaned_for_storage(): void {
+        $this->assertSame("a\tb\nc", document::clean_stored("a\x00\tb\x1F\nc\x7F"));
+        $this->assertSame('xmarky', document::clean_stored("x\u{E000}mark\u{E001}y"));
+        $this->assertSame('é', document::clean_stored('é'));
+        $this->assertSame('ab', document::clean_stored("a\xC3b"));
+
+        $doc = document::normalise(self::doc(
+            self::p("one\x01\u{E000}"),
+            self::image('@@PLUGINFILE@@/a.png', ['alt' => "alt\x02", 'caption' => "cap\u{E001}"]),
+            self::titled('reveal', "prompt\x03", [self::p('answer')], ['label' => "label\x04"])
+        ));
+        $this->assertSame('one', $doc['content'][0]['content'][0]['text']);
+        $this->assertSame('alt', $doc['content'][1]['attrs']['alt']);
+        $this->assertSame('cap', $doc['content'][1]['attrs']['caption']);
+        $this->assertSame('prompt', $doc['content'][2]['content'][0]['content'][0]['text']);
+        $this->assertSame('label', $doc['content'][2]['attrs']['label']);
+        $this->assertSame([self::p('empty')], document::normalise(self::doc(self::p("\x00"), self::p('empty')))['content']);
+    }
+
+    /**
+     * An image keeps src, alt (capped at IMAGE_ALT_MAX), caption and wide (a real true only), as text.
+     */
+    public function test_image_attributes(): void {
+        $attrs = function (array $attrs): array {
+            return document::normalise(self::doc(self::image('@@PLUGINFILE@@/a.png', $attrs)))['content'][0]['attrs'];
+        };
+        $this->assertSame(
+            ['src' => '@@PLUGINFILE@@/a.png', 'alt' => '', 'caption' => '', 'wide' => false],
+            $attrs(['title' => 't', 'width' => 10, 'height' => 10])
+        );
+        $this->assertSame(str_repeat('é', document::IMAGE_ALT_MAX), $attrs(['alt' => str_repeat('é', 300)])['alt']);
+        $this->assertSame('<b>Logo</b> &amp;', $attrs(['alt' => ' <b>Logo</b> &amp; '])['alt'], 'Text, trimmed, never decoded.');
+        $this->assertSame(str_repeat('c', 3000), $attrs(['caption' => str_repeat('c', 3000)])['caption']);
+        $this->assertTrue($attrs(['wide' => true])['wide']);
+        foreach (['true', 1, 'yes', [true]] as $wide) {
+            $this->assertFalse($attrs(['wide' => $wide])['wide']);
+        }
+    }
+
+    /**
+     * An embed keeps an allowed service with an id of its shape, and nothing else.
      */
     public function test_embed_rules(): void {
-        $kept = $this->one('embed', [
-            'service' => 'youtube',
-            'source' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-            'embed' => 'https://evil.example/frame',
-            'width' => 99999,
-        ]);
-        $this->assertSame('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', $kept['embed']);
-        $this->assertSame(4096, $kept['width']);
-        $this->assertNull($this->one('embed', ['service' => 'facebook', 'source' => 'https://facebook.com/x']));
-        $this->assertNull($this->one('embed', ['service' => 'youtube', 'source' => 'https://evil.example/watch?v=dQw4w9WgXcQ']));
+        $embed = function (array $attrs): ?array {
+            return document::normalise(self::doc(['type' => 'embed', 'attrs' => $attrs]))['content'][0]['attrs'] ?? null;
+        };
+        $this->assertSame(
+            ['service' => 'youtube', 'id' => 'dQw4w9WgXcQ', 'caption' => 'A video'],
+            $embed(['service' => 'youtube', 'id' => 'dQw4w9WgXcQ', 'caption' => ' A video ', 'src' => 'https://evil.example/',
+                'width' => 9])
+        );
+        $this->assertSame('76979871', $embed(['service' => 'vimeo', 'id' => '76979871'])['id']);
+        $this->assertNull($embed(['service' => 'youtube', 'id' => 'dQw4w9WgXc']));
+        $this->assertNull($embed(['service' => 'youtube', 'id' => "dQw4w9WgXcQ\n"]));
+        $this->assertNull($embed(['service' => 'vimeo', 'id' => '7697987a']));
+        $this->assertNull($embed(['service' => 'facebook', 'id' => '76979871']));
+    }
+
+    /**
+     * Callouts, accordions, reveals and flip cards stay at the top of the document: inside an ivBody, a list item,
+     * a quote or a table cell they drop, so the nesting is one level deep.
+     */
+    public function test_containers_stay_at_the_top(): void {
+        $containers = [
+            self::titled('callout', 'c', [self::p('c')]),
+            ['type' => 'accordion', 'content' => [self::titled('accordionPanel', 'a', [self::p('a')])]],
+            self::titled('reveal', 'r', [self::p('r')]),
+            self::titled('flipcard', 'f', [self::p('f')]),
+        ];
+        $top = document::normalise(self::doc(...$containers));
+        $this->assertSame(document::CONTAINER_TYPES, self::types($top));
+
+        $hosts = [
+            fn(array $node): array => self::titled('callout', 'host', [$node, self::p('kept')]),
+            fn(array $node): array => ['type' => 'bulletList', 'content' => [
+                ['type' => 'listItem', 'content' => [self::p('kept'), $node]],
+            ]],
+            fn(array $node): array => ['type' => 'blockquote', 'content' => [$node, self::p('kept')]],
+            fn(array $node): array => ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [$node, self::p('kept')]],
+            ]]]],
+        ];
+        foreach ($hosts as $host) {
+            // The host alone, with a paragraph where the container was: what must be left of each.
+            $alone = document::normalise(self::doc($host(self::p('kept'))));
+            foreach ($containers as $container) {
+                $doc = document::normalise(self::doc($host($container)));
+                $needle = '"type":"' . $container['type'] . '"';
+                $this->assertSame(
+                    substr_count(document::encode($alone), $needle),
+                    substr_count(document::encode($doc), $needle),
+                    $container['type'] . ' in ' . $alone['content'][0]['type']
+                );
+                $this->assertStringContainsString('"kept"', document::encode($doc));
+            }
+        }
+    }
+
+    /**
+     * What each container needs: a panel its title, a reveal its answer, a callout a title or a body, a flip card a
+     * front (text or image) and a back. A reveal's label is text, capped at REVEAL_LABEL_MAX.
+     */
+    public function test_container_rules(): void {
+        $kept = fn(array $node): array => self::types(document::normalise(self::doc($node)));
+        $accordion = fn(array ...$panels): array => ['type' => 'accordion', 'attrs' => ['exclusive' => true], 'content' => $panels];
+
+        $doc = document::normalise(self::doc($accordion(
+            self::titled('accordionPanel', '', [self::p('no title')]),
+            self::titled('accordionPanel', 'Empty body', [], ['open' => true])
+        )));
+        $this->assertSame(['exclusive' => true], $doc['content'][0]['attrs']);
+        $this->assertSame([
+            ['type' => 'accordionPanel', 'attrs' => ['open' => true], 'content' => [
+                ['type' => 'ivTitle', 'content' => [self::t('Empty body')]],
+                ['type' => 'ivBody', 'content' => [['type' => 'paragraph']]],
+            ]],
+        ], $doc['content'][0]['content']);
+        $this->assertSame([], $kept($accordion(self::titled('accordionPanel', ' ', [self::p('b')]))));
+        $this->assertSame([], $kept(['type' => 'accordion', 'content' => [self::p('not a panel')]]));
+
+        $this->assertSame(['reveal'], $kept(self::titled('reveal', '', [self::p('answer')])));
+        $this->assertSame([], $kept(self::titled('reveal', 'prompt', [['type' => 'paragraph']])));
+        $label = function ($label): string {
+            $doc = document::normalise(self::doc(self::titled('reveal', '', [self::p('a')], ['label' => $label])));
+            return $doc['content'][0]['attrs']['label'];
+        };
+        $this->assertSame(str_repeat('é', document::REVEAL_LABEL_MAX), $label('  ' . str_repeat('é', 150)));
+        $this->assertSame('Check & <ok>', $label('Check & <ok>'));
+        $this->assertSame('', $label(['x']));
+
+        $this->assertSame(['callout'], $kept(self::titled('callout', '', [self::p('body')])));
+        $this->assertSame(['callout'], $kept(self::titled('callout', 'title', [])));
+        $this->assertSame([], $kept(self::titled('callout', '', [['type' => 'paragraph']])));
+
+        $this->assertSame(['flipcard'], $kept(self::titled('flipcard', 'front', [self::p('back')])));
+        $this->assertSame([], $kept(self::titled('flipcard', '', [self::p('back')])));
+        $this->assertSame([], $kept(self::titled('flipcard', 'front', [])));
+        $front = self::titled('flipcard', '', [self::p('back')]);
+        array_splice($front['content'], 1, 0, [self::image('@@PLUGINFILE@@/f.png', ['alt' => 'F'])]);
+        $this->assertSame(['flipcard'], $kept($front), 'An image is a front.');
+        $front['content'][1]['attrs']['src'] = 'https://evil.example/f.png';
+        $this->assertSame([], $kept($front), 'An image that is not the item\'s is no front.');
+        $reveal = document::normalise(self::doc(self::titled('reveal', 'q', [self::image('@@PLUGINFILE@@/i.png'), self::p('a')])));
+        $this->assertSame(
+            ['ivTitle', 'ivBody'],
+            array_column($reveal['content'][0]['content'], 'type'),
+            'Only a flip card has an image between its title and body; in a body, an image is a block.'
+        );
+    }
+
+    /**
+     * Empty paragraphs and headings drop where blocks are counted (document, ivBody, quote), and stay where a list
+     * item or a cell needs them.
+     */
+    public function test_blank_blocks(): void {
+        $blank = [
+            ['type' => 'paragraph'],
+            self::p('   '),
+            ['type' => 'paragraph', 'content' => [['type' => 'hardBreak']]],
+            ['type' => 'heading', 'attrs' => ['level' => 2]],
+        ];
+        $this->assertSame(['paragraph'], self::types(document::normalise(self::doc(...array_merge($blank, [self::p('x')])))));
+        $doc = document::normalise(self::doc(
+            self::titled('callout', 't', array_merge($blank, [self::p('x')])),
+            ['type' => 'blockquote', 'content' => array_merge($blank, [self::p('q')])],
+            ['type' => 'blockquote', 'content' => $blank]
+        ));
+        $this->assertSame([self::p('x')], $doc['content'][0]['content'][1]['content']);
+        $this->assertSame([['type' => 'blockquote', 'content' => [self::p('q')]]], array_slice($doc['content'], 1));
+
+        $cell = document::normalise(self::doc(['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+            ['type' => 'tableCell', 'content' => [['type' => 'paragraph'], self::p('c')]],
+        ]]]]));
+        $this->assertSame([['type' => 'paragraph'], self::p('c')], $cell['content'][0]['content'][0]['content'][0]['content']);
+        $this->assertSame([], document::normalise(self::doc(...$blank))['content']);
+        $this->assertTrue(document::is_empty(document::normalise(self::doc(...$blank))));
+    }
+
+    /**
+     * A document keeps MAX_BLOCKS blocks, counting the blocks of an ivBody and of a quote; a table or a list counts once.
+     */
+    public function test_block_cap(): void {
+        $paragraphs = array_fill(0, document::MAX_BLOCKS + 10, self::p('p'));
+        $this->assertCount(document::MAX_BLOCKS, document::normalise(self::doc(...$paragraphs))['content']);
+
+        $body = array_fill(0, document::CONTAINER_MAX_BLOCKS, self::p('b'));
+        $doc = document::normalise(self::doc(self::titled('callout', 't', $body), ...$paragraphs));
+        $this->assertCount(
+            document::MAX_BLOCKS - document::CONTAINER_MAX_BLOCKS,
+            $doc['content'],
+            'The callout and its 50 blocks count 51.'
+        );
+
+        $quote = ['type' => 'blockquote', 'content' => $body];
+        $this->assertCount(
+            document::MAX_BLOCKS - document::CONTAINER_MAX_BLOCKS,
+            document::normalise(self::doc($quote, ...$paragraphs))['content']
+        );
+
+        $table = self::table(array_fill(0, document::TABLE_MAX_ROWS, array_fill(0, document::TABLE_MAX_COLS, 'c')));
+        $this->assertCount(document::MAX_BLOCKS, document::normalise(self::doc($table, ...$paragraphs))['content']);
+        $list = self::items('bulletList', array_fill(0, 100, 'i'));
+        $this->assertCount(document::MAX_BLOCKS, document::normalise(self::doc($list, ...$paragraphs))['content']);
+
+        $frontless = self::titled('flipcard', '', $body);
+        $this->assertCount(
+            document::MAX_BLOCKS,
+            document::normalise(self::doc($frontless, ...$paragraphs))['content'],
+            'A container that drops gives back the blocks its body counted.'
+        );
+    }
+
+    /**
+     * An ivBody, a quote, a list item and a table cell keep CONTAINER_MAX_BLOCKS blocks each.
+     */
+    public function test_container_cap(): void {
+        $many = array_fill(0, document::CONTAINER_MAX_BLOCKS + 10, self::p('x'));
+        $doc = document::normalise(self::doc(
+            self::titled('reveal', 'q', $many),
+            ['type' => 'blockquote', 'content' => $many],
+            ['type' => 'bulletList', 'content' => [['type' => 'listItem', 'content' => $many]]],
+            ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [['type' => 'tableCell', 'content' => $many]]]]]
+        ));
+        $this->assertCount(document::CONTAINER_MAX_BLOCKS, $doc['content'][0]['content'][1]['content']);
+        $this->assertCount(document::CONTAINER_MAX_BLOCKS, $doc['content'][1]['content']);
+        $this->assertCount(document::CONTAINER_MAX_BLOCKS, $doc['content'][2]['content'][0]['content']);
+        $this->assertCount(document::CONTAINER_MAX_BLOCKS, $doc['content'][3]['content'][0]['content'][0]['content']);
+    }
+
+    /**
+     * An accordion keeps ACCORDION_MAX_PANELS panels.
+     */
+    public function test_accordion_panel_cap(): void {
+        $panels = array_fill(0, document::ACCORDION_MAX_PANELS + 5, self::titled('accordionPanel', 'p', [self::p('b')]));
+        $doc = document::normalise(self::doc(['type' => 'accordion', 'content' => $panels]));
+        $this->assertCount(document::ACCORDION_MAX_PANELS, $doc['content'][0]['content']);
+    }
+
+    /**
+     * A run of flip cards keeps FLIPCARD_RUN_MAX cards; another block between two runs starts the count again, and a
+     * card that drops does not count.
+     */
+    public function test_flipcard_run_cap(): void {
+        $card = self::titled('flipcard', 'f', [self::p('b')]);
+        $count = fn(array $blocks): array => array_count_values(self::types(document::normalise(self::doc(...$blocks))));
+        $this->assertSame(['flipcard' => document::FLIPCARD_RUN_MAX], $count(array_fill(0, document::FLIPCARD_RUN_MAX + 5, $card)));
+
+        $split = array_merge(array_fill(0, document::FLIPCARD_RUN_MAX, $card), [self::p('between')], array_fill(0, 5, $card));
+        $this->assertSame(['flipcard' => document::FLIPCARD_RUN_MAX + 5, 'paragraph' => 1], $count($split));
+
+        $dropped = array_merge([self::titled('flipcard', 'no back', [])], array_fill(0, document::FLIPCARD_RUN_MAX, $card));
+        $this->assertSame(['flipcard' => document::FLIPCARD_RUN_MAX], $count($dropped));
+    }
+
+    /**
+     * A table keeps TABLE_MAX_ROWS rows of TABLE_MAX_COLS columns, a cell counting its colspan; spans are clipped to
+     * the room left, rows without cells drop, and so does a table without rows.
+     */
+    public function test_table_cap(): void {
+        $doc = document::normalise(self::doc(self::table(array_fill(0, 60, array_fill(0, 20, 'c')), true)));
+        $rows = $doc['content'][0]['content'];
+        $this->assertCount(document::TABLE_MAX_ROWS, $rows);
+        $this->assertCount(document::TABLE_MAX_COLS, $rows[0]['content']);
+        $this->assertSame('tableHeader', $rows[0]['content'][0]['type']);
+
+        $cell = fn(array $attrs): array => ['type' => 'tableCell', 'attrs' => $attrs, 'content' => [self::p('c')]];
+        $doc = document::normalise(self::doc(['type' => 'table', 'content' => [
+            ['type' => 'tableRow', 'content' => [
+                $cell(['colspan' => 5]),
+                $cell(['colspan' => 5]),
+                $cell(['colspan' => 5]),
+                $cell([]),
+            ]],
+            ['type' => 'tableRow', 'content' => []],
+            ['type' => 'tableRow', 'content' => [$cell(['rowspan' => 80, 'colspan' => 0, 'colwidth' => [99], 'align' => 'left'])]],
+            self::p('not a row'),
+        ]]));
+        $rows = $doc['content'][0]['content'];
+        $this->assertCount(2, $rows);
+        $this->assertSame([['colspan' => 5], ['colspan' => 5], ['colspan' => 2]], array_column($rows[0]['content'], 'attrs'));
+        $this->assertSame(['rowspan' => document::TABLE_MAX_ROWS - 1], $rows[1]['content'][0]['attrs']);
+
+        $empty = document::normalise(self::doc(['type' => 'table', 'content' => [['type' => 'tableRow']]]));
+        $this->assertSame([], $empty['content']);
+    }
+
+    /**
+     * Lists nest LIST_MAX_DEPTH deep, whatever their kinds, and keep LIST_MAX_ITEMS items a level; an item with
+     * nothing in it drops, one that does not start with a paragraph gets an empty one.
+     */
+    public function test_list_caps(): void {
+        $deep = self::items('bulletList', ['l4']);
+        foreach (['l3' => 'orderedList', 'l2' => 'bulletList', 'l1' => 'orderedList'] as $text => $type) {
+            $deep = self::items($type, [[$text, $deep]]);
+        }
+        $doc = document::normalise(self::doc($deep));
+        $l3 = $doc['content'][0]['content'][0]['content'][1]['content'][0]['content'][1]['content'][0];
+        $this->assertSame([self::p('l3')], $l3['content'], 'The fourth level drops.');
+
+        $items = document::normalise(self::doc(self::items('orderedList', array_fill(0, document::LIST_MAX_ITEMS + 50, 'i'))));
+        $this->assertCount(document::LIST_MAX_ITEMS, $items['content'][0]['content']);
+
+        $this->assertSame([], document::normalise(self::doc(['type' => 'bulletList', 'content' => [
+            ['type' => 'listItem', 'content' => [['type' => 'paragraph']]],
+            ['type' => 'listItem'],
+            self::p('not an item'),
+        ]]))['content']);
+
+        $doc = document::normalise(self::doc(['type' => 'bulletList', 'content' => [
+            ['type' => 'listItem', 'content' => [self::items('bulletList', ['nested'])]],
+        ]]));
+        $this->assertSame(['paragraph', 'bulletList'], array_column($doc['content'][0]['content'][0]['content'], 'type'));
+    }
+
+    /**
+     * A document keeps MAX_NODES nodes in all, whatever shape spends them, and normalises to itself at the cap.
+     */
+    public function test_node_cap(): void {
+        $texts = [];
+        for ($i = 0; $i < document::MAX_NODES + 10; $i++) {
+            $texts[] = self::t('t', $i % 2 ? [['type' => 'bold']] : []);
+        }
+        $doc = document::normalise(self::doc(['type' => 'paragraph', 'content' => $texts]));
+        $this->assertCount(document::MAX_NODES - 1, $doc['content'][0]['content'], 'The paragraph is one of the nodes.');
+        $this->assertSame($doc, document::normalise($doc));
     }
 
     /**
@@ -324,7 +798,8 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * An image survives only when its file exists in the item's own area and is an image type.
+     * An image survives only when its file exists in the item's own area and is an image type, wherever it sits:
+     * at the top, in an ivBody, a list item, a table cell or on a flip card's front.
      */
     public function test_image_must_be_an_own_image_file(): void {
         $this->resetAfterTest();
@@ -334,17 +809,37 @@ final class document_test extends \advanced_testcase {
         $this->store($contextid, 'icon.svg');
         $this->store($contextid, 'other.png', 8);
 
-        $image = fn(string $url): array => $this->doc([['image', ['file' => ['url' => $url]]]]);
-        $kept = fn(string $url): bool => !empty(document::normalise($image($url), $contextid, 7)['blocks']);
-
-        $this->assertTrue($kept('@@PLUGINFILE@@/a%20b.png'));
-        $this->assertTrue($kept('@@PLUGINFILE@@/v1..final.png'), 'Dots inside a name are not a path segment.');
-        $this->assertFalse($kept('@@PLUGINFILE@@/icon.svg'), 'An SVG is not an allowed image type.');
-        $this->assertFalse($kept('@@PLUGINFILE@@/other.png'), 'A file of another item is not this item\'s.');
-        $this->assertFalse($kept('@@PLUGINFILE@@/missing.png'));
-        $this->assertFalse($kept('@@PLUGINFILE@@/../a b.png'));
-        $this->assertFalse($kept('https://example.com/a.png'));
-        $this->assertFalse($kept('javascript:alert(1)'));
+        $placements = [
+            fn(array $image): array => $image,
+            fn(array $image): array => self::titled('callout', 'c', [$image]),
+            fn(array $image): array => ['type' => 'bulletList', 'content' => [
+                ['type' => 'listItem', 'content' => [self::p('i'), $image]],
+            ]],
+            fn(array $image): array => ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [$image]],
+            ]]]],
+            function (array $image): array {
+                $card = self::titled('flipcard', 'front', [self::p('back')]);
+                array_splice($card['content'], 1, 0, [$image]);
+                return $card;
+            },
+        ];
+        foreach ($placements as $place) {
+            $kept = fn(string $url): bool => document::referenced_files(
+                document::normalise(self::doc($place(self::image($url))), $contextid, 7)
+            ) !== [];
+            $this->assertTrue($kept('@@PLUGINFILE@@/a%20b.png'));
+            $this->assertTrue($kept('@@PLUGINFILE@@/v1..final.png'), 'Dots inside a name are not a path segment.');
+            $this->assertFalse($kept('@@PLUGINFILE@@/icon.svg'), 'An SVG is not an allowed image type.');
+            $this->assertFalse($kept('@@PLUGINFILE@@/other.png'), 'A file of another item is not this item\'s.');
+            $this->assertFalse($kept('@@PLUGINFILE@@/missing.png'));
+            $this->assertFalse($kept('@@PLUGINFILE@@/../a b.png'));
+        }
+        $structural = fn(string $url): bool => !document::is_empty(document::normalise(self::doc(self::image($url))));
+        $this->assertTrue($structural('@@PLUGINFILE@@/missing.png'), 'Without a context, the check is structural.');
+        $this->assertFalse($structural('https://example.com/a.png'));
+        $this->assertFalse($structural('javascript:alert(1)'));
+        $this->assertFalse($structural('@@PLUGINFILE@@/'));
     }
 
     /**
@@ -382,231 +877,331 @@ final class document_test extends \advanced_testcase {
         ], $repository->id, $fs->pack_reference($private));
         $this->store($contextid, 'copied.png');
 
-        $kept = fn(string $name): bool => !empty(document::normalise(
-            $this->doc([['image', ['file' => ['url' => '@@PLUGINFILE@@/' . $name]]]]),
-            $contextid,
-            7
-        )['blocks']);
+        $kept = fn(string $name): bool => !document::is_empty(
+            document::normalise(self::doc(self::image('@@PLUGINFILE@@/' . $name)), $contextid, 7)
+        );
         $this->assertTrue($kept('copied.png'), 'A copy of the same type is kept: the reference is what drops.');
         $this->assertFalse($kept('linked.png'));
     }
 
     /**
-     * The render prints each block with its cleaned markup and never the scripts, handlers or links the
-     * purifier refuses; a highlight survives as a span.
-     */
-    public function test_render_is_cleaned(): void {
-        $this->resetAfterTest();
-        $html = $this->render($this->doc([
-            ['header', ['text' => 'Title', 'level' => 1]],
-            ['paragraph', ['text' => 'Hi <b>there</b><script>alert(1)</script> <mark class="cdx-marker">hl</mark>'
-                . ' <a href="javascript:alert(2)">bad</a> <span onclick="x()">s</span>']],
-            ['image', ['file' => ['url' => '@@PLUGINFILE@@/a.png'], 'caption' => 'Cap <i>it</i> & "q"']],
-            ['warning', ['title' => 'Note', 'message' => '<img src=x onerror=alert(3)>m']],
-        ]));
-        $this->assertStringContainsString('<h2 class="h4">Title</h2>', $html);
-        $this->assertStringContainsString('Hi <b>there</b>', $html);
-        $this->assertStringContainsString('<span class="local-ivblocks-mark">hl</span>', $html);
-        $this->assertStringContainsString('/pluginfile.php/1/mod_flexbook/content/7/a.png', $html);
-        $this->assertStringContainsString('alt="Cap it &amp; &quot;q&quot;"', $html);
-        foreach (['<script', 'javascript:', 'onclick', 'onerror'] as $needle) {
-            $this->assertStringNotContainsString($needle, $html);
-        }
-    }
-
-    /**
-     * Nested lists render inside their item, an ordered list carries its start and type only at the top,
-     * and a table's first row becomes its head when flagged.
-     */
-    public function test_render_lists_and_tables(): void {
-        $html = $this->render($this->doc([
-            ['list', [
-                'style' => 'ordered',
-                'meta' => ['start' => 3, 'counterType' => 'lower-roman'],
-                'items' => [['content' => 'one', 'items' => [['content' => 'nested', 'items' => []]]]],
-            ]],
-            ['table', ['withHeadings' => true, 'content' => [['H1', 'H2'], ['a', 'b']]]],
-        ]));
-        $html = preg_replace('/>\s+</', '><', $html);
-        $this->assertStringContainsString(
-            '<ol class="local-ivblocks-list" start="3" type="i"><li>one<ol class="local-ivblocks-list" type="i">'
-                . '<li>nested</li></ol></li></ol>',
-            $html
-        );
-        $this->assertStringContainsString('<thead><tr><th scope="col">H1</th><th scope="col">H2</th></tr></thead>', $html);
-        $this->assertStringContainsString('<td>a</td><td>b</td>', $html);
-    }
-
-    /**
-     * The player URL is rebuilt at render from the source link, whatever `embed` the row carries.
-     */
-    public function test_render_rebuilds_the_embed(): void {
-        $html = $this->render(['blocks' => [[
-            'type' => 'embed',
-            'data' => [
-                'service' => 'vimeo',
-                'source' => 'https://vimeo.com/76979871',
-                'embed' => 'https://evil.example/frame',
-                'caption' => '',
-            ],
-        ]]]);
-        $this->assertStringContainsString('src="https://player.vimeo.com/video/76979871?title=0&amp;byline=0"', $html);
-        $this->assertStringContainsString('title="Vimeo"', $html);
-        $this->assertStringNotContainsString('evil.example', $html);
-    }
-
-    /**
-     * The accordion, reveal and flip card blocks keep their fields; an empty title, answer, front or back
-     * drops the block, and the reveal label is text: its tags dropped, trimmed to REVEAL_LABEL_MAX characters
-     * and stored escaped, so a second normalisation (the one export_for_template() runs) keeps it as it is.
-     */
-    public function test_v2_block_rules(): void {
-        $panel = $this->one('accordion', ['title' => 'T', 'open' => 1, 'exclusive' => true, 'extra' => 'x']);
-        $this->assertSame(['title' => 'T', 'body' => '', 'open' => true, 'exclusive' => true], $panel);
-        $this->assertFalse($this->one('accordion', ['title' => 'T', 'body' => 'B'])['open']);
-        $this->assertNull($this->one('accordion', ['title' => ' ', 'body' => 'B']));
-
-        $reveal = $this->one('reveal', ['prompt' => 'Q', 'label' => '  ' . str_repeat('é', 150) . ' ', 'body' => 'A']);
-        $this->assertSame(str_repeat('é', document::REVEAL_LABEL_MAX), $reveal['label']);
-        $this->assertSame('Go', $this->one('reveal', ['label' => '<b>Go</b>', 'body' => 'A'])['label']);
-        $escaped = $this->one('reveal', ['label' => 'Q&amp;A &quot;x&quot; &lt;ok&gt; &#039;', 'body' => 'A']);
-        $this->assertSame('Q&amp;A &quot;x&quot; &lt;ok&gt; &#039;', $escaped['label'], 'The editor sends the label escaped.');
-        $this->assertSame($escaped, $this->one('reveal', $escaped), 'Normalising a stored label changes nothing.');
-        $this->assertSame('', $this->one('reveal', ['label' => ['x'], 'body' => 'A'])['label']);
-        $this->assertNull($this->one('reveal', ['prompt' => 'Q', 'body' => ' ']));
-
-        $this->assertSame(['front' => 'F', 'back' => 'B'], $this->one('flipcard', ['front' => 'F', 'back' => 'B']));
-        $this->assertNull($this->one('flipcard', ['front' => 'F', 'back' => '']));
-        $this->assertNull($this->one('flipcard', ['front' => '', 'back' => 'B']));
-    }
-
-    /**
-     * A run of accordion panels or flip cards keeps GROUP_LIMITS blocks; another block between two runs
-     * starts the count again.
-     */
-    public function test_group_limits(): void {
-        $panel = ['accordion', ['title' => 'T', 'body' => 'B']];
-        $card = ['flipcard', ['front' => 'F', 'back' => 'B']];
-        $limit = document::GROUP_LIMITS;
-        $types = function (array $blocks): array {
-            return array_count_values(array_column(document::normalise($this->doc($blocks))['blocks'], 'type'));
-        };
-
-        $this->assertSame(['accordion' => $limit['accordion']], $types(array_fill(0, $limit['accordion'] + 5, $panel)));
-        $this->assertSame(['flipcard' => $limit['flipcard']], $types(array_fill(0, $limit['flipcard'] + 5, $card)));
-
-        $split = array_merge(array_fill(0, $limit['accordion'], $panel), [['delimiter', []]], array_fill(0, 5, $panel));
-        $this->assertSame(['accordion' => $limit['accordion'] + 5, 'delimiter' => 1], $types($split));
-        $mixed = array_merge(array_fill(0, $limit['flipcard'], $card), array_fill(0, 5, $panel), [$card]);
-        $this->assertSame(['flipcard' => $limit['flipcard'] + 1, 'accordion' => 5], $types($mixed));
-    }
-
-    /**
-     * Consecutive panels render as one accordion; the group's name, set only when its first panel is
-     * exclusive, is shared by its panels and unique per group and per item; `open` only where stored.
-     */
-    public function test_render_accordions(): void {
-        $panel = function (string $title, bool $exclusive = false, bool $open = false): array {
-            $body = "<p>{$title} body</p><script>x()</script>";
-            return ['accordion', ['title' => $title, 'body' => $body, 'open' => $open, 'exclusive' => $exclusive]];
-        };
-        $doc = $this->doc([
-            $panel('A1', true, true),
-            $panel('A2', false, true),
-            ['delimiter', []],
-            $panel('B1'),
-            $panel('B2', true),
-            ['paragraph', ['text' => 'between']],
-            $panel('C1', true),
-        ]);
-        $html = $this->render($doc);
-
-        $this->assertSame(3, substr_count($html, '<div class="local-ivblocks-accordion">'));
-        preg_match_all('~<details class="local-ivblocks-panel"([^>]*)>\s*<summary[^>]*>([^<]*)</summary>~', $html, $panels);
-        $this->assertSame(['A1', 'A2', 'B1', 'B2', 'C1'], $panels[2]);
-        $this->assertSame(
-            [' name="local-ivblocks-7-1" open', ' name="local-ivblocks-7-1" open', '', '', ' name="local-ivblocks-7-3"'],
-            $panels[1]
-        );
-        $this->assertStringContainsString('<p>A1 body</p>', $html);
-        $this->assertStringNotContainsString('<script', $html);
-
-        $other = document::export_for_template($doc, 1, 8);
-        $this->assertSame('local-ivblocks-8-1', $other['blocks'][0]['name']);
-    }
-
-    /**
-     * A reveal prints its label as escaped text and falls back to the default label; its prompt shows only when
-     * it has text, and its answer is cleaned. The document is rendered as it is stored, already normalised once,
-     * because the label must survive the second normalisation export_for_template() runs.
-     */
-    public function test_render_reveals(): void {
-        $html = $this->render(document::normalise($this->doc([
-            ['reveal', [
-                'prompt' => 'Why?',
-                'label' => '<b>Go</b> &amp; "see" &lt;3',
-                'body' => 'Because<img src=x onerror=alert(1)>',
-            ]],
-            ['reveal', ['prompt' => '<br>', 'label' => '   ', 'body' => 'Answer two']],
-            ['reveal', ['label' => 'Check &lt;ok&gt;', 'body' => 'Answer three']],
-        ])));
-        $this->assertStringContainsString('<p class="local-ivblocks-reveal-prompt">Why?</p>', $html);
-        $this->assertSame(1, substr_count($html, 'local-ivblocks-reveal-prompt'));
-        $this->assertStringContainsString('btn btn-secondary">Go &amp; &quot;see&quot; &lt;3</summary>', $html);
-        $this->assertStringContainsString(
-            'btn btn-secondary">' . get_string('revealdefaultlabel', 'local_ivblocks') . '</summary>',
-            $html
-        );
-        $this->assertStringContainsString('btn btn-secondary">Check &lt;ok&gt;</summary>', $html);
-        $this->assertStringContainsString('Because', $html);
-        $this->assertStringNotContainsString('onerror', $html);
-    }
-
-    /**
-     * Consecutive flip cards render as one grid, any other block starts a new one, and both faces are cleaned.
-     */
-    public function test_render_flipcards(): void {
-        $card = fn(string $front): array => ['flipcard', ['front' => $front, 'back' => "Back of {$front}<script>x()</script>"]];
-        $html = $this->render($this->doc([$card('One'), $card('Two'), ['paragraph', ['text' => 'p']], $card('Three')]));
-        $html = preg_replace('/>\s+</', '><', $html);
-
-        // Each face names its side to a screen reader, since the button's name changes when the card turns.
-        $front = '<span class="local-ivblocks-sr">' . get_string('ed_flipcardfront', 'local_ivblocks') . ': </span>';
-        $back = '<span class="local-ivblocks-sr">' . get_string('ed_flipcardback', 'local_ivblocks') . ': </span>';
-        $this->assertSame(2, substr_count($html, '<div class="local-ivblocks-flipcards">'));
-        $this->assertStringContainsString(
-            '<div class="local-ivblocks-flipcards"><details class="local-ivblocks-flipcard">'
-                . '<summary class="local-ivblocks-flipcard-card">'
-                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front"><span>' . $front . 'One</span></span>'
-                . '<span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back"><span>' . $back
-                . 'Back of One</span></span>'
-                . '</summary></details><details class="local-ivblocks-flipcard">',
-            $html
-        );
-        $this->assertSame(3, substr_count($html, '<details class="local-ivblocks-flipcard">'));
-        $this->assertStringNotContainsString('<script', $html);
-    }
-
-    /**
-     * Pruning deletes the files of the item's area the document does not name, and nothing else.
+     * Pruning deletes the files of the item's area the document does not name, nested images included, and nothing
+     * else.
      */
     public function test_prune_files(): void {
         $this->resetAfterTest();
         $contextid = (int) \context_system::instance()->id;
-        $this->store($contextid, 'kept.png');
-        $this->store($contextid, 'orphan.png');
+        foreach (['top.png', 'body.png', 'cell.png', 'front.png', 'orphan.png'] as $name) {
+            $this->store($contextid, $name);
+        }
         $this->store($contextid, 'orphan.png', 8);
-        $doc = document::normalise($this->doc([['image', ['file' => ['url' => '@@PLUGINFILE@@/kept.png']]]]), $contextid, 7);
+        $card = self::titled('flipcard', '', [self::p('back')]);
+        array_splice($card['content'], 1, 0, [self::image('@@PLUGINFILE@@/front.png')]);
+        $doc = document::normalise(self::doc(
+            self::image('@@PLUGINFILE@@/top.png'),
+            self::titled('reveal', 'q', [self::image('@@PLUGINFILE@@/body.png')]),
+            ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [self::image('@@PLUGINFILE@@/cell.png')]],
+            ]]]],
+            $card
+        ), $contextid, 7);
 
-        $this->assertSame(['/kept.png'], document::referenced_files($doc));
+        $this->assertSame(['/top.png', '/body.png', '/cell.png', '/front.png'], document::referenced_files($doc));
         $this->assertSame(1, document::prune_files($doc, $contextid, 7));
 
         $fs = get_file_storage();
-        $this->assertTrue($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', 'kept.png'));
+        foreach (['top.png', 'body.png', 'cell.png', 'front.png'] as $name) {
+            $this->assertTrue($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', $name), $name);
+        }
         $this->assertFalse($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', 'orphan.png'));
         $this->assertTrue(
             $fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 8, '/', 'orphan.png'),
             'Another item\'s area is never touched.'
         );
+    }
+
+    /**
+     * Paragraphs and headings render their alignment as a class of their own, headings one size down as before, text
+     * escaped and every mark as its element; a highlight is a `mark` with its colour's class.
+     */
+    public function test_render_text_blocks(): void {
+        $html = $this->render(self::doc(
+            self::p('Centred', [], ['textAlign' => 'center']),
+            ['type' => 'heading', 'attrs' => ['level' => 3, 'textAlign' => 'justify'], 'content' => [self::t('Title')]],
+            ['type' => 'heading', 'attrs' => ['level' => 2], 'content' => [self::t('Plain')]],
+            ['type' => 'paragraph', 'content' => [
+                self::t('<b>x</b> & "q" '),
+                self::t('b', [['type' => 'bold']]),
+                self::t('i', [['type' => 'italic']]),
+                self::t('u', [['type' => 'underline']]),
+                self::t('s', [['type' => 'strike']]),
+                self::t('c', [['type' => 'code']]),
+                self::t('2', [['type' => 'subscript']]),
+                self::t('3', [['type' => 'superscript']]),
+                ['type' => 'hardBreak'],
+                self::t('hl', [['type' => 'highlight']]),
+                self::t('green', [['type' => 'bold'], ['type' => 'highlight', 'attrs' => ['color' => '#d1e7dd']]]),
+            ]]
+        ));
+        $this->assertStringContainsString('<p class="local-ivblocks-align-center">Centred</p>', $html);
+        $this->assertStringContainsString('<h3 class="h5 local-ivblocks-align-justify">Title</h3>', $html);
+        $this->assertStringContainsString('<h2 class="h4">Plain</h2>', $html);
+        $this->assertStringContainsString(
+            '<p>&lt;b&gt;x&lt;/b&gt; &amp; "q" <strong>b</strong><em>i</em><u>u</u><s>s</s><code>c</code><sub>2</sub>'
+                . '<sup>3</sup><br />'
+                . '<mark class="local-ivblocks-mark">hl</mark>'
+                . '<strong><mark class="local-ivblocks-mark local-ivblocks-mark-green">green</mark></strong></p>',
+            $html
+        );
+    }
+
+    /**
+     * The render cleans the inline markup again: a row written without the form, with a script link and forged
+     * highlight tokens, reaches the page without either; a kept link carries rel="noopener" and no target.
+     */
+    public function test_render_is_cleaned(): void {
+        $html = $this->render(self::doc(['type' => 'paragraph', 'content' => [
+            self::t('bad', [['type' => 'link', 'attrs' => ['href' => 'javascript:alert(1)']]]),
+            self::t('data', [['type' => 'link', 'attrs' => ['href' => 'data:text/html,x']]]),
+            self::t("forged\u{E000}mark-red\u{E001}x\u{E000}/mark\u{E001}"),
+            self::t('good', [['type' => 'link', 'attrs' => ['href' => 'https://moodle.org/', 'target' => '_blank']]]),
+        ]]));
+        $this->assertStringContainsString(
+            '<p><a>bad</a><a>data</a>forgedmark-redx/mark<a rel="noopener" href="https://moodle.org/">good</a></p>',
+            $html
+        );
+        foreach (['javascript:', 'data:', 'target=', 'local-ivblocks-mark-red'] as $needle) {
+            $this->assertStringNotContainsString($needle, $html);
+        }
+    }
+
+    /**
+     * Lists render their items' blocks, an ordered list its start, and nested lists of either kind inside their item.
+     */
+    public function test_render_lists(): void {
+        $nested = self::items('bulletList', ['nested']);
+        $html = $this->render(self::doc(self::items('orderedList', [['one', $nested], 'two'], ['start' => 3])));
+        $this->assertStringContainsString(
+            '<ol class="local-ivblocks-list" start="3"><li><p>one</p><ul class="local-ivblocks-list"><li><p>nested</p></li></ul>'
+                . '</li>'
+                . '<li><p>two</p></li></ol>',
+            $html
+        );
+    }
+
+    /**
+     * A first row of header cells becomes the table's head; other header cells head their row; spans and the blocks
+     * of a cell render.
+     */
+    public function test_render_tables(): void {
+        $table = self::table([['H1', 'H2'], ['a', 'b']], true);
+        $table['content'][1]['content'][0]['type'] = 'tableHeader';
+        $table['content'][1]['content'][1] = ['type' => 'tableCell', 'attrs' => ['colspan' => 2, 'rowspan' => 3],
+            'content' => [self::items('bulletList', ['in a cell'])]];
+        $html = $this->render(self::doc($table, self::table([['x']])));
+        $this->assertStringContainsString(
+            '<table class="table table-bordered table-sm"><thead><tr><th scope="col"><p>H1</p></th><th scope="col"><p>H2</p></th>'
+                . '</tr>'
+                . '</thead><tbody><tr><th scope="row"><p>a</p></th><td colspan="2" rowspan="3"><ul class="local-ivblocks-list">'
+                . '<li><p>in a cell</p></li></ul></td></tr></tbody></table>',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<table class="table table-bordered table-sm"><tbody><tr><td><p>x</p></td></tr></tbody>',
+            $html
+        );
+    }
+
+    /**
+     * An image is served from the item's area, its alternative text falling back to its caption, the caption escaped
+     * and a wide image marked; a quote holds its blocks and a rule is a delimiter.
+     */
+    public function test_render_images_quotes_and_rules(): void {
+        $html = $this->render(self::doc(
+            self::image('@@PLUGINFILE@@/a.png', ['alt' => 'Logo & "x"', 'caption' => 'Cap <i>it</i>', 'wide' => true]),
+            self::image('@@PLUGINFILE@@/b.png', ['caption' => 'The caption']),
+            ['type' => 'blockquote', 'content' => [self::p('Quoted'), self::p('— Someone')]],
+            ['type' => 'horizontalRule']
+        ));
+        $this->assertMatchesRegularExpression(
+            '~<figure class="local-ivblocks-figure local-ivblocks-stretched"><img src="[^"]*/pluginfile\.php/1/'
+                . 'mod_flexbook/content/7/a\.png" alt="Logo &amp; &quot;x&quot;" class="img-fluid">'
+                . '<figcaption class="text-muted small mt-1">Cap &lt;i&gt;it&lt;/i&gt;</figcaption></figure>~',
+            $html
+        );
+        $this->assertStringContainsString('alt="The caption" class="img-fluid">', $html);
+        $this->assertStringContainsString('<figure class="local-ivblocks-figure"><img', $html);
+        $this->assertStringContainsString(
+            '<blockquote class="local-ivblocks-quote blockquote"><p>Quoted</p><p>— Someone</p></blockquote>'
+                . '<hr class="local-ivblocks-delimiter">',
+            $html
+        );
+    }
+
+    /**
+     * The player URL is built from the stored service and id, and the frame is named by the caption or the service.
+     */
+    public function test_render_embeds(): void {
+        $html = $this->render(self::doc(
+            ['type' => 'embed', 'attrs' => ['service' => 'vimeo', 'id' => '76979871', 'src' => 'https://evil.example/frame']],
+            ['type' => 'embed', 'attrs' => ['service' => 'youtube', 'id' => 'dQw4w9WgXcQ', 'caption' => 'A <b>video</b>']]
+        ));
+        $this->assertStringContainsString(
+            'src="https://player.vimeo.com/video/76979871?title=0&amp;byline=0" title="Vimeo"',
+            $html
+        );
+        $this->assertStringContainsString(
+            'src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" title="A &lt;b&gt;video&lt;/b&gt;"',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<figcaption class="text-muted small mt-1">A &lt;b&gt;video&lt;/b&gt;</figcaption>',
+            $html
+        );
+        $this->assertStringNotContainsString('evil.example', $html);
+    }
+
+    /**
+     * A callout keeps the warning's markup, its title escaped and shown only with text, its body made of blocks.
+     */
+    public function test_render_callouts(): void {
+        $html = $this->render(self::doc(
+            self::titled('callout', 'Note <b>this</b>', [self::p('First'), self::items('bulletList', ['point'])]),
+            self::titled('callout', '', [self::p('No title')])
+        ));
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-warning alert alert-warning" role="note"><p class="local-ivblocks-warning-title mb-1">'
+                . 'Note &lt;b&gt;this&lt;/b&gt;</p><div class="local-ivblocks-warning-body"><p>First</p>'
+                . '<ul class="local-ivblocks-list"><li><p>point</p></li></ul></div></div>',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-warning alert alert-warning" role="note"><div class="local-ivblocks-warning-body">'
+                . '<p>No title</p>',
+            $html
+        );
+    }
+
+    /**
+     * Each accordion's name, set only when it is exclusive, is shared by its panels and unique per accordion and
+     * per item; `open` only where stored; panel bodies hold blocks.
+     */
+    public function test_render_accordions(): void {
+        $accordion = fn(bool $exclusive, array ...$panels): array => [
+            'type' => 'accordion',
+            'attrs' => ['exclusive' => $exclusive],
+            'content' => $panels,
+        ];
+        $panel = function (string $title, bool $open = false): array {
+            return self::titled('accordionPanel', $title, [self::p("{$title} body")], ['open' => $open]);
+        };
+        $doc = self::doc(
+            $accordion(true, $panel('A1', true), $panel('A2')),
+            $accordion(false, $panel('B1')),
+            $accordion(true, $panel('C <1>'))
+        );
+        $html = $this->render($doc);
+
+        $this->assertSame(3, substr_count($html, '<div class="local-ivblocks-accordion">'));
+        preg_match_all(
+            '~<details class="local-ivblocks-panel"([^>]*)><summary class="local-ivblocks-panel-title">([^<]*)</summary>~',
+            $html,
+            $panels
+        );
+        $this->assertSame(['A1', 'A2', 'B1', 'C &lt;1&gt;'], $panels[2]);
+        $this->assertSame(
+            [' name="local-ivblocks-7-1" open', ' name="local-ivblocks-7-1"', '', ' name="local-ivblocks-7-3"'],
+            $panels[1]
+        );
+        $this->assertStringContainsString('<div class="local-ivblocks-panel-body"><p>A1 body</p></div></details>', $html);
+
+        $other = document::export_for_template($doc, 1, 8);
+        $this->assertSame('local-ivblocks-8-1', $other['nodes'][0]['panels'][0]['name']);
+    }
+
+    /**
+     * A reveal prints its label as escaped text or the default label; its prompt shows only with text, and its
+     * answer is made of blocks.
+     */
+    public function test_render_reveals(): void {
+        $html = $this->render(document::normalise(self::doc(
+            self::titled('reveal', 'Why?', [self::p('Because'), self::items('bulletList', ['one'])], ['label' => 'Go & "see" <3']),
+            self::titled('reveal', '', [self::p('Answer two')], ['label' => '   '])
+        )));
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-reveal"><p class="local-ivblocks-reveal-prompt">Why?</p>'
+                . '<details class="local-ivblocks-reveal-answer">'
+                . '<summary class="local-ivblocks-reveal-button btn btn-secondary">Go &amp; &quot;see&quot; &lt;3</summary>'
+                . '<div class="local-ivblocks-reveal-body"><p>Because</p><ul class="local-ivblocks-list"><li><p>one</p></li></ul>'
+                . '</div>',
+            $html
+        );
+        $this->assertSame(1, substr_count($html, 'local-ivblocks-reveal-prompt'));
+        $this->assertStringContainsString(
+            'btn btn-secondary">' . get_string('revealdefaultlabel', 'local_ivblocks') . '</summary>',
+            $html
+        );
+    }
+
+    /**
+     * A flip card is a details element whose summary is the front (its text, its optional image) and whose body is
+     * the back's blocks; consecutive cards share one grid. The front image is decorative beside front text, and named
+     * by its own alternative text without it. An image on the back is an image block like any other.
+     */
+    public function test_render_flipcards(): void {
+        $card = function (string $front): array {
+            return self::titled('flipcard', $front, [self::p("Back of {$front}"), self::items('bulletList', ['x'])]);
+        };
+        $pictured = self::titled('flipcard', '', [self::p('Back')]);
+        array_splice($pictured['content'], 1, 0, [self::image('@@PLUGINFILE@@/f.png', ['alt' => 'A heart'])]);
+        $both = self::titled('flipcard', 'Heart', [self::p('Back'), self::image('@@PLUGINFILE@@/h.png', ['alt' => 'Valves'])]);
+        array_splice($both['content'], 1, 0, [self::image('@@PLUGINFILE@@/g.png', ['alt' => 'Unused'])]);
+        $html = $this->render(self::doc($card('One'), $card('Two'), self::p('p'), $pictured, $both));
+
+        $front = '<span class="local-ivblocks-sr">' . get_string('ed_flipcardfront', 'local_ivblocks') . ': </span>';
+        $back = '<p class="local-ivblocks-sr">' . get_string('ed_flipcardback', 'local_ivblocks') . '</p>';
+        $this->assertSame(2, substr_count($html, '<div class="local-ivblocks-flipcards">'));
+        $this->assertSame(4, substr_count($html, '<details class="local-ivblocks-flipcard">'));
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-flipcards"><details class="local-ivblocks-flipcard">'
+                . '<summary class="local-ivblocks-flipcard-front">' . $front
+                . '<span class="local-ivblocks-flipcard-text">One</span></summary><div class="local-ivblocks-flipcard-back">'
+                . $back . '<p>Back of One</p><ul class="local-ivblocks-list"><li><p>x</p></li></ul></div></details>'
+                . '<details class="local-ivblocks-flipcard">',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '~<summary class="local-ivblocks-flipcard-front">' . preg_quote($front, '~')
+                . '<img src="[^"]*/f\.png" alt="A heart" class="local-ivblocks-flipcard-image"></summary>~',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '~<img src="[^"]*/g\.png" alt="" class="local-ivblocks-flipcard-image">'
+                . '<span class="local-ivblocks-flipcard-text">Heart</span>~',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '~<div class="local-ivblocks-flipcard-back">' . preg_quote($back, '~') . '<p>Back</p>'
+                . '<figure class="local-ivblocks-figure"><img src="[^"]*/h\.png" alt="Valves" class="img-fluid"></figure>'
+                . '</div></details></div>~',
+            $html,
+            'The back image renders as an image block, last in the last card of the grid.'
+        );
+        // The back's image is not taken for a second front image.
+        $this->assertSame(2, substr_count($html, 'class="local-ivblocks-flipcard-image"'));
+    }
+
+    /**
+     * A node nested in another renders once: every node context names every flag, so a paragraph inside a quote
+     * inside a callout does not pick up its ancestors' flags.
+     */
+    public function test_render_nested_nodes_once(): void {
+        $html = $this->render(self::doc(self::titled('callout', 'c', [
+            ['type' => 'blockquote', 'content' => [self::table([['cell']])]],
+        ])));
+        $this->assertSame(1, substr_count($html, '<blockquote'));
+        $this->assertSame(1, substr_count($html, 'local-ivblocks-warning-body'));
+        $this->assertSame(1, substr_count($html, '<table'));
+        $this->assertSame(1, substr_count($html, '<p>cell</p>'));
     }
 }

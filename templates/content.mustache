@@ -17,138 +17,57 @@
 {{!
     @template local_ivblocks/content
 
-    A block document as the learner reads it. Every field named *html is inline markup already passed
-    through clean_inline() by \local_ivblocks\local\document and is printed raw; every other value is
-    escaped here. An embed's src is built on the server from an allow-listed service.
-
-    Accordions, reveals and flip cards are native <details> elements and need no JavaScript. A panel
-    carries its group's name itself (false when the group is not exclusive) instead of reading it from
-    the enclosing accordion. The example shows a group that is not exclusive because the validator the
-    template lint runs predates `name` on <details> (WHATWG, 2023) and rejects it. A flip card keeps
-    both faces in its <summary>, so the whole card turns it either way; the hidden face is
-    visibility:hidden, out of the button's accessible name.
+    A block document as the learner reads it: each node through local_ivblocks/node, which renders the
+    blocks a node holds by calling itself. The contexts come from
+    \local_ivblocks\local\document::export_for_template(), where every node carries every is* flag; the
+    nested nodes of this example set their parent's flag to false for the same reason (see node.mustache).
 
     Example context (json):
     {
         "hasblocks": true,
-        "blocks": [
-            {"isheader": true, "h2": true, "html": "Introduction"},
-            {"isparagraph": true, "html": "Some <b>bold</b> text."},
-            {"islist": true, "list": {"ordered": false, "start": false, "type": false, "items": [
-                {"html": "First", "haschildren": true, "sublist": {"ordered": false, "start": false, "type": false,
-                 "items": [{"html": "Nested", "haschildren": false}]} }
-            ]} },
-            {"isimage": true, "url": "https://example.com/pluginfile.php/1/mod_flexbook/content/1/a.png",
-             "alt": "A caption", "captionhtml": "A caption", "hascaption": true,
-             "withborder": true, "withbackground": false, "stretched": false},
-            {"isquote": true, "html": "A quote", "captionhtml": "Someone", "hascaption": true, "centered": false},
-            {"isdelimiter": true},
-            {"istable": true, "hashead": true, "head": {"cells": [{"html": "Name"}, {"html": "Value"}]},
-             "rows": [{"cells": [{"html": "a"}, {"html": "1"}]}], "stretched": false},
-            {"iswarning": true, "titlehtml": "Note", "hastitle": true, "html": "Read this first."},
-            {"isembed": true, "src": "https://www.youtube-nocookie.com/embed/abcdefghijk", "title": "A video",
-             "captionhtml": "A video", "hascaption": true},
-            {"isaccordion": true, "name": false, "panels": [
-                {"titlehtml": "First panel", "html": "Its body.", "open": true, "name": false},
-                {"titlehtml": "Second panel", "html": "Another body.", "open": false, "name": false}
+        "nodes": [
+            {"isheading": true, "h2": true, "html": "Introduction", "align": false},
+            {"isparagraph": true, "html": "Some <strong>bold</strong> and <mark class=\"local-ivblocks-mark\">marked</mark> text.",
+             "align": "justify"},
+            {"isorderedlist": true, "start": 2, "items": [
+                {"children": [
+                    {"isparagraph": true, "isorderedlist": false, "html": "First", "align": false},
+                    {"isbulletlist": true, "isorderedlist": false, "items": [
+                        {"children": [{"isparagraph": true, "isbulletlist": false, "html": "Nested", "align": false} ]}
+                    ]}
+                ]}
             ]},
-            {"isreveal": true, "prompthtml": "What is 2 + 2?", "hasprompt": true, "label": "Show answer", "html": "4"},
+            {"isimage": true, "url": "https://example.com/pluginfile.php/1/mod_flexbook/content/1/a.png",
+             "alt": "A caption", "caption": "A caption", "hascaption": true, "wide": false},
+            {"isblockquote": true, "children": [
+                {"isparagraph": true, "isblockquote": false, "html": "A quote", "align": false} ]},
+            {"ishorizontalrule": true},
+            {"istable": true, "hashead": true,
+             "head": {"cells": [{"scope": "col", "colspan": false, "rowspan": false, "children": [
+                 {"isparagraph": true, "istable": false, "html": "Name", "align": false} ]} ]},
+             "rows": [{"cells": [{"isheader": false, "scope": false, "colspan": 1, "rowspan": false, "children": [
+                 {"isparagraph": true, "istable": false, "html": "a", "align": false} ]} ]} ]},
+            {"iscallout": true, "title": "Note", "hastitle": true, "children": [
+                {"isparagraph": true, "iscallout": false, "html": "Read this first.", "align": false} ]},
+            {"isembed": true, "src": "https://www.youtube-nocookie.com/embed/abcdefghijk", "title": "A video",
+             "caption": "A video", "hascaption": true},
+            {"isaccordion": true, "panels": [
+                {"title": "First panel", "open": true, "name": false, "children": [
+                    {"isparagraph": true, "isaccordion": false, "html": "Its body.", "align": false} ]},
+                {"title": "Second panel", "open": false, "name": false, "children": [
+                    {"isparagraph": true, "isaccordion": false, "html": "Another body.", "align": false} ]}
+            ]},
+            {"isreveal": true, "prompt": "What is 2 + 2?", "hasprompt": true, "label": "Show answer", "children": [
+                {"isparagraph": true, "isreveal": false, "html": "4", "align": false} ]},
             {"isflipcards": true, "cards": [
-                {"fronthtml": "Term", "backhtml": "Definition"},
-                {"fronthtml": "Another term", "backhtml": "Another definition"}
+                {"front": "Term", "hasfront": true, "image": false, "children": [
+                    {"isparagraph": true, "isflipcards": false, "html": "Definition", "align": false} ]},
+                {"front": "", "hasfront": false, "image": {"url": "https://example.com/b.png", "alt": "A heart"},
+                 "children": [{"isparagraph": true, "isflipcards": false, "html": "The heart", "align": false} ]}
             ]}
         ]
     }
 }}
 <div class="local-ivblocks-content p-3">
-    {{#blocks}}
-        {{#isparagraph}}<p>{{{html}}}</p>{{/isparagraph}}
-        {{#isheader}}
-            {{#h2}}<h2 class="h4">{{{html}}}</h2>{{/h2}}
-            {{#h3}}<h3 class="h5">{{{html}}}</h3>{{/h3}}
-            {{#h4}}<h4 class="h6">{{{html}}}</h4>{{/h4}}
-        {{/isheader}}
-        {{#islist}}{{#list}}{{> local_ivblocks/list }}{{/list}}{{/islist}}
-        {{#isimage}}
-            <figure class="local-ivblocks-figure{{#withborder}} local-ivblocks-border{{/withborder}}{{!
-                }}{{#withbackground}} local-ivblocks-background{{/withbackground}}{{!
-                }}{{#stretched}} local-ivblocks-stretched{{/stretched}}">
-                <img src="{{url}}" alt="{{alt}}" class="img-fluid">
-                {{#hascaption}}<figcaption class="text-muted small mt-1">{{{captionhtml}}}</figcaption>{{/hascaption}}
-            </figure>
-        {{/isimage}}
-        {{#isquote}}
-            <figure class="local-ivblocks-quote{{#centered}} text-center{{/centered}}">
-                <blockquote class="blockquote mb-1">{{{html}}}</blockquote>
-                {{#hascaption}}<figcaption class="text-muted small">{{{captionhtml}}}</figcaption>{{/hascaption}}
-            </figure>
-        {{/isquote}}
-        {{#isdelimiter}}<hr class="local-ivblocks-delimiter">{{/isdelimiter}}
-        {{#istable}}
-            <div class="local-ivblocks-table{{#stretched}} local-ivblocks-stretched{{/stretched}}">
-                <table class="table table-bordered table-sm">
-                    {{#hashead}}{{#head}}
-                        <thead><tr>{{#cells}}<th scope="col">{{{html}}}</th>{{/cells}}</tr></thead>
-                    {{/head}}{{/hashead}}
-                    <tbody>
-                        {{#rows}}<tr>{{#cells}}<td>{{{html}}}</td>{{/cells}}</tr>{{/rows}}
-                    </tbody>
-                </table>
-            </div>
-        {{/istable}}
-        {{#iswarning}}
-            <div class="local-ivblocks-warning alert alert-warning" role="note">
-                {{#hastitle}}<p class="local-ivblocks-warning-title mb-1">{{{titlehtml}}}</p>{{/hastitle}}
-                <div>{{{html}}}</div>
-            </div>
-        {{/iswarning}}
-        {{#isembed}}
-            <figure class="local-ivblocks-embed">
-                <div class="local-ivblocks-embed-frame">
-                    <iframe src="{{src}}" title="{{title}}" loading="lazy" allowfullscreen
-                        sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-                        allow="fullscreen; picture-in-picture; encrypted-media"
-                        referrerpolicy="strict-origin-when-cross-origin"></iframe>
-                </div>
-                {{#hascaption}}<figcaption class="text-muted small mt-1">{{{captionhtml}}}</figcaption>{{/hascaption}}
-            </figure>
-        {{/isembed}}
-        {{#isaccordion}}
-            <div class="local-ivblocks-accordion">
-                {{#panels}}
-                    <details class="local-ivblocks-panel"{{#name}} name="{{name}}"{{/name}}{{#open}} open{{/open}}>
-                        <summary class="local-ivblocks-panel-title">{{{titlehtml}}}</summary>
-                        <div class="local-ivblocks-panel-body">{{{html}}}</div>
-                    </details>
-                {{/panels}}
-            </div>
-        {{/isaccordion}}
-        {{#isreveal}}
-            <div class="local-ivblocks-reveal">
-                {{#hasprompt}}<p class="local-ivblocks-reveal-prompt">{{{prompthtml}}}</p>{{/hasprompt}}
-                <details class="local-ivblocks-reveal-answer">
-                    <summary class="local-ivblocks-reveal-button btn btn-secondary">{{label}}</summary>
-                    <div class="local-ivblocks-reveal-body">{{{html}}}</div>
-                </details>
-            </div>
-        {{/isreveal}}
-        {{#isflipcards}}
-            <div class="local-ivblocks-flipcards">
-                {{#cards}}
-                    <details class="local-ivblocks-flipcard">
-                        <summary class="local-ivblocks-flipcard-card">
-                            <span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-front">
-                                <span><span class="local-ivblocks-sr">{{!
-                                }}{{#str}}ed_flipcardfront, local_ivblocks{{/str}}: </span>{{{fronthtml}}}</span>
-                            </span>
-                            <span class="local-ivblocks-flipcard-face local-ivblocks-flipcard-back">
-                                <span><span class="local-ivblocks-sr">{{!
-                                }}{{#str}}ed_flipcardback, local_ivblocks{{/str}}: </span>{{{backhtml}}}</span>
-                            </span>
-                        </summary>
-                    </details>
-                {{/cards}}
-            </div>
-        {{/isflipcards}}
-    {{/blocks}}
+    {{#nodes}}{{> local_ivblocks/node }}{{/nodes}}
 </div>

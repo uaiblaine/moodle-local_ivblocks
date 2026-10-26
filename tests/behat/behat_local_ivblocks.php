@@ -15,8 +15,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Behat steps for the block editor: opening it on an interaction, and pasting the clipboard fixtures of
- * tests/fixtures/paste into it or through its converter.
+ * Behat steps for the block editor (Tiptap): opening it on an interaction, placing the caret, pasting the
+ * clipboard fixtures of tests/fixtures/paste into it or through its converter, and dragging a block by its handle.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -36,6 +36,18 @@ class behat_local_ivblocks extends behat_base {
 
     /** @var string The editor's holder in the modal form. */
     private const HOLDER = '[data-region="local_ivblocks-holder"]';
+
+    /** @var string The editable area Tiptap mounts in the holder (amd/src/editor/editor.js, editorProps). */
+    private const EDITABLE = '[data-region="local_ivblocks-holder"] .local-ivblocks-ed-content[contenteditable="true"]';
+
+    /**
+     * A script expression for the open editor: Tiptap sets the instance on its view's element.
+     *
+     * @return string
+     */
+    private static function editor_js(): string {
+        return 'document.querySelector(' . json_encode(self::EDITABLE) . ').editor';
+    }
 
     /**
      * What a fixture puts on the clipboard, as type => data: an HTML fixture with the RTF beside it, or
@@ -92,65 +104,75 @@ class behat_local_ivblocks extends behat_base {
         // The item menu is drawn as a dropdown away from the row; its Edit entry is the one shown.
         $this->execute_script("Array.from(document.querySelectorAll('.dropdown-item.edit'))
             .find((item) => item.offsetParent !== null).click();");
-        $this->ensure_element_exists(self::HOLDER . ' .ce-block', 'css_element');
+        // The editor module loads with the form, after the modal shows.
+        $this->ensure_element_exists(self::EDITABLE, 'css_element');
     }
 
     /**
-     * Pastes a clipboard fixture into the first paragraph of the open block editor, through a paste
-     * event carrying the fixture's types, and waits for the editor to add its blocks.
+     * Puts the caret at the end of the open block editor's document and the focus in the editor, so the keys typed
+     * next go there. Clicking would put the caret wherever the pointer lands in a line.
+     *
+     * @When /^I place the caret at the end of the block editor$/
+     */
+    public function i_place_the_caret_at_the_end_of_the_block_editor(): void {
+        $this->execute_script(self::editor_js() . ".commands.focus('end');");
+    }
+
+    /**
+     * Pastes a clipboard fixture at the end of the open block editor's document, through a paste event carrying the
+     * fixture's types on the editor's element (ProseMirror reads the clipboard from the event), and waits for the
+     * document to gain its blocks; the images a paste uploads come after the blocks.
      *
      * @When /^I paste the fixture "(?P<fixture>[^"]*)" into the block editor$/
      * @param string $fixture The fixture's path under tests/fixtures/paste.
      */
     public function i_paste_the_fixture_into_the_block_editor(string $fixture): void {
         $data = json_encode($this->clipboard($fixture));
-        $holder = json_encode(self::HOLDER);
-        $this->execute_script("(function(data, selector) {
-            const holder = document.querySelector(selector);
-            const target = holder.querySelector('.ce-paragraph[contenteditable]');
+        $editor = self::editor_js();
+        $this->execute_script("(function(data, editor) {
             const transfer = new DataTransfer();
             Object.keys(data).filter((type) => type.indexOf('/') > 0 && typeof data[type] === 'string')
                 .forEach((type) => transfer.setData(type, data[type]));
-            holder.dataset.blocksBeforePaste = holder.querySelectorAll('.ce-block').length;
-            target.focus();
-            target.dispatchEvent(new ClipboardEvent('paste', {clipboardData: transfer, bubbles: true, cancelable: true}));
-        })({$data}, {$holder});");
-        $this->spin(function () use ($holder): bool {
-            return (bool) $this->evaluate_script("return (function(holder) {
-                return holder.querySelectorAll('.ce-block').length > Number(holder.dataset.blocksBeforePaste);
-            })(document.querySelector({$holder}));");
+            editor.commands.focus('end');
+            editor.view.dom.dataset.blocksBeforePaste = editor.state.doc.childCount;
+            editor.view.dom.dispatchEvent(new ClipboardEvent('paste', {clipboardData: transfer, bubbles: true, cancelable: true}));
+        })({$data}, {$editor});");
+        $this->spin(function () use ($editor): bool {
+            return (bool) $this->evaluate_script("return (function(editor) {
+                return editor.state.doc.childCount > Number(editor.view.dom.dataset.blocksBeforePaste);
+            })({$editor});");
         });
     }
 
     /**
-     * Runs the paste converter (local_ivblocks/paste) over every fixture that has an expected output in
-     * tests/fixtures/paste/expected, and fails with the list of those whose source, clean HTML, blocks or notices
-     * differ.
+     * Runs the paste cleaner (local_ivblocks/editor/officepaste) in the browser over every fixture that has a tree in
+     * tests/fixtures/paste/expected-pm, and fails with the list of those whose source or clean HTML differ. The trees
+     * themselves are pinned by the jsdom harness tests/js/paste.mjs and, on the server, by
+     * tests/local/paste_fixtures_test.php.
      *
      * @Then /^the paste converter turns every fixture into its expected blocks$/
      */
     public function the_paste_converter_turns_every_fixture_into_its_expected_blocks(): void {
-        $this->execute_script("require(['local_ivblocks/paste'], function(paste) {
+        $this->execute_script("require(['local_ivblocks/editor/officepaste'], function(paste) {
             window.localIvblocksPaste = paste;
         });");
         $this->spin(function (): bool {
             return (bool) $this->evaluate_script('return Boolean(window.localIvblocksPaste);');
         });
-        $files = glob(self::FIXTURES . '/expected/*.json');
+        $files = glob(self::FIXTURES . '/expected-pm/*.json');
         if (!$files) {
-            throw new ExpectationException('There are no expected paste outputs.', $this->getSession());
+            throw new ExpectationException('There are no expected paste trees.', $this->getSession());
         }
         $failures = [];
         foreach ($files as $file) {
             $expected = json_decode(file_get_contents($file), true);
-            $data = $this->clipboard($expected['fixture']);
+            $data = $this->clipboard($expected['path']);
             $html = json_encode($data['text/html']);
             $rtf = json_encode($data['text/rtf'] ?? '');
             $actual = json_decode($this->evaluate_script("return JSON.stringify((function(paste, html, rtf) {
-                const result = paste.convert(html, {rtf: rtf});
-                return {source: paste.officeSource(html), html: result.clean, blocks: result.blocks, notices: result.notices};
+                return {source: paste.officeSource(html), html: paste.cleanForEditor(html, {rtf: rtf, uploads: true}).html};
             })(window.localIvblocksPaste, {$html}, {$rtf}));"), true);
-            foreach (['source', 'html', 'blocks', 'notices'] as $key) {
+            foreach (['source', 'html'] as $key) {
                 if ($actual[$key] !== $expected[$key]) {
                     $failures[] = $expected['fixture'] . ': ' . $key . ' is ' . json_encode($actual[$key]);
                 }
@@ -159,5 +181,52 @@ class behat_local_ivblocks extends behat_base {
         if ($failures) {
             throw new ExpectationException(implode("\n", $failures), $this->getSession());
         }
+    }
+
+    /**
+     * Drags the top-level block holding a text by its grip and drops it on the lower half of another one, so it lands
+     * below that block.
+     *
+     * The pointer really hovers the first block, which is how the drag handle learns which block it drags. Selenium
+     * cannot start a native HTML drag, so the drag itself is the events a browser fires, dispatched with one
+     * DataTransfer: dragstart on the grip (@tiptap/extension-drag-handle sets ProseMirror's view.dragging and selects
+     * the block), dragover and drop at a point of the target (ProseMirror's drop handler moves the slice there), and
+     * dragend.
+     *
+     * @When /^I drag the block "(?P<source>(?:[^"]|\\")*)" below the block "(?P<target>(?:[^"]|\\")*)" in the block editor$/
+     * @param string $source A text in the block to move.
+     * @param string $target A text in the block it goes below.
+     * @throws ExpectationException When a block is not found or the handle does not show.
+     */
+    public function i_drag_the_block_below_the_block_in_the_block_editor(string $source, string $target): void {
+        $block = function (string $text): string {
+            return "//div[@data-region='local_ivblocks-holder']//div[contains(concat(' ', normalize-space(@class), ' '), "
+                . "' local-ivblocks-ed-content ')]/*[contains(normalize-space(.), " . behat_context_helper::escape($text) . ")]";
+        };
+        $this->execute('behat_general::i_hover', [$block($source), 'xpath_element']);
+        $handles = json_encode(self::HOLDER . ' .local-ivblocks-ed-handles');
+        $this->spin(function () use ($handles): bool {
+            return (bool) $this->evaluate_script("return (function(handles) {
+                return Boolean(handles) && getComputedStyle(handles).visibility !== 'hidden' && handles.draggable;
+            })(document.querySelector({$handles}));");
+        }, [], behat_base::get_extended_timeout(), new ExpectationException(
+            'The block handles do not show beside "' . $source . '".',
+            $this->getSession()
+        ));
+        $editor = self::editor_js();
+        $text = json_encode($target);
+        $this->execute_script("(function(editor, handles, text) {
+            const target = Array.from(editor.view.dom.children).find((block) => block.textContent.indexOf(text) !== -1);
+            const grip = handles.querySelector('.local-ivblocks-ed-grip');
+            const transfer = new DataTransfer();
+            const rect = target.getBoundingClientRect();
+            const point = {clientX: rect.right - 4, clientY: rect.bottom - Math.min(4, rect.height / 4)};
+            const fire = (element, type, at) => element.dispatchEvent(new DragEvent(type,
+                Object.assign({dataTransfer: transfer, bubbles: true, cancelable: true}, at || {})));
+            fire(grip, 'dragstart');
+            fire(target, 'dragover', point);
+            fire(target, 'drop', point);
+            fire(grip, 'dragend');
+        })({$editor}, document.querySelector({$handles}), {$text});");
     }
 }

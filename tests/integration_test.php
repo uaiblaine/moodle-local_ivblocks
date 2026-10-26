@@ -78,9 +78,45 @@ final class integration_test extends \advanced_testcase {
         $html = flexbook_output_fragment_getcontent(['id' => $item->id]);
 
         $contextid = \context_module::instance($cm->id)->id;
-        $this->assertStringContainsString('Hello <b>learners</b>', $html);
+        // The row is in the Editor.js shape, which the read path converts with no upgrade step.
+        $this->assertStringContainsString('<p>Hello <strong>learners</strong></p>', $html);
         $this->assertStringContainsString("/pluginfile.php/{$contextid}/mod_flexbook/content/{$item->id}/pic.png", $html);
         $this->assertStringContainsString('alt="A picture"', $html);
+    }
+
+    /**
+     * A row in the ProseMirror shape renders through the fragment too, its container's body made of blocks.
+     */
+    public function test_learner_render_of_the_new_shape(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/flexbook/lib.php');
+        $this->resetAfterTest();
+        [, $cm, , $student] = $this->setup_interaction();
+        $flexbookid = (int) $cm->instance;
+        $item = $this->getDataGenerator()->get_plugin_generator('mod_flexbook')->create_interaction([
+            'flexbookid' => $flexbookid,
+            'type' => 'blocks',
+            'title' => 'Tree',
+            'content' => document::encode(['type' => 'doc', 'content' => [
+                ['type' => 'reveal', 'attrs' => ['label' => 'Show'], 'content' => [
+                    ['type' => 'ivTitle', 'content' => [['type' => 'text', 'text' => 'Why?']]],
+                    ['type' => 'ivBody', 'content' => [['type' => 'bulletList', 'content' => [
+                        ['type' => 'listItem', 'content' => [
+                            ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'One']]],
+                        ]],
+                    ]]]],
+                ]],
+            ]]),
+        ]);
+        $this->setUser($student);
+
+        $html = preg_replace('/>\s+</', '><', flexbook_output_fragment_getcontent(['id' => $item->id]));
+        $this->assertStringContainsString('<p class="local-ivblocks-reveal-prompt">Why?</p>', $html);
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-reveal-body"><ul class="local-ivblocks-list"><li><p>One</p></li></ul></div>',
+            $html,
+            'The structure survives format_text(): the purifier runs over inline markup only.'
+        );
     }
 
     /**

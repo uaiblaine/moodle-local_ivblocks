@@ -19,7 +19,8 @@ namespace local_ivblocks;
 use local_ivblocks\local\document;
 
 /**
- * Tests for the flexbook edit form: a whole submission with draft files, and what an edit reads.
+ * Tests for the flexbook edit form: a whole submission with draft files in either document shape, and what an
+ * edit reads.
  *
  * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage
  * stays in this docblock.
@@ -106,12 +107,54 @@ final class fbform_test extends \advanced_testcase {
         ));
         $saved = $form->process_dynamic_submission();
 
-        $stored = document::decode($saved->content);
-        $this->assertSame(['paragraph', 'image'], array_column($stored['blocks'], 'type'));
-        $this->assertSame('@@PLUGINFILE@@/named.png', $stored['blocks'][1]['data']['file']['url']);
+        // The Editor.js shape the client still posts is stored converted.
+        $stored = json_decode($saved->content, true);
+        $this->assertSame('doc', $stored['type']);
+        $this->assertSame(['paragraph', 'image'], array_column($stored['content'], 'type'));
+        $this->assertSame('@@PLUGINFILE@@/named.png', $stored['content'][1]['attrs']['src']);
+        $this->assertSame($stored, document::normalise($stored), 'The row is stored normalised.');
 
         $files = get_file_storage()->get_area_files($context->id, document::COMPONENT, document::FILEAREA, $saved->id, 'id', false);
         $this->assertSame(['named.png'], array_values(array_map(fn($f) => $f->get_filename(), $files)));
+    }
+
+    /**
+     * A ProseMirror document is saved too: an image nested in a container body moves out of the draft area and is
+     * kept, and the hostile parts are dropped.
+     */
+    public function test_submission_of_the_new_shape(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $draftitemid = file_get_unused_draft_itemid();
+        $nested = $this->draft_file($draftitemid, 'nested.png');
+        $this->draft_file($draftitemid, 'unused.png');
+
+        $json = json_encode(['type' => 'doc', 'content' => [
+            ['type' => 'reveal', 'attrs' => ['label' => 'Show'], 'content' => [
+                ['type' => 'ivTitle', 'content' => [['type' => 'text', 'text' => 'Question']]],
+                ['type' => 'ivBody', 'content' => [
+                    ['type' => 'image', 'attrs' => ['src' => $nested, 'alt' => 'Nested']],
+                    ['type' => 'accordion', 'content' => []],
+                ]],
+            ]],
+            ['type' => 'script', 'content' => [['type' => 'text', 'text' => 'x']]],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => $draftitemid])
+        ));
+        $saved = $form->process_dynamic_submission();
+
+        $stored = document::decode($saved->content);
+        $this->assertSame(['reveal'], array_column($stored['content'], 'type'));
+        $body = $stored['content'][0]['content'][1]['content'];
+        $this->assertSame([['type' => 'image', 'attrs' => [
+            'src' => '@@PLUGINFILE@@/nested.png',
+            'alt' => 'Nested',
+            'caption' => '',
+            'wide' => false,
+        ]]], $body);
+        $files = get_file_storage()->get_area_files($context->id, document::COMPONENT, document::FILEAREA, $saved->id, 'id', false);
+        $this->assertSame(['nested.png'], array_values(array_map(fn($f) => $f->get_filename(), $files)));
     }
 
     /**
@@ -146,7 +189,9 @@ final class fbform_test extends \advanced_testcase {
             '/',
             'gone.png'
         ), 'The edit draft holds the stored image, as the form\'s would.');
-        $second = json_encode(['blocks' => [['type' => 'paragraph', 'data' => ['text' => 'Only text']]]]);
+        $second = json_encode(['type' => 'doc', 'content' => [
+            ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Only text']]],
+        ]]);
         $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
             $this->posted($flexbook, $context, ['id' => $saved->id, 'content' => $second, 'blocksdraftitemid' => $editdraft])
         ));
@@ -171,7 +216,7 @@ final class fbform_test extends \advanced_testcase {
         ));
         $saved = $form->process_dynamic_submission();
 
-        $this->assertSame(['paragraph'], array_column(document::decode($saved->content)['blocks'], 'type'));
+        $this->assertSame(['paragraph'], array_column(document::decode($saved->content)['content'], 'type'));
     }
 
     /**
@@ -226,37 +271,48 @@ final class fbform_test extends \advanced_testcase {
         $content = $property->getValue($form)->getElement('content')->getValue();
         $this->assertStringContainsString('Stored text', $content);
         $this->assertStringNotContainsString('Forged text', $content);
+        $this->assertSame('doc', json_decode($content, true)['type'], 'The stored Editor.js row is handed over converted.');
     }
 
     /**
      * A row written without the form (mod_flexbook's services store `content` as sent) reaches the editor
-     * cleaned, its highlight kept: the editor puts every field back into the page with innerHTML.
+     * normalised, in either shape: markup becomes text and marks, a script link loses its target, the highlight stays.
      */
     public function test_edit_cleans_a_row_written_without_the_form(): void {
         $this->resetAfterTest();
         [$flexbook, $cm, $context] = $this->activity();
-        $item = $this->getDataGenerator()->get_plugin_generator('mod_flexbook')->create_interaction([
-            'flexbookid' => $flexbook->id,
-            'type' => 'blocks',
-            'content' => json_encode(['blocks' => [['type' => 'paragraph', 'data' => [
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_flexbook');
+        $rows = [
+            json_encode(['blocks' => [['type' => 'paragraph', 'data' => [
                 'text' => 'Kept <mark class="cdx-marker">hl</mark><img src="x" onerror="alert(1)">',
             ]]]]),
-        ]);
+            json_encode(['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [
+                ['type' => 'text', 'text' => 'Kept '],
+                ['type' => 'text', 'text' => 'hl', 'marks' => [['type' => 'highlight'], ['type' => 'onerror']]],
+                ['type' => 'text', 'text' => 'x', 'marks' => [['type' => 'link', 'attrs' => ['href' => 'javascript:alert(1)']]]],
+            ]]]]),
+        ];
+        foreach ($rows as $row) {
+            $item = $generator->create_interaction(['flexbookid' => $flexbook->id, 'type' => 'blocks', 'content' => $row]);
+            $form = new fbform(null, null, 'post', '', [], true, [
+                'id' => $item->id,
+                'contextid' => $context->id,
+                'annotationid' => $flexbook->id,
+                'cmid' => $cm->id,
+                'type' => 'blocks',
+            ]);
+            $form->set_data_for_dynamic_submission();
 
-        $form = new fbform(null, null, 'post', '', [], true, [
-            'id' => $item->id,
-            'contextid' => $context->id,
-            'annotationid' => $flexbook->id,
-            'cmid' => $cm->id,
-            'type' => 'blocks',
-        ]);
-        $form->set_data_for_dynamic_submission();
-
-        $property = new \ReflectionProperty($form, '_form');
-        $property->setAccessible(true);
-        $content = $property->getValue($form)->getElement('content')->getValue();
-        $this->assertStringContainsString('Kept <mark class=\"cdx-marker\">hl<\/mark>', json_encode(json_decode($content)));
-        $this->assertStringNotContainsString('onerror', $content);
+            $property = new \ReflectionProperty($form, '_form');
+            $property->setAccessible(true);
+            $content = json_decode($property->getValue($form)->getElement('content')->getValue(), true);
+            $this->assertSame(
+                ['type' => 'text', 'text' => 'hl', 'marks' => [['type' => 'highlight']]],
+                $content['content'][0]['content'][1]
+            );
+            $this->assertStringNotContainsString('onerror', json_encode($content));
+            $this->assertStringNotContainsString('javascript:', json_encode($content));
+        }
     }
 
     /**
@@ -310,17 +366,93 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
-     * A document with no blocks is refused by validation.
+     * The holder hands the Tiptap client everything it reads besides the document: the texts of every part of the
+     * editor, the highlight colours the server keeps, the file picker's options, the image types and the caps the
+     * editor enforces, each the server's own constant, and nothing of the Editor.js line (its i18n dictionary is gone
+     * with it).
+     */
+    public function test_editor_gets_what_the_client_needs(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => '', 'blocksdraftitemid' => file_get_unused_draft_itemid()])
+        ));
+        $property = new \ReflectionProperty($form, '_form');
+        $property->setAccessible(true);
+        $html = $property->getValue($form)->getElement('blocksholder')->toHtml();
+        $attribute = function (string $name) use ($html): ?array {
+            if (!preg_match('~data-' . $name . '="([^"]*)"~', $html, $match)) {
+                return null;
+            }
+            return json_decode(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'), true);
+        };
+
+        $this->assertStringContainsString('data-region="local_ivblocks-holder"', $html);
+        $this->assertNull($attribute('messages'), 'No Editor.js dictionary.');
+
+        $config = $attribute('toolconfig');
+        $this->assertSame(
+            ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
+                'image', 'markdown', 'paste', 'highlights'],
+            array_keys($config)
+        );
+        $this->assertSame(get_string('ed_toolbold', 'local_ivblocks'), $config['selection']['bold']);
+        $this->assertSame(get_string('ed_slashlabel', 'local_ivblocks'), $config['slash']['label']);
+        $this->assertSame(get_string('ed_accordionaddpanel', 'local_ivblocks'), $config['nodes']['addPanel']);
+        $this->assertSame(get_string('revealdefaultlabel', 'local_ivblocks'), $config['nodes']['revealDefaultLabel']);
+        $this->assertSame(get_string('ed_imagealt', 'local_ivblocks'), $config['image']['alt']);
+        $this->assertSame(
+            array_keys(document::HIGHLIGHT_COLOURS),
+            array_column($config['highlights'], 'name'),
+            'The editor offers exactly the colours the server keeps.'
+        );
+        $this->assertSame(array_values(document::HIGHLIGHT_COLOURS), array_column($config['highlights'], 'color'));
+
+        $picker = $attribute('filepicker');
+        $this->assertNotEmpty($picker['client_id']);
+        $this->assertSame(['id' => (int) $context->id], $picker['context']);
+        $this->assertSame(array_keys(document::image_types()), $attribute('imagetypes'));
+        $limits = $attribute('limits');
+        $this->assertSame(
+            [
+                'tableRows' => document::TABLE_MAX_ROWS,
+                'tableColumns' => document::TABLE_MAX_COLS,
+                'maxBlocks' => document::MAX_BLOCKS,
+                'containerBlocks' => document::CONTAINER_MAX_BLOCKS,
+                'accordionPanels' => document::ACCORDION_MAX_PANELS,
+                'flipcardRun' => document::FLIPCARD_RUN_MAX,
+                'listDepth' => document::LIST_MAX_DEPTH,
+                'listItems' => document::LIST_MAX_ITEMS,
+            ],
+            $limits,
+            'The editor stops where normalise() cuts.'
+        );
+        $this->assertSame(fbform::editor_limits(), $limits);
+        // Every cap the block guard enforces has the text that names it, keyed alike (amd/src/editor/limits.js).
+        $this->assertSame(['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun'], array_keys($config['limits']));
+        foreach ($config['limits'] as $cap => $text) {
+            $this->assertStringContainsString((string) $limits[$cap], $text, $cap);
+        }
+    }
+
+    /**
+     * A document with no content, in either shape, is refused by validation; one with content passes.
      */
     public function test_empty_document_is_refused(): void {
         $this->resetAfterTest();
         [$flexbook, , $context] = $this->activity();
-        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
-            $this->posted($flexbook, $context, [
-                'content' => '{"blocks":[]}',
-                'blocksdraftitemid' => file_get_unused_draft_itemid(),
-            ])
-        ));
-        $this->assertFalse($form->is_validated());
+        $validated = function (string $content) use ($flexbook, $context): bool {
+            $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+                $this->posted($flexbook, $context, [
+                    'content' => $content,
+                    'blocksdraftitemid' => file_get_unused_draft_itemid(),
+                ])
+            ));
+            return $form->is_validated();
+        };
+        $this->assertFalse($validated('{"blocks":[]}'));
+        $this->assertFalse($validated('{"type":"doc","content":[]}'));
+        $this->assertFalse($validated('not json'));
+        $this->assertTrue($validated('{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}'));
     }
 }

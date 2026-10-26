@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Version information for the Editor.js content type.
+ * Version information for the block editor content type.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'local_ivblocks';
-$plugin->release      = '0.3.0';
-$plugin->version      = 2026102400;
+$plugin->release      = '0.4.0';
+$plugin->version      = 2026102500;
 $plugin->requires     = 2024100700;
 $plugin->supported    = [405, 503];
 $plugin->maturity     = MATURITY_BETA;

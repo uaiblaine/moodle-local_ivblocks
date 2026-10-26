@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clipboard capture</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+#log { white-space: pre-wrap; font-size: 12px; background: #f5f5f5; padding: 8px; }
+</style>
+</head>
+<body>
+<h1>local_ivblocks clipboard capture</h1>
+<p>Open this file in the browser to capture from (a file URL works), copy in Word, Excel or Google Docs, and paste
+anywhere on this page. It records every type the paste carries and offers it as <code>capture.json</code>, the format
+of the fixtures in <code>excel/</code>; save it there, or take its <code>text/html</code> (and <code>text/rtf</code>)
+into <code>word/</code> as a pair of files. Nothing is sent anywhere.</p>
+<div id="log">Waiting for a paste.</div>
+<script>
+document.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const out = {source: navigator.userAgent, types: [...e.clipboardData.types]};
+    e.clipboardData.types.forEach((type) => {
+        if (type !== 'Files') {
+            out[type] = e.clipboardData.getData(type);
+        }
+    });
+    out.files = [...e.clipboardData.files].map((f) => ({name: f.name, type: f.type, size: f.size}));
+    const json = JSON.stringify(out, null, 1);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
+    link.download = 'capture.json';
+    link.textContent = 'Download capture.json';
+    const log = document.getElementById('log');
+    log.textContent = json.slice(0, 4000);
+    log.prepend(link, document.createElement('br'));
+});
+</script>
+</body>
+</html>

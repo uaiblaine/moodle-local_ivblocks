@@ -8,6 +8,8 @@ Feature: A block document renders for a learner
   # (tests/local/document_test.php, tests/fbform_test.php). What only a browser shows is that the
   # player asks flexbook's fragment for this content type and puts the server's HTML on the page, and
   # that the accordion, reveal and flip card open and close with no script of ours (native <details>).
+  # "Block document" is stored in the Editor.js shape of the 0.3 line, which the read path converts with no
+  # upgrade step; "Interactive blocks" is stored as the editor saves today, ProseMirror JSON.
 
   Background:
     Given the following config values are set as admin:
@@ -27,7 +29,7 @@ Feature: A block document renders for a learner
     And the following "mod_flexbook > interactions" exist:
       | flexbook      | title           | type   | content |
       | Test flexbook | Block document  | blocks | {"blocks":[{"type":"header","data":{"text":"Block heading","level":2}},{"type":"paragraph","data":{"text":"A paragraph of <b>bold</b> text."}},{"type":"list","data":{"style":"unordered","items":[{"content":"First point","items":[]}]}},{"type":"paragraph","data":{"text":"<script>document.body.dataset.xss='1'</script>Safe"}}]} |
-      | Test flexbook | Interactive blocks | blocks | {"blocks":[{"type":"accordion","data":{"title":"Panel one","body":"Panel one body","exclusive":true}},{"type":"accordion","data":{"title":"Panel two","body":"Panel two body","exclusive":true}},{"type":"reveal","data":{"prompt":"What is two plus two?","label":"","body":"The answer is four"}},{"type":"flipcard","data":{"front":"Card front","back":"Card back"}}]} |
+      | Test flexbook | Interactive blocks | blocks | {"type":"doc","content":[{"type":"accordion","attrs":{"exclusive":true},"content":[{"type":"accordionPanel","attrs":{"open":false},"content":[{"type":"ivTitle","content":[{"type":"text","text":"Panel one"}]},{"type":"ivBody","content":[{"type":"paragraph","content":[{"type":"text","text":"Panel one body"}]}]}]},{"type":"accordionPanel","attrs":{"open":false},"content":[{"type":"ivTitle","content":[{"type":"text","text":"Panel two"}]},{"type":"ivBody","content":[{"type":"paragraph","content":[{"type":"text","text":"Panel two body"}]}]}]}]},{"type":"reveal","attrs":{"label":""},"content":[{"type":"ivTitle","content":[{"type":"text","text":"What is two plus two?"}]},{"type":"ivBody","content":[{"type":"paragraph","content":[{"type":"text","text":"The answer is four"}]}]}]},{"type":"flipcard","content":[{"type":"ivTitle","content":[{"type":"text","text":"Card front"}]},{"type":"ivBody","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Card back"}]}]}]}]}]}]} |
 
   @javascript
   Scenario: A student reads the rendered blocks
@@ -54,5 +56,6 @@ Feature: A block document renders for a learner
     And I should see "The answer is four"
     And I should not see "Card back"
     And I click on "Card front" "text" in the ".local-ivblocks-flipcard" "css_element"
-    And I should see "Card back"
-    And I should not see "Card front"
+    # The back holds blocks; the front stays above it as a bar that turns the card back.
+    And I should see "Card back" in the ".local-ivblocks-flipcard-back ul" "css_element"
+    And I should see "Card front" in the ".local-ivblocks-flipcard" "css_element"

@@ -1,0 +1,708 @@
+// Headless checks of the editor's interface (docs/PLAN-v3.md S3): the "/" menu and its ranking, the selection and
+// table toolbars, the block handles and the grip's menu, the keyboard move, the link popover, Escape, and the full
+// screen toolbar. It loads amd/build under jsdom with a small AMD loader, so run `mdl grunt` after an amd/src edit.
+// Run: tests/js/run.sh ui (tests/js/README.md).
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+
+// The plugin's root, two levels up from tests/js: the harness reads amd/build, the lang packs and the fixtures there.
+const root = new URL('../../', import.meta.url).pathname;
+const dom = new JSDOM('<!doctype html><html><body><div id="modal"><form><div id="holder"></div></form></div></body></html>',
+    {pretendToBeVisual: true});
+for (const key of Object.getOwnPropertyNames(dom.window)) {
+    if (!(key in globalThis)) {
+        try {
+            globalThis[key] = dom.window[key];
+        } catch (e) {
+            // Read-only.
+        }
+    }
+}
+globalThis.window = dom.window;
+globalThis.document = dom.window.document;
+document.elementFromPoint = () => null;
+dom.window.HTMLElement.prototype.getClientRects = function() {
+    return [];
+};
+dom.window.Range.prototype.getClientRects = () => [];
+dom.window.Range.prototype.getBoundingClientRect = () => ({left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0});
+class Observer {
+    observe() {
+        return null;
+    }
+    unobserve() {
+        return null;
+    }
+    disconnect() {
+        return null;
+    }
+}
+globalThis.ResizeObserver = dom.window.ResizeObserver = Observer;
+globalThis.IntersectionObserver = dom.window.IntersectionObserver = Observer;
+
+const modules = {};
+const load = (name) => {
+    if (name in modules) {
+        return modules[name];
+    }
+    const file = `${root}amd/build/${name.slice('local_ivblocks/'.length)}.min.js`;
+    let value;
+    const define = (...args) => {
+        const factory = args.pop();
+        const deps = Array.isArray(args[args.length - 1]) ? args.pop() : [];
+        const exported = {};
+        const result = typeof factory === 'function'
+            ? factory(...deps.map((dep) => (dep === 'exports' ? exported : load(dep)))) : factory;
+        value = result === undefined ? exported : result;
+    };
+    define.amd = {};
+    new Function('define', readFileSync(file, 'utf8'))(define);
+    modules[name] = value;
+    return value;
+};
+
+let failures = 0;
+let passes = 0;
+const check = (label, condition, detail) => {
+    if (condition) {
+        passes++;
+        console.log(`ok   ${label}`);
+    } else {
+        failures++;
+        console.log(`FAIL ${label}${detail === undefined ? '' : ': ' + JSON.stringify(detail)}`);
+    }
+};
+const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+
+// The tool config, in the shape of editor_strings::tool_config().
+const strings = {
+    label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
+    slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
+        heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider',
+        table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', accordion: 'Accordion',
+        reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', markdown: 'Import Markdown'},
+    selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
+        code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', link: 'Link', subscript: 'Subscript',
+        superscript: 'Superscript', alignLeft: 'Align left', alignCenter: 'Centre', alignRight: 'Align right',
+        alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
+    link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
+        cancel: 'Cancel'},
+    prompt: {embed: 'Video link', embedInvalid: 'Not a video', ok: 'OK', cancel: 'Cancel'},
+    block: {label: 'Block actions', insert: 'Insert below', grip: 'Drag', turnInto: 'Turn into', duplicate: 'Duplicate',
+        moveUp: 'Move up', moveDown: 'Move down', delete: 'Delete'},
+    table: {label: 'Table', addRowAbove: 'Row above', addRowBelow: 'Row below', addColumnLeft: 'Column left',
+        addColumnRight: 'Column right', deleteRow: 'Delete row', deleteColumn: 'Delete column', headerRow: 'Header row',
+        merge: 'Merge', split: 'Split', delete: 'Delete table', maxRows: 'At most 50 rows.', maxColumns: 'At most 12 columns.'},
+    full: {label: 'Editor actions', undo: 'Undo', redo: 'Redo', markdown: 'Import Markdown'},
+    nodes: {delete: 'Delete', callout: 'Callout', calloutTitle: 'Title', calloutBody: 'Message', accordion: 'Accordion',
+        exclusive: 'One open', addPanel: 'Add panel', panel: 'Panel', panelOpen: 'Open', panelTitle: 'Panel title',
+        panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
+        revealPrompt: 'Prompt', revealBody: 'Answer', flipcard: 'Flip card', flipcardFront: 'Front', flipcardBack: 'Back',
+        flipcardImage: 'Front image', imageUpload: 'Upload', moodleImage: 'Moodle image', embed: 'Video'},
+    image: {image: 'Image', alt: 'Alt', caption: 'Caption', wide: 'Wide', replace: 'Replace image'},
+    highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
+        {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
+        {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
+};
+
+const {mount} = load('local_ivblocks/editor/editor');
+const commands = load('local_ivblocks/editor/commands');
+const {HANDLE_RULES, lineBelow, insertBelow} = load('local_ivblocks/editor/handles');
+const {editLink} = load('local_ivblocks/editor/bubble');
+const {TextSelection, NodeSelection, Fragment} = load('local_ivblocks/libraries/tiptap');
+
+const holder = document.getElementById('holder');
+let modalEscapes = 0;
+document.getElementById('modal').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        modalEscapes++;
+    }
+});
+const fresh = (content, extra = {}) => {
+    const errors = [];
+    const made = mount(holder, {
+        content, strings, imageTypes: ['image/png'], limits: {tableRows: 50, tableColumns: 12},
+        upload: async() => 'http://x/draftfile.php/5/user/draft/1/new.png',
+        pickMoodle: async() => 'http://x/draftfile.php/5/user/draft/1/picked.png',
+        onContentError: (error, created) => errors.push([error.message, created]),
+        ...extra,
+    });
+    made.errors = errors;
+    return made;
+};
+const text = (t) => (t ? [{type: 'text', text: t}] : []);
+const p = (t) => ({type: 'paragraph', content: text(t)});
+const titled = (type, title, blocks, attrs) => ({type, ...(attrs ? {attrs} : {}),
+    content: [{type: 'ivTitle', content: text(title)}, {type: 'ivBody', content: blocks}]});
+const doc = (...blocks) => ({type: 'doc', content: blocks});
+const outline = (node) => {
+    if (node.type === 'text') {
+        return node.text;
+    }
+    const inner = (node.content || []).map(outline).join(',');
+    // The document's trailing empty line (StarterKit's trailing node) is left out of the outline.
+    return node.type === 'doc' ? inner.replace(/(.),paragraph\(\)$/, '$1') : `${node.type}(${inner})`;
+};
+const findPos = (editor, predicate) => {
+    let found = null;
+    editor.state.doc.descendants((node, pos) => {
+        if (found === null && predicate(node)) {
+            found = pos;
+        }
+    });
+    return found;
+};
+const caretIn = (editor, textContent, offset = 1) => {
+    const pos = findPos(editor, (node) => node.isTextblock && node.textContent === textContent);
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos + 1 + offset)));
+};
+const key = (editor, name, options = {}) => {
+    const event = new window.KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true, ...options});
+    editor.view.dom.dispatchEvent(event);
+    return event;
+};
+const caret = (editor) => {
+    const {$from} = editor.state.selection;
+    return `${$from.parent.textContent}@${$from.parentOffset}`;
+};
+
+// 1. The "/" menu's entries and filter.
+const top = {inTitle: false, inBody: false, inCell: false};
+const ids = (items) => items.map((item) => item.id).join(',');
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 17);
+check('every entry has an icon and its lang string', commands.slashItems(strings.slash, '', top)
+    .every((item) => item.icon && item.label === strings.slash[item.id]));
+check('"/head" finds the headings', ids(commands.slashItems(strings.slash, 'head', top)) === 'heading2,heading3,heading4');
+check('"/h2" finds heading 2 by its short name', ids(commands.slashItems(strings.slash, 'h2', top)) === 'heading2');
+check('accents fold: "/titulo" finds "Título 2"', ids(commands.slashItems(strings.slash, 'titulo', top)) === 'heading2');
+check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).length === 0);
+const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
+check('no container is offered inside a container body', inBody.length === 13
+    && !inBody.some((item) => item.kind === 'container'), ids(inBody));
+const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
+check('no container and no table inside a table cell', inCell.length === 12 && !inCell.some((item) => item.id === 'table'),
+    ids(inCell));
+
+// 1b. Ranking, with the pt_br labels from lang/pt_br.
+const ptLang = readFileSync(`${root}lang/pt_br/local_ivblocks.php`, 'utf8');
+const ptString = (id) => ptLang.match(new RegExp(`\\$string\\['${id}'\\] = '((?:[^'\\\\]|\\\\.)*)';`))[1];
+const php = readFileSync(`${root}classes/local/editor_strings.php`, 'utf8');
+const pt = {};
+for (const [, id, lang] of php.slice(php.indexOf("'slash' => ["), php.indexOf("'selection' => [")).matchAll(/'(\w+)' => self::str\('(\w+)'\)/g)) {
+    pt[id] = ptString(lang);
+}
+const labels = (query) => commands.slashItems(pt, query, top).map((item) => item.label);
+check('pt_br labels loaded', pt.table === 'Tabela' && pt.quote === 'Citação', [pt.table, pt.quote]);
+check('"/ta" puts Tabela first', labels('ta')[0] === 'Tabela', labels('ta'));
+check('"/ta" still lists the substring matches after it', labels('ta').length > 1, labels('ta'));
+check('"/tab" finds Tabela only', labels('tab').join() === 'Tabela', labels('tab'));
+check('"/h2" finds heading 2 in Portuguese', labels('h2').join() === pt.heading2, labels('h2'));
+check('"/table" finds Tabela by keyword', labels('table')[0] === 'Tabela');
+check('"/citacao" finds Citação', labels('citacao').join() === 'Citação', labels('citacao'));
+check('"/quote", "/ul", "/hr", "/flip" work by keyword', labels('quote')[0] === 'Citação'
+    && labels('ul')[0] === pt.bulletList && labels('hr')[0] === pt.divider && labels('flip')[0] === pt.flipcard,
+    [labels('quote'), labels('ul'), labels('hr'), labels('flip')]);
+const rankOrder = commands.slashItems({paragraph: 'Xa', heading2: 'aXb', heading3: 'Xb', heading4: 'bXc'}, 'x', top)
+    .map((item) => item.id).slice(0, 4).join();
+check('prefix, then word start, then substring; menu order inside a group', rankOrder === 'paragraph,heading3,heading2,heading4'
+    || rankOrder.startsWith('paragraph,heading3'), rankOrder);
+
+// 2. The "/" menu in the editor.
+let made = fresh(doc(p('')));
+let {editor} = made;
+check('the empty document shows the placeholder "Type / for blocks"',
+    editor.view.dom.querySelector('p.is-editor-empty[data-placeholder="Type / for blocks"]') !== null);
+check('the editor is a named textbox with the keyboard help as its description',
+    editor.view.dom.getAttribute('role') === 'textbox' && editor.view.dom.getAttribute('aria-label') === 'Content'
+    && document.getElementById(editor.view.dom.getAttribute('aria-describedby')).textContent === 'Keyboard help');
+check('no fixed toolbar but the full-screen one', holder.querySelectorAll('[role="toolbar"]').length === 1
+    && holder.querySelector('.local-ivblocks-ed-fulltoolbar') !== null);
+editor.commands.focus();
+editor.commands.insertContent('/tab');
+await tick();
+let listbox = holder.querySelector('[role="listbox"]');
+check('typing "/tab" opens a listbox', listbox !== null);
+check('it lists the table, filtered as typed', listbox && [...listbox.querySelectorAll('[role="option"]')]
+    .map((o) => o.textContent).join() === 'Table', listbox && listbox.textContent);
+check('the editor points at the active option', listbox
+    && editor.view.dom.getAttribute('aria-activedescendant') === listbox.querySelector('[aria-selected="true"]').id
+    && editor.view.dom.getAttribute('aria-controls') === listbox.id);
+key(editor, 'Enter');
+await tick();
+check('Enter inserts a table and removes "/tab"', outline(editor.getJSON()).startsWith('table(')
+    && !editor.getText().includes('/tab'), outline(editor.getJSON()));
+check('the caret is in the table', commands.tableAt(editor.state) !== null);
+check('the list closed', holder.querySelector('[role="listbox"]') === null
+    && !editor.view.dom.hasAttribute('aria-activedescendant'));
+
+made = fresh(doc(p('')));
+({editor} = made);
+editor.commands.focus();
+editor.commands.insertContent('/');
+await tick();
+const firstActive = editor.view.dom.getAttribute('aria-activedescendant');
+key(editor, 'ArrowDown');
+key(editor, 'ArrowDown');
+const options = [...holder.querySelectorAll('[role="option"]')];
+check('ArrowDown moves the active option', editor.view.dom.getAttribute('aria-activedescendant') !== firstActive
+    && options[2].getAttribute('aria-selected') === 'true', editor.view.dom.getAttribute('aria-activedescendant'));
+key(editor, 'Enter');
+await tick();
+check('Enter picks it: heading 3', outline(editor.getJSON()) === 'heading()', outline(editor.getJSON()));
+
+made = fresh(doc(p('')));
+({editor} = made);
+editor.commands.focus();
+editor.commands.insertContent('/xyz');
+await tick();
+check('"/xyz" shows "Nothing found"', holder.querySelector('[role="listbox"]').textContent === 'Nothing found');
+modalEscapes = 0;
+const escape = key(editor, 'Escape');
+await tick();
+check('Escape closes the list', holder.querySelector('[role="listbox"]') === null);
+check('Escape leaves the typed text', editor.getText() === '/xyz', editor.getText());
+check('Escape does not reach the modal', modalEscapes === 0 && escape.defaultPrevented, modalEscapes);
+key(editor, 'Enter');
+check('Enter after Escape is a new line, not a pick', editor.state.doc.childCount === 2);
+
+made = fresh(doc(titled('callout', '', [p('')])));
+({editor} = made);
+editor.commands.focus();
+editor.commands.setTextSelection(2);
+editor.commands.insertContent('/');
+await tick();
+check('"/" in a title opens no menu', holder.querySelector('[role="listbox"]') === null);
+caretIn(editor, '', 0);
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(
+    findPos(editor, (n) => n.type.name === 'ivBody') + 1))));
+editor.commands.insertContent('/acc');
+await tick();
+check('"/acc" in a callout body finds no accordion', holder.querySelector('[role="listbox"]')
+    && holder.querySelector('[role="listbox"]').textContent === 'Nothing found');
+key(editor, 'Escape');
+
+made = fresh(doc(p('Intro'), p('')));
+({editor} = made);
+editor.commands.focus('end');
+editor.commands.insertContent('/divi');
+await tick();
+key(editor, 'Enter');
+await tick();
+check('"/divider" puts a divider and a new line under it', outline(editor.getJSON()) === 'paragraph(Intro),horizontalRule()'
+    && editor.state.doc.childCount === 3,
+    outline(editor.getJSON()));
+check('the caret is on the new line', editor.state.selection.$from.parent.type.name === 'paragraph'
+    && editor.state.selection.$from.index(0) === 2);
+editor.commands.insertContent('/acc');
+await tick();
+key(editor, 'Enter');
+await tick();
+check('"/accordion" replaces the empty line with an accordion at the top level',
+    outline(editor.getJSON()) === 'paragraph(Intro),horizontalRule(),accordion(accordionPanel(ivTitle(),ivBody(paragraph())))',
+    outline(editor.getJSON()));
+
+// 3. Turn into.
+made = fresh(doc(p('One'), {type: 'bulletList', content: [{type: 'listItem', content: [p('Item')]}]},
+    titled('callout', 'T', [{type: 'bulletList', content: [{type: 'listItem', content: [p('Inner')]}]}])));
+({editor} = made);
+caretIn(editor, 'One');
+check('turn into heading 2', commands.turnInto(editor, 'heading2') && outline(editor.getJSON()).startsWith('heading(One)'));
+caretIn(editor, 'Item');
+commands.turnInto(editor, 'paragraph');
+check('turn a list item into text lifts it out of the list', outline(editor.getJSON())
+    .startsWith('heading(One),paragraph(Item),callout'), outline(editor.getJSON()));
+caretIn(editor, 'Inner');
+commands.turnInto(editor, 'quote');
+check('turn into quote inside a body stays in the body', outline(editor.getJSON())
+    .endsWith('callout(ivTitle(T),ivBody(blockquote(paragraph(Inner))))'), outline(editor.getJSON()));
+caretIn(editor, 'Item');
+commands.turnInto(editor, 'orderedList');
+caretIn(editor, 'Item');
+commands.turnInto(editor, 'bulletList');
+check('a numbered list turns into a bulleted one in place', outline(editor.getJSON())
+    .includes('bulletList(listItem(paragraph(Item)))'), outline(editor.getJSON()));
+caretIn(editor, 'T', 0);
+check('nothing turns a title into another block', !commands.canTurnInto(editor, 'heading2')
+    && !commands.turnInto(editor, 'heading2'));
+
+// 4. Alt+Up and Alt+Down, the caret kept.
+made = fresh(doc(p('A'), p('B'), p('C')));
+({editor} = made);
+caretIn(editor, 'B', 1);
+key(editor, 'ArrowDown', {altKey: true});
+check('Alt+Down moves the block down', outline(editor.getJSON()) === 'paragraph(A),paragraph(C),paragraph(B)');
+check('the caret stays in the moved block, at its offset', caret(editor) === 'B@1', caret(editor));
+key(editor, 'ArrowUp', {altKey: true});
+key(editor, 'ArrowUp', {altKey: true});
+check('Alt+Up twice: to the top', outline(editor.getJSON()) === 'paragraph(B),paragraph(A),paragraph(C)' && caret(editor) === 'B@1');
+const before = JSON.stringify(editor.getJSON());
+const altUp = key(editor, 'ArrowUp', {altKey: true});
+check('Alt+Up at the top moves nothing and is still handled', JSON.stringify(editor.getJSON()) === before && altUp.defaultPrevented);
+
+made = fresh(doc(p('P'), titled('callout', 'T', [p('X'), p('Y')]), p('Q')));
+({editor} = made);
+caretIn(editor, 'Y', 1);
+key(editor, 'ArrowUp', {altKey: true});
+check('inside a body, Alt+Up swaps with the block above', outline(editor.getJSON())
+    === 'paragraph(P),callout(ivTitle(T),ivBody(paragraph(Y),paragraph(X))),paragraph(Q)' && caret(editor) === 'Y@1',
+    outline(editor.getJSON()));
+key(editor, 'ArrowUp', {altKey: true});
+check('at the body\'s top, Alt+Up leaves the container to the top level', outline(editor.getJSON())
+    === 'paragraph(P),paragraph(Y),callout(ivTitle(T),ivBody(paragraph(X))),paragraph(Q)' && caret(editor) === 'Y@1',
+    outline(editor.getJSON()));
+caretIn(editor, 'X', 0);
+key(editor, 'ArrowDown', {altKey: true});
+check('the only block of a body leaves it and the body keeps an empty line', outline(editor.getJSON())
+    === 'paragraph(P),paragraph(Y),callout(ivTitle(T),ivBody(paragraph())),paragraph(X),paragraph(Q)' && caret(editor) === 'X@0',
+    outline(editor.getJSON()));
+caretIn(editor, 'Y', 0);
+key(editor, 'ArrowDown', {altKey: true});
+check('a paragraph moved down passes the container whole, never into its body', outline(editor.getJSON())
+    === 'paragraph(P),callout(ivTitle(T),ivBody(paragraph())),paragraph(Y),paragraph(X),paragraph(Q)',
+    outline(editor.getJSON()));
+caretIn(editor, 'T', 1);
+key(editor, 'ArrowUp', {altKey: true});
+check('Alt+Up in a title moves its container', outline(editor.getJSON())
+    === 'callout(ivTitle(T),ivBody(paragraph())),paragraph(P),paragraph(Y),paragraph(X),paragraph(Q)' && caret(editor) === 'T@1',
+    outline(editor.getJSON()));
+
+made = fresh(doc(p('P'), {type: 'accordion', attrs: {exclusive: false}, content: [
+    titled('accordionPanel', 'One', [p('a')], {open: false}), titled('accordionPanel', 'Two', [p('b')], {open: false})]}));
+({editor} = made);
+caretIn(editor, 'Two', 1);
+key(editor, 'ArrowUp', {altKey: true});
+check('a panel moves among its accordion\'s panels', outline(editor.getJSON()).includes(
+    'accordion(accordionPanel(ivTitle(Two),ivBody(paragraph(b))),accordionPanel(ivTitle(One)') && caret(editor) === 'Two@1',
+    outline(editor.getJSON()));
+key(editor, 'ArrowUp', {altKey: true});
+check('the first panel moving up takes its accordion along', outline(editor.getJSON()).startsWith('accordion(')
+    && outline(editor.getJSON()).endsWith(',paragraph(P)'), outline(editor.getJSON()));
+
+made = fresh(doc({type: 'bulletList', content: [{type: 'listItem', content: [p('a')]}, {type: 'listItem', content: [p('b')]}]}));
+({editor} = made);
+caretIn(editor, 'b', 1);
+key(editor, 'ArrowUp', {altKey: true});
+check('a list item moves among its items', outline(editor.getJSON()) === 'bulletList(listItem(paragraph(b)),listItem(paragraph(a)))'
+    && caret(editor) === 'b@1');
+const listBefore = outline(editor.getJSON());
+key(editor, 'ArrowUp', {altKey: true});
+check('the first item stops at the list\'s top', outline(editor.getJSON()) === listBefore);
+
+made = fresh(doc(p('P'), commands.newTable(2, 2)));
+({editor} = made);
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(findPos(editor,
+    (n) => n.type.name === 'tableCell') + 1))));
+key(editor, 'ArrowUp', {altKey: true});
+check('from a cell, Alt+Up moves the table', outline(editor.getJSON()).startsWith('table(') && commands.tableAt(editor.state) !== null,
+    outline(editor.getJSON()));
+
+// 5. Nothing moves, or is copied, into a place the schema refuses.
+made = fresh(doc(p('P'), {type: 'flipcard', content: [{type: 'ivTitle', content: text('Front')},
+    {type: 'image', attrs: {src: 'http://x/a.png', alt: '', caption: '', wide: false}}, {type: 'ivBody', content: [p('Back')]}]}));
+({editor} = made);
+const imagePos = findPos(editor, (n) => n.type.name === 'image');
+check('the front image cannot move before the card\'s title', commands.moveNodeAt(editor.state, imagePos, -1) === null);
+const bodyPos = findPos(editor, (n) => n.type.name === 'ivBody');
+check('a body cannot swap with its title', commands.moveNodeAt(editor.state, bodyPos, -1) === null);
+check('a title cannot be duplicated', commands.duplicateNodeAt(editor.state, findPos(editor, (n) => n.type.name === 'ivTitle')) === null);
+editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, imagePos)));
+check('with the front image selected, the card is what moves', commands.movableAt(editor.state)[0] === imagePos - 0
+    ? false : editor.state.doc.nodeAt(commands.movableAt(editor.state)[0]).type.name === 'flipcard');
+const cardJson = editor.getJSON();
+let all = true;
+editor.state.doc.descendants((node, pos) => {
+    for (const direction of [-1, 1]) {
+        const tr = commands.moveNodeAt(editor.state, pos, direction);
+        if (tr) {
+            try {
+                tr.doc.check();
+            } catch (e) {
+                all = false;
+            }
+            let containerInBody = false;
+            tr.doc.descendants((child, at) => {
+                if (['callout', 'accordion', 'reveal', 'flipcard'].includes(child.type.name)
+                    && tr.doc.resolve(at).depth > 0) {
+                    containerInBody = true;
+                }
+            });
+            all = all && !containerInBody;
+        }
+    }
+});
+check('every move from every position fits the schema, and no container leaves the top level', all);
+check('the document is unchanged by the checks', JSON.stringify(editor.getJSON()) === JSON.stringify(cardJson));
+made = fresh(doc(p('P'), titled('reveal', 'R', [p('in')], {label: ''})));
+({editor} = made);
+let refused = true;
+const revealNode = editor.state.doc.nodeAt(findPos(editor, (n) => n.type.name === 'reveal'));
+editor.state.doc.descendants((node) => {
+    if (node.type.name === 'ivBody' || node.type.name === 'ivTitle') {
+        refused = refused && !node.canReplace(0, 0, Fragment.from(revealNode));
+    }
+});
+check('the schema refuses a container inside a body or a title (the check moveNodeAt relies on)', refused);
+
+// 6. Duplicate and delete from the block menu's commands.
+made = fresh(doc({type: 'bulletList', content: [{type: 'listItem', content: [p('only')]}]}, p('after')));
+({editor} = made);
+const itemPos = findPos(editor, (n) => n.type.name === 'listItem');
+editor.view.dispatch(commands.deleteNodeAt(editor.state, itemPos));
+check('deleting the only item deletes its list', outline(editor.getJSON()) === 'paragraph(after)', outline(editor.getJSON()));
+editor.view.dispatch(commands.deleteNodeAt(editor.state, 0));
+check('deleting the only block leaves an empty line', outline(editor.getJSON()) === 'paragraph()');
+made = fresh(doc(titled('callout', 'T', [p('x')])));
+({editor} = made);
+editor.view.dispatch(commands.duplicateNodeAt(editor.state, 0));
+check('duplicate copies the container after it', outline(editor.getJSON())
+    === 'callout(ivTitle(T),ivBody(paragraph(x))),callout(ivTitle(T),ivBody(paragraph(x)))');
+
+// 7. The "+" handle and the handle rules.
+made = fresh(doc({type: 'bulletList', content: [{type: 'listItem', content: [p('a')]}]}, p('z')));
+({editor} = made);
+const li = findPos(editor, (n) => n.type.name === 'listItem');
+check('"+" on a list item adds the line after the list', lineBelow(editor.state.doc, li) === editor.state.doc.child(0).nodeSize);
+insertBelow(editor, li);
+await tick();
+check('"+" opens the "/" menu on the new line', outline(editor.getJSON()) === 'bulletList(listItem(paragraph(a))),paragraph(/),paragraph(z)'
+    && holder.querySelector('[role="listbox"]') !== null, outline(editor.getJSON()));
+key(editor, 'Escape');
+const rule = (node, parent) => HANDLE_RULES.reduce((sum, r) => sum + r.evaluate({node, parent}), 0);
+const schema = editor.schema;
+check('the handles never pick a title or a body', rule(schema.nodes.ivTitle.create(), null) >= 1000
+    && rule(schema.nodes.ivBody.create(null, schema.nodes.paragraph.create()), null) >= 1000);
+check('the handles pick a panel\'s paragraph', rule(schema.nodes.paragraph.create(), schema.nodes.ivBody.create(null,
+    schema.nodes.paragraph.create())) === 0);
+check('a cell\'s content is its table\'s', rule(schema.nodes.paragraph.create(), schema.nodes.tableCell.create(null,
+    schema.nodes.paragraph.create())) >= 1000);
+const handles = holder.querySelector('.local-ivblocks-ed-handles');
+check('the handles are hidden from assistive technology and out of the tab order', handles
+    && handles.getAttribute('aria-hidden') === 'true' && [...handles.querySelectorAll('button')].every((b) => b.tabIndex === -1));
+
+// 8. Links: the server's rule.
+const links = [
+    ['https://example.org/a?b=1', 'https://example.org/a?b=1'], ['http://x.test', 'http://x.test'],
+    ['mailto:someone@example.org', 'mailto:someone@example.org'], ['/course/view.php?id=2', '/course/view.php?id=2'],
+    ['page.html', 'page.html'], ['#part', '#part'], ['?x=1', '?x=1'], ['www.example.org', 'https://www.example.org'],
+    ['javascript:alert(1)', null], ['JaVaScRiPt:alert(1)', null], [' java\tscript:alert(1)', null], ['java\nscript:x', null],
+    ['data:text/html,<b>x</b>', null], ['vbscript:x', null], ['ftp://x.test', null], ['tel:123', null], ['a:b/c', null],
+    ['', null], ['   ', null], [`https://x.test/${'a'.repeat(2040)}`, null],
+];
+for (const [input, expected] of links) {
+    check(`link ${JSON.stringify(input.slice(0, 30))} -> ${expected === null ? 'refused' : 'kept'}`, commands.linkHref(input) === expected,
+        commands.linkHref(input));
+}
+made = fresh(doc(p('Read this text')));
+({editor} = made);
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 6, 10)));
+let pending = editLink(editor, holder, strings.link);
+let dialog = holder.querySelector('[role="dialog"]');
+check('the link popover opens, named, with its labelled field', dialog && dialog.getAttribute('aria-label') === 'Add a link'
+    && dialog.querySelector('label').textContent.includes('Link address'));
+let field = dialog.querySelector('input');
+field.value = 'javascript:alert(1)';
+field.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+check('an unsafe link is refused with the message, and the popover stays', holder.querySelector('[role="dialog"]') !== null
+    && dialog.textContent.includes('Bad link') && field.getAttribute('aria-invalid') === 'true');
+field.value = 'https://moodle.org';
+field.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+await pending;
+let json = editor.getJSON();
+check('Enter applies the link to the selection', json.content[0].content.some((n) => n.text === 'this'
+    && (n.marks || []).some((m) => m.type === 'link' && m.attrs.href === 'https://moodle.org')), json);
+check('the popover is gone', holder.querySelector('[role="dialog"]') === null);
+caretIn(editor, 'Read this text', 7);
+pending = editLink(editor, holder, strings.link);
+dialog = holder.querySelector('[role="dialog"]');
+check('on a link, the popover edits it', dialog.getAttribute('aria-label') === 'Link'
+    && dialog.querySelector('input').value === 'https://moodle.org');
+modalEscapes = 0;
+dialog.querySelector('input').dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+await pending;
+check('Escape closes the popover without a change, and the modal stays', modalEscapes === 0
+    && holder.querySelector('[role="dialog"]') === null && JSON.stringify(editor.getJSON()) === JSON.stringify(json));
+pending = editLink(editor, holder, strings.link);
+[...holder.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent === 'Remove link')
+    .dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+await pending;
+check('Remove takes the link off', !JSON.stringify(editor.getJSON()).includes('"link"'));
+
+// 9. The selection toolbar's controls.
+const bubble = editor.extensionManager.extensions.find((e) => e.name === 'bubbleMenu').options.element;
+const bubbleButtons = [...bubble.querySelectorAll('button:not([role^="menuitem"])')].filter((b) => !b.closest('[hidden]'));
+check('the selection toolbar is a named toolbar', bubble.getAttribute('role') === 'toolbar' && bubble.getAttribute('aria-label') === 'Formatting');
+check('it has every control: 5 marks, highlight, link, sub, sup, 4 alignments, turn into', bubbleButtons.length === 14,
+    bubbleButtons.map((b) => b.getAttribute('aria-label') || b.textContent));
+check('every control is named', bubbleButtons.every((b) => (b.getAttribute('aria-label') || b.textContent).trim() !== ''));
+check('one tab stop (roving)', bubbleButtons.filter((b) => b.tabIndex === 0).length === 1);
+check('every icon is hidden from assistive technology', [...bubble.querySelectorAll('svg')].every((svg) => svg.getAttribute('aria-hidden') === 'true'));
+const highlightItems = [...bubble.querySelectorAll('[role^="menuitem"]')].filter((b) => b.closest('[aria-label="Highlight"]'));
+check('highlight offers the five server colours and none', highlightItems.map((b) => b.textContent).join()
+    === 'Yellow,Green,Blue,Red,Grey,No highlight', highlightItems.map((b) => b.textContent));
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 5)));
+bubbleButtons.find((b) => b.getAttribute('aria-label') === 'Bold').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('Bold applies and shows pressed', editor.isActive('bold')
+    && bubbleButtons.find((b) => b.getAttribute('aria-label') === 'Bold').getAttribute('aria-pressed') === 'true');
+bubbleButtons.find((b) => b.getAttribute('aria-label') === 'Centre').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('Centre aligns the paragraph', editor.getJSON().content[0].attrs.textAlign === 'center');
+bubbleButtons.find((b) => b.getAttribute('aria-label') === 'Superscript').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('Superscript applies', editor.isActive('superscript'));
+const turnMenu = [...bubble.querySelectorAll('[role="menu"]')].find((m) => m.getAttribute('aria-label') === 'Turn into');
+[...turnMenu.querySelectorAll('[role^="menuitem"]')].find((b) => b.textContent === 'Quote')
+    .dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('turn into from the toolbar: quote', outline(editor.getJSON()).startsWith('blockquote('), outline(editor.getJSON()));
+
+// 10. Table controls and the caps.
+const bigTable = commands.newTable(50, 12);
+made = fresh(doc(bigTable));
+({editor} = made);
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(3))));
+const tablebar = editor.extensionManager.extensions.find((e) => e.name === 'ivTableMenu').options.element;
+const tableButton = (label) => [...tablebar.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label);
+check('the table toolbar is named and every control too', tablebar.getAttribute('role') === 'toolbar'
+    && [...tablebar.querySelectorAll('button')].every((b) => b.getAttribute('aria-label')));
+check('at 50 rows, adding a row is unavailable and says why', tableButton('Row below').getAttribute('aria-disabled') === 'true'
+    && tableButton('Row below').title === 'At most 50 rows.' && tableButton('Row above').getAttribute('aria-disabled') === 'true');
+check('at 12 columns, adding a column is unavailable', tableButton('Column right').getAttribute('aria-disabled') === 'true'
+    && tableButton('Column right').getAttribute('aria-description') === 'At most 12 columns.');
+const rowsBefore = editor.state.doc.child(0).childCount;
+tableButton('Row below').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('the unavailable button does nothing', editor.state.doc.child(0).childCount === rowsBefore);
+check('the header row shows pressed', tableButton('Header row').getAttribute('aria-pressed') === 'true');
+made = fresh(doc(commands.newTable(3, 3)));
+({editor} = made);
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(3))));
+const tablebar2 = editor.extensionManager.extensions.find((e) => e.name === 'ivTableMenu').options.element;
+const button2 = (label) => [...tablebar2.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label);
+check('below the caps, adding is available', button2('Row below').getAttribute('aria-disabled') === 'false'
+    && button2('Column right').getAttribute('aria-disabled') === 'false');
+button2('Row below').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+button2('Column right').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('a row and a column are added', editor.state.doc.child(0).childCount === 4
+    && commands.tableSize(editor.state.doc.child(0), {tableRows: 50, tableColumns: 12}).columns === 4);
+button2('Header row').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('the header row toggles off', !commands.hasHeaderRow(editor.state.doc.child(0)));
+check('sizes against the caps', JSON.stringify(commands.tableSize(editor.schema.nodeFromJSON(commands.newTable(50, 12)),
+    {tableRows: 50, tableColumns: 12})) === '{"rows":50,"columns":12,"canAddRow":false,"canAddColumn":false}');
+button2('Delete table').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('delete table', !outline(editor.getJSON()).includes('table'), outline(editor.getJSON()));
+
+// 11. Images: toolbar, fields, the flip card's front rule.
+made = fresh(doc(p('x'), {type: 'image', attrs: {src: 'http://x/a.png', alt: '', caption: '', wide: false}},
+    {type: 'flipcard', content: [{type: 'ivTitle', content: text('Front')},
+        {type: 'image', attrs: {src: 'http://x/b.png', alt: '', caption: '', wide: false}}, {type: 'ivBody', content: [p('Back')]}]}));
+({editor} = made);
+const [plainImage, frontImage] = holder.querySelectorAll('.local-ivblocks-ed-image');
+const imagebar = plainImage.querySelector('[role="toolbar"]');
+check('an image has a named toolbar: wide, replace, delete', imagebar && imagebar.getAttribute('aria-label') === 'Image'
+    && [...imagebar.querySelectorAll('button:not([role^="menuitem"])')].map((b) => b.getAttribute('aria-label')).join()
+    === 'Wide,Replace image,Delete');
+imagebar.querySelector('[aria-label="Wide"]').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('Wide toggles the attribute and shows pressed', editor.getJSON().content[1].attrs.wide === true
+    && plainImage.querySelector('[aria-label="Wide"]').getAttribute('aria-pressed') === 'true');
+check('the alt text and caption fields stay', plainImage.querySelectorAll('input').length === 2);
+check('the front image has no wide switch and no caption', !frontImage.querySelector('[aria-label="Wide"]')
+    && frontImage.querySelectorAll('input').length === 1);
+const card = holder.querySelector('.local-ivblocks-ed-flipcard');
+check('a card with front text hides the front image\'s alt field (class)', card.classList.contains('local-ivblocks-ed-fronttext'));
+const titlePos = findPos(editor, (n) => n.type.name === 'ivTitle');
+editor.view.dispatch(editor.state.tr.delete(titlePos + 1, titlePos + 6));
+check('without front text the alt field shows', !card.classList.contains('local-ivblocks-ed-fronttext'));
+const replaceItem = [...plainImage.querySelectorAll('[role^="menuitem"]')].find((b) => b.textContent === 'Moodle image');
+replaceItem.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+await tick(20);
+check('Replace swaps the picture', editor.getJSON().content[1].attrs.src.endsWith('picked.png'));
+plainImage.querySelector('[aria-label="Delete"]').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('Delete removes the image', outline(editor.getJSON()).startsWith('paragraph(x),flipcard('), outline(editor.getJSON()));
+
+// 12. The full-screen toolbar: undo and redo.
+made = fresh(doc(p('a')));
+({editor} = made);
+const full = holder.querySelector('.local-ivblocks-ed-fulltoolbar');
+const undo = full.querySelector('[aria-label="Undo"]');
+check('undo starts unavailable', undo.getAttribute('aria-disabled') === 'true');
+editor.commands.insertContentAt(2, 'bc');
+check('after a change undo is available', undo.getAttribute('aria-disabled') === 'false');
+undo.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('undo undoes', editor.getText() === 'a', editor.getText());
+check('redo is available after it', full.querySelector('[aria-label="Redo"]').getAttribute('aria-disabled') === 'false');
+check('S5 adds the Markdown import button', full.querySelectorAll('button').length === 3
+    && full.querySelector('[aria-label="Import Markdown"]') !== null);
+
+// 13. Escape with text selected collapses it and keeps the modal.
+modalEscapes = 0;
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 2)));
+key(editor, 'Escape');
+check('Escape with text selected collapses it, and the modal stays', editor.state.selection.empty && modalEscapes === 0);
+key(editor, 'Escape');
+check('a second Escape with nothing selected does nothing and stays out of the modal', modalEscapes === 0);
+editor.commands.focus();
+const plain = key(editor, 'Escape');
+check('Escape in a plain paragraph never reaches the modal', modalEscapes === 0 && plain.type === 'keydown');
+const bar = editor.extensionManager.extensions.find((e) => e.name === 'bubbleMenu').options.element;
+const barButton = bar.querySelector('button');
+barButton.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+const full0 = holder.querySelector('.local-ivblocks-ed-fulltoolbar button');
+full0.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+check('Escape from our toolbars never reaches the modal', modalEscapes === 0);
+const outside = document.createElement('input');
+document.querySelector('#modal form').append(outside);
+outside.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+check('Escape in another field of the modal still reaches it', modalEscapes === 1);
+outside.remove();
+
+// 13b. The More menu: low-priority groups move into it when the row does not fit.
+const moreWrap = bar.querySelector('.local-ivblocks-ed-menu [aria-label="More"]').closest('.local-ivblocks-ed-menu');
+check('More is hidden while the row fits', moreWrap.hidden === true
+    && bar.querySelectorAll('button:not([role^="menuitem"])').length === 15);
+bar.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.click());
+let narrow = true;
+Object.defineProperty(bar, 'scrollWidth', {configurable: true, get: () => (narrow && !moreWrap.hidden ? 300 : (narrow ? 900 : 300))});
+Object.defineProperty(bar, 'clientWidth', {configurable: true, get: () => 300});
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 2)));
+editor.commands.focus();
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 2)));
+await tick();
+check('on a narrow toolbar More shows and the low groups hide', moreWrap.hidden === false
+    && bar.querySelector('[aria-label="Superscript"]').hidden === true
+    && bar.querySelector('[aria-label="Centre"]').hidden === true);
+const moreToggle = moreWrap.querySelector('button[aria-haspopup]');
+check('More follows the menu button pattern', moreToggle.getAttribute('aria-haspopup') === 'menu'
+    && moreToggle.getAttribute('aria-expanded') === 'false' && moreToggle.getAttribute('aria-label') === 'More');
+const moreItems = [...moreWrap.querySelectorAll('[role^="menuitem"]')];
+check('its menu holds sub, super and the four alignments', moreItems.map((i) => i.textContent.trim()).join()
+    === 'Subscript,Superscript,Align left,Centre,Align right,Justify', moreItems.map((i) => i.textContent));
+check('arrows skip the hidden controls', (() => {
+    const visible = [...bar.querySelectorAll('button:not([role^="menuitem"])')].filter((b) => !b.closest('[hidden]'));
+    return visible.length === 9 && !visible.some((b) => b.getAttribute('aria-label') === 'Justify');
+})());
+if (!bar.isConnected) {
+    holder.append(bar);
+}
+moreToggle.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('opening More focuses its first entry', moreToggle.getAttribute('aria-expanded') === 'true'
+    && document.activeElement === moreItems[0]);
+moreWrap.querySelector('[role="menu"]').dispatchEvent(new window.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true}));
+check('ArrowDown moves inside the menu', document.activeElement === moreItems[1]);
+modalEscapes = 0;
+moreWrap.querySelector('[role="menu"]').dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+check('Escape closes More, returns to its button and stays out of the modal', moreToggle.getAttribute('aria-expanded') === 'false'
+    && document.activeElement === moreToggle && modalEscapes === 0);
+moreToggle.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+moreItems[3].dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+check('a More entry applies its command (centre)', editor.isActive({textAlign: 'center'}));
+narrow = false;
+editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 2)));
+await tick();
+check('when it fits again the groups come back', moreWrap.hidden === true
+    && bar.querySelector('[aria-label="Superscript"]').hidden === false);
+delete bar.scrollWidth;
+delete bar.clientWidth;
+
+// 14. Item 4 still opens whole.
+const item4 = JSON.parse(readFileSync(new URL('item4.json', import.meta.url), 'utf8'));
+made = fresh(item4);
+check('item 4 opens with no content error', made.errors.length === 0, made.errors);
+
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

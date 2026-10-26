@@ -14,14 +14,13 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The inline content of a pasted element, rewritten in one of two dialects: plain semantic HTML (the
- * editor-agnostic cleaner's output) or the markup Editor.js's inline tools write.
+ * The inline content of a pasted element, rewritten as plain semantic HTML: the editor-agnostic cleaner's output.
  *
- * The element is read as runs of text, each with the formatting that applies to it (bold, italic,
- * underline, highlight, link), and written back from those runs. Nothing of the pasted markup is copied:
- * every tag in the result is one of the five of DIALECTS or a line break, and every text is escaped. Formatting is decided per
- * run, so a `font-weight:normal` inside a bold wrapper (Google Docs) un-bolds its text, which nesting
- * the pasted tags could not express. See docs/PLAN-paste.md, D4.
+ * The element is read as runs of text, each with the formatting that applies to it (bold, italic, underline,
+ * strikethrough, subscript, superscript, highlight, link), and written back from those runs. Nothing of the pasted
+ * markup is copied: every tag in the result is one of OPEN's, `a` or a line break, and every text is escaped.
+ * Formatting is decided per run, so a `font-weight:normal` inside a bold wrapper (Google Docs) un-bolds its text,
+ * which nesting the pasted tags could not express. See docs/PLAN-paste.md, D4.
  *
  * @module     local_ivblocks/paste/inline
  * @copyright  2026 Anderson Blaine
@@ -30,19 +29,14 @@
 import {declarationsOf, styleOf} from 'local_ivblocks/paste/styles';
 
 /** @type {string[]} Formatting keys, outermost first, as the result nests them. */
-const ORDER = ['href', 'bold', 'italic', 'underline', 'mark'];
+const ORDER = ['href', 'bold', 'italic', 'underline', 'strike', 'sub', 'sup', 'mark'];
 
-/**
- * @type {Object} The opening tags of each output dialect: plain semantic HTML for the editor-agnostic
- * cleaner, and the markup Editor.js's Bold, Italic, Underline and Marker tools write.
- */
-const DIALECTS = {
-    html: {bold: '<b>', italic: '<i>', underline: '<u>', mark: '<mark>'},
-    editorjs: {bold: '<b>', italic: '<i>', underline: '<u class="cdx-underline">', mark: '<mark class="cdx-marker">'},
-};
+/** @type {Object} The opening tag of each formatting key but the link's. */
+const OPEN = {bold: '<b>', italic: '<i>', underline: '<u>', strike: '<s>', sub: '<sub>', sup: '<sup>', mark: '<mark>'};
 
 /** @type {Object} Closing tags, per formatting key. */
-const CLOSE = {href: '</a>', bold: '</b>', italic: '</i>', underline: '</u>', mark: '</mark>'};
+const CLOSE = {href: '</a>', bold: '</b>', italic: '</i>', underline: '</u>', strike: '</s>', sub: '</sub>', sup: '</sup>',
+    mark: '</mark>'};
 
 /** @type {RegExp} Links worth keeping: to the web or to an address; never `#anchor`, `file:` or script. */
 const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
@@ -75,33 +69,20 @@ const isBold = (value) => {
     return value === 'normal' || value === 'lighter' ? false : undefined;
 };
 
+/** @type {Object} The formatting each tag sets on its content. */
+const TAG_FORMATS = {
+    b: {bold: true}, strong: {bold: true}, i: {italic: true}, em: {italic: true}, u: {underline: true},
+    s: {strike: true}, strike: {strike: true}, sub: {sub: true, sup: false}, sup: {sup: true, sub: false}, mark: {mark: true},
+};
+
 /**
- * The formatting of an element's content: what it inherits, changed by its tag and its styles.
+ * The formatting an element's styles and classes set, over what it had.
  *
+ * @param {Object} format The formatting so far, changed in place.
  * @param {Element} element The element.
- * @param {Object} inherited The formatting around it.
- * @param {Object} classes The payload's class rules (Excel's cell classes).
- * @returns {Object}
+ * @param {Object} declarations Its declarations (styles.js declarationsOf()).
  */
-const formatOf = (element, inherited, classes) => {
-    const format = Object.assign({}, inherited);
-    const tag = element.localName;
-    if (tag === 'b' || tag === 'strong') {
-        format.bold = true;
-    } else if (tag === 'i' || tag === 'em') {
-        format.italic = true;
-    } else if (tag === 'u') {
-        format.underline = true;
-    } else if (tag === 'mark') {
-        format.mark = true;
-    } else if (tag === 'a') {
-        const href = (element.getAttribute('href') || '').trim();
-        // An anchor that is not a kept link (a bookmark, a note reference) leaves its text in the link around it, if any.
-        if (SAFE_LINK.test(href)) {
-            format.href = href;
-        }
-    }
-    const declarations = declarationsOf(element, classes);
+const styleFormat = (format, element, declarations) => {
     const bold = isBold(declarations['font-weight']);
     if (bold !== undefined) {
         format.bold = bold;
@@ -114,9 +95,37 @@ const formatOf = (element, inherited, classes) => {
         // Word underlines a link through the link or its MsoHyperlink span: the link's look, not the author's underline.
         format.underline = decoration.includes('underline');
     }
+    if (decoration) {
+        format.strike = decoration.includes('line-through');
+    }
+    const vertical = declarations['vertical-align'];
+    if (vertical === 'super' || vertical === 'sub') {
+        format.sub = vertical === 'sub';
+        format.sup = vertical === 'super';
+    }
     if (declarations['mso-highlight']) {
         format.mark = declarations['mso-highlight'] !== 'none';
     }
+};
+
+/**
+ * The formatting of an element's content: what it inherits, changed by its tag and its styles.
+ *
+ * @param {Element} element The element.
+ * @param {Object} inherited The formatting around it.
+ * @param {Object} classes The payload's class rules (Excel's cell classes).
+ * @returns {Object}
+ */
+const formatOf = (element, inherited, classes) => {
+    const format = Object.assign({}, inherited, TAG_FORMATS[element.localName] || {});
+    if (element.localName === 'a') {
+        const href = (element.getAttribute('href') || '').trim();
+        // An anchor that is not a kept link (a bookmark, a note reference) leaves its text in the link around it, if any.
+        if (SAFE_LINK.test(href)) {
+            format.href = href;
+        }
+    }
+    styleFormat(format, element, declarationsOf(element, classes));
     return format;
 };
 
@@ -199,22 +208,20 @@ const spaceHtml = (space) => {
  * The tag that opens one formatting key.
  *
  * @param {Object} entry {key, value}.
- * @param {string} dialect 'html' or 'editorjs'.
  * @returns {string}
  */
-const openTag = (entry, dialect) => (entry.key === 'href'
+const openTag = (entry) => (entry.key === 'href'
     ? `<a href="${escapeHtml(entry.value).replace(/"/g, '&quot;')}">`
-    : DIALECTS[dialect][entry.key]);
+    : OPEN[entry.key]);
 
 /**
  * HTML from runs without images: white space collapsed, line breaks at the edges dropped, and the
  * formatting tags opened and closed with as little nesting as the runs allow.
  *
  * @param {Object[]} runs Runs from inlineRuns(), images excluded.
- * @param {string} dialect 'html' or 'editorjs'.
  * @returns {string} Inline HTML; empty when the runs hold no visible text.
  */
-export const serialise = (runs, dialect) => {
+export const serialise = (runs) => {
     const items = [];
     let space = '';
     let spaceFormat = null;
@@ -262,7 +269,7 @@ export const serialise = (runs, dialect) => {
             common++;
         }
         html += open.slice(common).reverse().map((entry) => CLOSE[entry.key]).join('');
-        html += wanted.slice(common).map((entry) => openTag(entry, dialect)).join('');
+        html += wanted.slice(common).map((entry) => openTag(entry)).join('');
         open = wanted;
         html += item.br ? '<br>' : item.text;
     });
@@ -273,14 +280,14 @@ export const serialise = (runs, dialect) => {
  * The inline content of an element, split at its images: [{html}, {image}, {html}, ...], empty parts left out.
  *
  * @param {Element} element The element.
- * @param {Object} context The conversion context: classes, image(element), and dialect ('html' or 'editorjs').
+ * @param {Object} context The conversion context: classes and image(element).
  * @returns {Object[]}
  */
 export const inlineParts = (element, context) => {
     const parts = [];
     let runs = [];
     const flush = () => {
-        const html = serialise(runs, context.dialect);
+        const html = serialise(runs);
         if (html !== '') {
             parts.push({html});
         }

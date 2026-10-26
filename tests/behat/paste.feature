@@ -4,10 +4,10 @@ Feature: Pasting from Word and Excel into the block editor
   As a teacher
   I need a paste to arrive as the headings, lists, tables and formatting I copied
 
-  # The converter's rules are pinned against real clipboard payloads (tests/fixtures/paste and their
-  # expected outputs), in the browser that runs it; that the server keeps what it produces is PHPUnit's
-  # (tests/local/paste_fixtures_test.php). One paste then goes through the editor, the save and the
-  # learner's page. docs/PLAN-paste.md has the rules.
+  # The converter's rules are pinned against real clipboard payloads (tests/fixtures/paste and their trees
+  # in expected-pm), in the browser that runs it; the trees the editor builds are the jsdom harness's
+  # (tests/js/paste.mjs), and that the server keeps them PHPUnit's (tests/local/paste_fixtures_test.php).
+  # One paste then goes through the editor, the save and the learner's page. docs/PLAN-v3.md D7 has the rules.
 
   Background:
     Given the following config values are set as admin:

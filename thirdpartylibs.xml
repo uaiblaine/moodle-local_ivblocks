@@ -1,105 +1,409 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <libraries>
     <library>
-        <location>amd/src/libraries/editorjs.js</location>
-        <name>@editorjs/editorjs</name>
-        <version>2.31.7</version>
-        <license>Apache</license>
-        <licenseversion>2.0</licenseversion>
-        <repository>https://github.com/codex-team/editor.js</repository>
-    </library>
-    <library>
-        <location>amd/src/libraries/header.js</location>
-        <name>@editorjs/header</name>
-        <version>2.8.9</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@floating-ui/core</name>
+        <version>1.8.0</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/header</repository>
+        <repository>https://github.com/floating-ui/floating-ui</repository>
     </library>
     <library>
-        <location>amd/src/libraries/list.js</location>
-        <name>@editorjs/list</name>
-        <version>2.0.9</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@floating-ui/dom</name>
+        <version>1.8.0</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/list</repository>
+        <repository>https://github.com/floating-ui/floating-ui</repository>
     </library>
     <library>
-        <location>amd/src/libraries/image.js</location>
-        <name>@editorjs/image</name>
-        <version>2.10.3</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@floating-ui/utils</name>
+        <version>0.2.12</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/image</repository>
+        <repository>https://github.com/floating-ui/floating-ui</repository>
     </library>
     <library>
-        <location>amd/src/libraries/quote.js</location>
-        <name>@editorjs/quote</name>
-        <version>2.7.6</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/core</name>
+        <version>3.32.0</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/quote</repository>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
     </library>
     <library>
-        <location>amd/src/libraries/delimiter.js</location>
-        <name>@editorjs/delimiter</name>
-        <version>1.4.2</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-blockquote</name>
+        <version>3.32.0</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/delimiter</repository>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
     </library>
     <library>
-        <location>amd/src/libraries/table.js</location>
-        <name>@editorjs/table</name>
-        <version>2.4.6</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-bold</name>
+        <version>3.32.0</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/table</repository>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
     </library>
     <library>
-        <location>amd/src/libraries/warning.js</location>
-        <name>@editorjs/warning</name>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-bubble-menu</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-code</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-code-block</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-details</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-document</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-drag-handle</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-file-handler</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-floating-menu</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-hard-break</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-heading</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-highlight</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-horizontal-rule</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-image</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-italic</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-link</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-list</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-node-range</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-paragraph</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-strike</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-subscript</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-superscript</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-table</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-text</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-text-align</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extension-underline</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/extensions</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/starter-kit</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>@tiptap/suggestion</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>linkifyjs</name>
+        <version>4.4.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/nfrasser/linkifyjs</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>orderedmap</name>
+        <version>2.1.1</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/marijnh/orderedmap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-commands</name>
+        <version>1.7.2</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://code.haverbeke.berlin/prosemirror/prosemirror-commands</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-dropcursor</name>
+        <version>1.8.4</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://code.haverbeke.berlin/prosemirror/prosemirror-dropcursor</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-gapcursor</name>
         <version>1.4.1</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/warning</repository>
+        <repository>https://github.com/prosemirror/prosemirror-gapcursor</repository>
     </library>
     <library>
-        <location>amd/src/libraries/embed.js</location>
-        <name>@editorjs/embed</name>
-        <version>2.8.0</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-history</name>
+        <version>1.5.1</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/embed</repository>
+        <repository>https://code.haverbeke.berlin/prosemirror/prosemirror-history</repository>
     </library>
     <library>
-        <location>amd/src/libraries/marker.js</location>
-        <name>@editorjs/marker</name>
-        <version>1.4.0</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-keymap</name>
+        <version>1.2.3</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/marker</repository>
+        <repository>https://github.com/prosemirror/prosemirror-keymap</repository>
     </library>
     <library>
-        <location>amd/src/libraries/inlinecode.js</location>
-        <name>@editorjs/inline-code</name>
-        <version>1.5.2</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-model</name>
+        <version>1.25.12</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/inline-code</repository>
+        <repository>https://code.haverbeke.berlin/prosemirror/prosemirror-model</repository>
     </library>
     <library>
-        <location>amd/src/libraries/underline.js</location>
-        <name>@editorjs/underline</name>
-        <version>1.2.1</version>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-schema-list</name>
+        <version>1.5.1</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
-        <repository>https://github.com/editor-js/underline</repository>
+        <repository>https://github.com/prosemirror/prosemirror-schema-list</repository>
     </library>
     <library>
-        <location>amd/src/libraries/marked.js</location>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-state</name>
+        <version>1.4.4</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/prosemirror/prosemirror-state</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-tables</name>
+        <version>1.8.5</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ProseMirror/prosemirror-tables</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-transform</name>
+        <version>1.12.4</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://code.haverbeke.berlin/prosemirror/prosemirror-transform</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>prosemirror-view</name>
+        <version>1.42.7</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://code.haverbeke.berlin/prosemirror/prosemirror-view</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>rope-sequence</name>
+        <version>1.3.4</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/marijnh/rope-sequence</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptap.js</location>
+        <name>w3c-keyname</name>
+        <version>2.2.8</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/marijnh/w3c-keyname</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptapmarkdown.js</location>
+        <name>@tiptap/markdown</name>
+        <version>3.32.0</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+        <repository>https://github.com/ueberdosis/tiptap</repository>
+    </library>
+    <library>
+        <location>amd/src/libraries/tiptapmarkdown.js</location>
         <name>marked</name>
-        <version>18.1.1</version>
+        <version>17.0.6</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
         <repository>https://github.com/markedjs/marked</repository>

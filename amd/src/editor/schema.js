@@ -1,0 +1,194 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * The extensions that make the editor's schema: every node, mark and node attribute a document may hold.
+ *
+ * This list is one of the three places a node type lives (PLAN-v3, D2): the server's allow-list and the
+ * renderer must agree with it. vendor/tiptap/schema.mjs loads this module from amd/build and writes the
+ * schema it builds to tests/fixtures/schema.json, which PHPUnit compares with the allow-list; rebuild
+ * amd/build and run it after any change here. The editor adds its interface extensions (menus, handles,
+ * placeholder, file handler) to this list; none of those changes the schema.
+ *
+ * @module     local_ivblocks/editor/schema
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import {
+    StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit, Node, mergeAttributes, textblockTypeInputRule,
+} from 'local_ivblocks/libraries/tiptap';
+
+/**
+ * The image node with the attributes of D2: the caption, drawn as the figure's figcaption by the learner
+ * render, and `wide`, which the Editor.js migration keeps from an image's "stretched".
+ *
+ * @type {object}
+ */
+const IvImage = Image.extend({
+    addAttributes() {
+        return {
+            ...(this.parent ? this.parent() : {}),
+            caption: {'default': ''},
+            wide: {'default': false},
+        };
+    },
+}).configure({allowBase64: false});
+
+/**
+ * A node attribute kept as a data attribute of the node's element, so the editor's HTML (copy, paste,
+ * drag) carries it.
+ *
+ * @param {string} name The attribute's name in the data attribute, e.g. "exclusive" for data-exclusive.
+ * @param {*} fallback The default value.
+ * @param {Function} read Turns the data attribute's text, or null when it is missing, into the value.
+ * @returns {object} The attribute's spec.
+ */
+const dataAttribute = (name, fallback, read) => ({
+    'default': fallback,
+    parseHTML: (element) => read(element.getAttribute(`data-${name}`)),
+    renderHTML: (attributes) => ({[`data-${name}`]: String(attributes[name])}),
+});
+
+/**
+ * A flag read from a data attribute: only the text "true" sets it.
+ *
+ * @param {string|null} value The data attribute's text.
+ * @returns {boolean}
+ */
+const flag = (value) => value === 'true';
+
+/**
+ * A text read from a data attribute.
+ *
+ * @param {string|null} value The data attribute's text.
+ * @returns {string}
+ */
+const text = (value) => value || '';
+
+/**
+ * A node rendered as a div marked with a data attribute of its own, which also parses it back.
+ *
+ * @param {string} marker The data attribute naming the node, e.g. "data-iv-callout".
+ * @returns {object} The parseHTML and renderHTML of a node spec.
+ */
+const marked = (marker) => ({
+    parseHTML() {
+        return [{tag: `div[${marker}]`}];
+    },
+    renderHTML({HTMLAttributes}) {
+        return ['div', mergeAttributes(HTMLAttributes, {[marker]: ''}), 0];
+    },
+});
+
+/**
+ * The document: blocks, and the containers that sit at its top level only. A container holds an ivBody,
+ * an ivBody holds blocks, and no block is a container, so the nesting is one level deep by construction
+ * (PLAN-v3, D2; the server's document::CONTAINER_TYPES).
+ *
+ * @type {object}
+ */
+const IvDoc = Node.create({
+    name: 'doc',
+    topNode: true,
+    content: '(block | container)+',
+});
+
+/**
+ * Our own nodes, schema only: name, group, content, attributes and the HTML they parse and render. Their
+ * node views and menus come with the editor UI (PLAN-v3, S2 and S3). Each has a twin in
+ * classes/local/document.php and templates/node.mustache.
+ *
+ * - ivTitle: a container's title, text without marks (an accordion panel's title, a reveal's prompt, a
+ *   callout's title, a flip card's front);
+ * - ivBody: a container's blocks;
+ * - callout, accordion (exclusive) of accordionPanel (open), reveal (label), flipcard (with an optional
+ *   front image): the containers;
+ * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render.
+ *
+ * @returns {Array} Tiptap node extensions.
+ */
+const ownNodes = () => [
+    IvDoc,
+    Node.create({name: 'ivTitle', content: 'text*', marks: '', defining: true, ...marked('data-iv-title')}),
+    Node.create({name: 'ivBody', content: 'block+', defining: true, ...marked('data-iv-body')}),
+    Node.create({name: 'callout', group: 'container', content: 'ivTitle ivBody', isolating: true,
+        ...marked('data-iv-callout')}),
+    Node.create({name: 'accordion', group: 'container', content: 'accordionPanel+', isolating: true,
+        addAttributes: () => ({exclusive: dataAttribute('exclusive', false, flag)}),
+        ...marked('data-iv-accordion')}),
+    Node.create({name: 'accordionPanel', content: 'ivTitle ivBody', isolating: true,
+        addAttributes: () => ({open: dataAttribute('open', false, flag)}),
+        ...marked('data-iv-panel')}),
+    Node.create({name: 'reveal', group: 'container', content: 'ivTitle ivBody', isolating: true,
+        addAttributes: () => ({label: dataAttribute('label', '', text)}),
+        ...marked('data-iv-reveal')}),
+    Node.create({name: 'flipcard', group: 'container', content: 'ivTitle image? ivBody', isolating: true,
+        ...marked('data-iv-flipcard')}),
+    Node.create({name: 'embed', group: 'block', atom: true,
+        addAttributes: () => ({
+            service: dataAttribute('service', '', text),
+            id: dataAttribute('id', '', text),
+            caption: dataAttribute('caption', '', text),
+        }),
+        ...marked('data-iv-embed')}),
+];
+
+/**
+ * The schema-bearing extensions, configured as the editor mounts them.
+ *
+ * StarterKit's code block is off (D2 has none), and so is its document, which ownNodes() replaces with one
+ * that admits the containers. Headings are levels 2 to 4, and a heading made without a level is a level 2
+ * one, as the server stores any level outside 2 to 4 (document::HEADER_LEVELS); text alignment applies to
+ * paragraphs and headings. Typing `#` to `######` and a space at a line's start makes a heading as the Markdown
+ * import maps one (editor/markdown.js headingLevel(), PLAN-markdown.md D2): `#` and `##` level 2, `###` level 3,
+ * deeper level 4; Heading's own rules start at its lowest level, so `# ` would make nothing. A link renders with
+ * rel="noopener" and no target, as the learner page draws it. Details, which the bundle carries, is not here: the
+ * accordion and the reveal are our own nodes.
+ *
+ * @returns {Array} Tiptap extensions.
+ */
+export const extensions = () => [
+    StarterKit.configure({
+        heading: {levels: [2, 3, 4]},
+        codeBlock: false,
+        document: false,
+        link: {openOnClick: false, HTMLAttributes: {rel: 'noopener', target: null}},
+    }).extend({
+        // The bundle exports StarterKit, not Heading, and Heading writes its level's default (1) in its
+        // attributes rather than in an option: the heading StarterKit adds is extended in place, which keeps
+        // its place in the schema's node order.
+        addExtensions() {
+            return this.parent().map((extension) => (extension.name !== 'heading' ? extension : extension.extend({
+                addAttributes() {
+                    return {...this.parent(), level: {'default': 2, rendered: false}};
+                },
+                addInputRules() {
+                    return [textblockTypeInputRule({
+                        find: /^(#{1,6})\s$/,
+                        type: this.type,
+                        getAttributes: (match) => ({level: Math.min(4, Math.max(2, match[1].length))}),
+                    })];
+                },
+            })));
+        },
+    }),
+    IvImage,
+    Highlight.configure({multicolor: true}),
+    TextAlign.configure({types: ['heading', 'paragraph']}),
+    Subscript,
+    Superscript,
+    TableKit.configure({table: {resizable: false}}),
+    ...ownNodes(),
+];

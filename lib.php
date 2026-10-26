@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Callback implementations for the Editor.js content type.
+ * Callback implementations for the block editor content type.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine

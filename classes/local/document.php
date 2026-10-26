@@ -17,13 +17,18 @@
 namespace local_ivblocks\local;
 
 /**
- * An Editor.js document: normalised on save, rendered on the server for the learner.
+ * A ProseMirror document: converted from Editor.js when stored that way, normalised on save, rendered on
+ * the server for the learner.
  *
- * The browser's save() output is never trusted as it stands. normalise() keeps only the block types
- * and fields this class knows, and export_for_template() cleans or escapes every value again, because a
- * row can reach the renderer without passing through the form (an import, a restore, a direct write).
- * The block types are those of the tools amd/src/fbmain.js registers; a type added there needs a case
- * here, or the editor offers a block that every save drops.
+ * The editor's JSON is never trusted as it stands. normalise() walks the tree against an allow-list of
+ * node types, their content and their attributes, and applies the caps; export_for_template() normalises
+ * the stored row again and cleans or escapes every value, because a row can reach the renderer without
+ * the form (a duplicate, an import, a restore, mod_flexbook's services). No field holds markup: text
+ * nodes are plain text, and the learner markup is built from node and mark types.
+ *
+ * A node type lives in three places that must agree: amd/src/editor/schema.js (the editor), NODE_ATTRS
+ * and MARK_ATTRS with the code below (the server), and templates/node.mustache (the render).
+ * tests/local/schema_lockstep_test.php compares the first two through tests/fixtures/schema.json.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -36,29 +41,45 @@ class document {
     /** @var string The file area, shared with ivplugin_richtext so backup, copy and deletion already cover it. */
     public const FILEAREA = 'content';
 
-    /** @var int[] Heading levels offered by the editor; anything else is clamped into this range. */
+    /** @var int[] Heading levels offered by the editor; any other level is stored as 2. */
     public const HEADER_LEVELS = [2, 3, 4];
 
-    /** @var int Deepest list nesting kept; the editor's list tool is configured with the same maxLevel. */
+    /** @var int Deepest list nesting kept, a bulleted list under a numbered one included. */
     public const LIST_MAX_DEPTH = 3;
 
-    /** @var int Blocks kept in a document; the editor has no limit, and every block costs a render. */
+    /**
+     * @var int Blocks kept in a document. A block counts where it sits in the document, an ivBody or a
+     * blockquote; the blocks of a list item or a table cell belong to their list or table, which have caps
+     * of their own, so a full table still counts as one block.
+     */
     public const MAX_BLOCKS = 500;
 
-    /** @var int Items kept at each level of a list, for the same reason. */
+    /** @var int Blocks kept in one ivBody, blockquote, list item or table cell, counted within MAX_BLOCKS where they count. */
+    public const CONTAINER_MAX_BLOCKS = 50;
+
+    /** @var int Items kept at each level of a list. */
     public const LIST_MAX_ITEMS = 200;
 
-    /** @var int Rows kept in a table; the table tool has no limit of its own, so this is the only one. */
+    /** @var int Rows kept in a table. */
     public const TABLE_MAX_ROWS = 50;
 
-    /** @var int Columns kept in a table, for the same reason. */
+    /** @var int Columns kept in a table row, a cell counting its colspan. */
     public const TABLE_MAX_COLS = 12;
 
+    /** @var int Panels kept in an accordion. */
+    public const ACCORDION_MAX_PANELS = 30;
+
+    /** @var int Consecutive flip cards kept, which the learner page draws as one grid. */
+    public const FLIPCARD_RUN_MAX = 24;
+
     /**
-     * @var int[] Block type => consecutive blocks kept in one group. Each panel and each card is a block of
-     * its own, and export_for_template() groups a run of them; blocks beyond the limit drop.
+     * @var int Nodes kept in a whole document, every kind counted. The caps above leave nesting open (a table
+     * in a table cell, a quote in a quote), so this bounds the tree and the render whatever the shape.
      */
-    public const GROUP_LIMITS = ['accordion' => 30, 'flipcard' => 24];
+    public const MAX_NODES = 20000;
+
+    /** @var int Deepest node kept, the document's children at depth 1. */
+    public const MAX_DEPTH = 20;
 
     /** @var int Characters kept in an image's alternative text. */
     public const IMAGE_ALT_MAX = 250;
@@ -67,28 +88,127 @@ class document {
     public const REVEAL_LABEL_MAX = 100;
 
     /**
-     * @var string[] Image types an image block may show, read from the stored file's mimetype, which core
-     * assigns from the extension; it keeps SVG and other types out, not a renamed file's content.
+     * @var string[] Image types an image may show, read from the stored file's mimetype, which core assigns
+     * from the extension; it keeps SVG and other types out, not a renamed file's content.
      */
     public const IMAGE_MIMETYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
-    /** @var string[] Counter types of an ordered list, mapped to the `type` attribute of `ol`. */
-    private const COUNTER_TYPES = [
-        'numeric' => '1',
-        'lower-roman' => 'i',
-        'upper-roman' => 'I',
-        'lower-alpha' => 'a',
-        'upper-alpha' => 'A',
+    /** @var string[] Text alignments a paragraph or a heading may carry (the editor's TextAlign types). */
+    public const TEXT_ALIGNMENTS = ['left', 'center', 'right', 'justify'];
+
+    /**
+     * @var string[] The highlight colours: name => the hex value the editor stores in the mark's `color`.
+     *
+     * A fixed palette, not any hex: the page draws each one through a class and the theme's subtle tokens
+     * (styles.css, .local-ivblocks-mark-<name>), so a highlight follows the theme and dark mode, and no style
+     * attribute is ever built from stored data. The values are Bootstrap 5's subtle backgrounds, the
+     * fallbacks of those tokens. A highlight with no colour, or with one not listed, is the plain highlight.
+     */
+    public const HIGHLIGHT_COLOURS = [
+        'yellow' => '#fff3cd',
+        'green' => '#d1e7dd',
+        'blue' => '#cff4fc',
+        'red' => '#f8d7da',
+        'grey' => '#e2e3e5',
     ];
 
-    /** @var string Stands for `<mark ...>` while clean_stored() runs the purifier: private-use characters, never markup. */
-    private const MARK_OPEN = "\u{E000}mark\u{E001}";
+    /**
+     * @var array Every node type a stored document may hold => the attributes kept on it. The schema's other
+     * attributes are dropped; schema_lockstep_test names them. Keep in step with amd/src/editor/schema.js.
+     */
+    public const NODE_ATTRS = [
+        'doc' => [],
+        'paragraph' => ['textAlign'],
+        'heading' => ['level', 'textAlign'],
+        'text' => [],
+        'hardBreak' => [],
+        'bulletList' => [],
+        'orderedList' => ['start'],
+        'listItem' => [],
+        'blockquote' => [],
+        'horizontalRule' => [],
+        'image' => ['src', 'alt', 'caption', 'wide'],
+        'embed' => ['service', 'id', 'caption'],
+        'table' => [],
+        'tableRow' => [],
+        'tableCell' => ['colspan', 'rowspan'],
+        'tableHeader' => ['colspan', 'rowspan'],
+        'callout' => [],
+        'accordion' => ['exclusive'],
+        'accordionPanel' => ['open'],
+        'reveal' => ['label'],
+        'flipcard' => [],
+        'ivTitle' => [],
+        'ivBody' => [],
+    ];
 
-    /** @var string Stands for `</mark>` while clean_stored() runs the purifier. */
+    /**
+     * @var array Every mark type => the attributes kept on it, in the editor schema's mark order. A text
+     * node's marks are stored in this order, as ProseMirror's Node.check() requires.
+     */
+    public const MARK_ATTRS = [
+        'link' => ['href'],
+        'bold' => [],
+        'code' => [],
+        'italic' => [],
+        'strike' => [],
+        'underline' => [],
+        'highlight' => ['color'],
+        'subscript' => [],
+        'superscript' => [],
+    ];
+
+    /** @var string[] Block nodes (the schema's `block` group): they sit in the document, an ivBody, a quote, an item or a cell. */
+    public const BLOCK_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'image',
+        'embed', 'table'];
+
+    /**
+     * @var string[] The nodes holding an ivBody. They sit in the document only, since an ivBody holds blocks and
+     * never another container: the nesting is one level deep by construction (the schema's `container` group).
+     */
+    public const CONTAINER_TYPES = ['callout', 'accordion', 'reveal', 'flipcard'];
+
+    /** @var string[] Mark type => the element it renders as; link and highlight are built apart. */
+    private const MARK_TAGS = ['bold' => 'strong', 'code' => 'code', 'italic' => 'em', 'strike' => 's', 'underline' => 'u',
+        'subscript' => 'sub', 'superscript' => 'sup'];
+
+    /** @var string[] Editor.js inline element => the mark it becomes. */
+    private const EDITORJS_MARKS = ['b' => 'bold', 'strong' => 'bold', 'i' => 'italic', 'em' => 'italic', 'u' => 'underline',
+        's' => 'strike', 'strike' => 'strike', 'del' => 'strike', 'code' => 'code', 'mark' => 'highlight', 'sub' => 'subscript',
+        'sup' => 'superscript'];
+
+    /** @var string[] Elements whose content is never text of the document (a script's source, a style sheet). */
+    private const EDITORJS_SKIPPED = ['script', 'style', 'template', 'noscript', 'textarea', 'iframe', 'object'];
+
+    /**
+     * @var string[] The template flags of a rendered node. Every node context carries all of them, because
+     * node.mustache is recursive and Mustache looks a missing key up in the enclosing node: a paragraph in a
+     * quote would otherwise find `isblockquote` and render the quote again.
+     */
+    private const RENDER_FLAGS = ['isparagraph', 'isheading', 'isbulletlist', 'isorderedlist', 'isblockquote',
+        'ishorizontalrule', 'isimage', 'isembed', 'istable', 'iscallout', 'isaccordion', 'isreveal', 'isflipcards'];
+
+    /** @var string Opens a highlight while clean_inline() runs the purifier: private-use characters, never text. */
+    private const MARK_OPEN = "\u{E000}mark";
+
+    /** @var string Ends a highlight's opening token, after its colour name. */
+    private const MARK_END = "\u{E001}";
+
+    /** @var string Stands for `</mark>` while clean_inline() runs the purifier. */
     private const MARK_CLOSE = "\u{E000}/mark\u{E001}";
 
     /** @var string The prefix an image URL must carry once file_save_draft_area_files() has run. */
     private const PLUGINFILE_PREFIX = '@@PLUGINFILE@@/';
+
+    /**
+     * @var array The running normalise(): kept blocks and nodes so far, the file check's context and item,
+     * and whether link targets go through the purifier. A node that is dropped gives its counts back, so the
+     * counts follow the kept tree, and a second normalise() of the result makes the same decisions.
+     */
+    private static array $run = ['blocks' => 0, 'nodes' => 0, 'contextid' => 0, 'itemid' => 0, 'clean' => true];
+
+    /** @var array The running export_for_template(): its context, item and accordion count. */
+    private static array $render = ['contextid' => 0, 'itemid' => 0, 'accordions' => 0];
 
     /**
      * The image types this site can store as images: the IMAGE_MIMETYPES that core's file types know.
@@ -127,250 +247,646 @@ class document {
     }
 
     /**
-     * Decode stored or submitted JSON into a document with a blocks list.
+     * Decode stored or submitted JSON into a ProseMirror document, converting an Editor.js one.
+     *
+     * This is the migration's read path (PLAN-v3, D3): rows stored by the Editor.js line, restored from old
+     * backups or written by mod_flexbook's services in that shape are converted here, wherever they are
+     * read, and the first save stores the new shape. The result is not normalised yet.
      *
      * @param string|null $json The JSON.
-     * @return array|null The document, or null when the text is not an Editor.js document.
+     * @return array|null The document, or null when the text is neither shape.
      */
     public static function decode(?string $json): ?array {
         if ($json === null || trim($json) === '') {
             return null;
         }
         $document = json_decode($json, true);
-        if (!is_array($document) || !isset($document['blocks']) || !is_array($document['blocks'])) {
+        if (!is_array($document)) {
             return null;
         }
-        return $document;
+        if (isset($document['blocks']) && is_array($document['blocks'])) {
+            return self::from_editorjs($document);
+        }
+        return ($document['type'] ?? null) === 'doc' ? $document : null;
     }
 
     /**
-     * Keep only the blocks and fields this content type understands.
+     * Whether a normalised document has nothing to show.
+     *
+     * @param array $document A normalised document.
+     * @return bool
+     */
+    public static function is_empty(array $document): bool {
+        return empty($document['content']);
+    }
+
+    /**
+     * Keep only the nodes, marks and attributes this content type understands, within its caps.
      *
      * An image survives only when its URL names a file that exists in this interaction's own area, is a
      * copy rather than a reference to a repository file, and is one of IMAGE_MIMETYPES, which is the
      * recorded fact; a draft URL left over from another user, an external URL, a deleted file, a reference
-     * or a renamed non-image all drop the block rather than rendering something the area does not hold.
+     * or a renamed non-image all drop the image rather than rendering something the area does not hold.
+     *
+     * Empty paragraphs and headings drop where blocks are counted (the document, an ivBody, a blockquote);
+     * a container that needs a block gets an empty paragraph instead. The result normalises to itself.
      *
      * @param array $document A decoded document.
      * @param int $contextid The module context the interaction belongs to, or 0 to skip the file check.
      * @param int $itemid The interaction id, or 0 to skip the file check.
-     * @param bool $cleanhtml Whether to clean the inline markup (clean_stored()); export_for_template() passes false,
-     *     since it cleans every value for the page anyway.
+     * @param bool $clean Whether link targets go through the purifier (link_href()); export_for_template() passes
+     *     false, since clean_inline() runs the purifier over the whole inline markup anyway.
      * @return array The normalised document.
      */
-    public static function normalise(array $document, int $contextid = 0, int $itemid = 0, bool $cleanhtml = true): array {
-        $blocks = [];
-        $lasttype = null;
-        $run = 0;
-        foreach (array_slice($document['blocks'], 0, self::MAX_BLOCKS) as $block) {
-            if (!is_array($block) || !is_string($block['type'] ?? null) || !is_array($block['data'] ?? null)) {
-                continue;
-            }
-            $data = self::normalise_data($block['type'], $block['data'], $contextid, $itemid, $cleanhtml);
-            if ($data === null) {
-                continue;
-            }
-            // A run is counted over the kept blocks, which are the ones export_for_template() groups.
-            $limit = self::GROUP_LIMITS[$block['type']] ?? 0;
-            if ($limit > 0) {
-                $run = $lasttype === $block['type'] ? $run + 1 : 1;
-                if ($run > $limit) {
-                    continue;
-                }
-            }
-            $lasttype = $block['type'];
-            $kept = [
-                'id' => clean_param((string) ($block['id'] ?? ''), PARAM_ALPHANUMEXT),
-                'type' => $block['type'],
-                'data' => $data,
-            ];
-            // The image tool has no alternative text; our tune (amd/src/tools/imagealt.js) keeps it with the block.
-            $alt = $block['type'] === 'image'
-                ? self::plain_field($block['tunes']['imageAlt']['text'] ?? '', self::IMAGE_ALT_MAX)
-                : '';
-            if ($alt !== '') {
-                $kept['tunes'] = ['imageAlt' => ['text' => $alt]];
-            }
-            $blocks[] = $kept;
-        }
-        return [
-            'time' => (int) ($document['time'] ?? 0),
-            'blocks' => $blocks,
-            'version' => clean_param((string) ($document['version'] ?? ''), PARAM_NOTAGS),
-        ];
+    public static function normalise(array $document, int $contextid = 0, int $itemid = 0, bool $clean = true): array {
+        self::$run = ['blocks' => 0, 'nodes' => 0, 'contextid' => $contextid, 'itemid' => $itemid, 'clean' => $clean];
+        $content = ($document['type'] ?? null) === 'doc' ? self::blocks($document['content'] ?? null, 'doc', 1, 0) : [];
+        return ['type' => 'doc', 'content' => $content];
     }
 
     /**
-     * The stored data of one block, or null to drop it.
+     * The blocks of one container, normalised and capped.
      *
-     * @param string $type The block type.
-     * @param array $data The block data as submitted.
-     * @param int $contextid The module context id, or 0 to skip the file check.
-     * @param int $itemid The interaction id, or 0 to skip the file check.
-     * @param bool $cleanhtml Whether to clean the inline markup.
+     * @param mixed $nodes The submitted children.
+     * @param string $where 'doc', 'body' (an ivBody), 'quote', 'item' (a list item) or 'cell'.
+     * @param int $depth The depth of these children.
+     * @param int $lists How many lists enclose them.
+     * @return array
+     */
+    private static function blocks($nodes, string $where, int $depth, int $lists): array {
+        $kept = [];
+        $cards = 0;
+        $counted = $where === 'doc' || $where === 'body' || $where === 'quote';
+        $max = $where === 'doc' ? self::MAX_BLOCKS : self::CONTAINER_MAX_BLOCKS;
+        foreach (self::nodes($nodes) as $node) {
+            if (count($kept) >= $max || ($counted && self::$run['blocks'] >= self::MAX_BLOCKS)) {
+                break;
+            }
+            $type = self::type_of($node);
+            if (in_array($type, self::CONTAINER_TYPES, true) ? $where !== 'doc' : !in_array($type, self::BLOCK_TYPES, true)) {
+                continue;
+            }
+            if ($type === 'flipcard' && $cards >= self::FLIPCARD_RUN_MAX) {
+                continue;
+            }
+            $saved = self::$run;
+            $block = self::block($node, $type, $depth, $lists);
+            if ($block === null || ($counted && self::is_blank($block))) {
+                self::restore($saved);
+                continue;
+            }
+            // A run is counted over the kept nodes, which are the ones export_for_template() groups.
+            $cards = $type === 'flipcard' ? $cards + 1 : 0;
+            if ($counted) {
+                self::$run['blocks']++;
+            }
+            $kept[] = $block;
+        }
+        return $kept;
+    }
+
+    /**
+     * One block, normalised, or null to drop it.
+     *
+     * @param array $node The submitted node.
+     * @param string $type Its type, one of BLOCK_TYPES or CONTAINER_TYPES.
+     * @param int $depth Its depth.
+     * @param int $lists How many lists enclose it.
      * @return array|null
      */
-    private static function normalise_data(string $type, array $data, int $contextid, int $itemid, bool $cleanhtml): ?array {
+    private static function block(array $node, string $type, int $depth, int $lists): ?array {
+        if ($depth > self::MAX_DEPTH || !self::enter()) {
+            return null;
+        }
+        $attrs = self::attrs($node);
         switch ($type) {
             case 'paragraph':
-                $text = self::html($data['text'] ?? '', $cleanhtml);
-                return trim($text) === '' ? null : ['text' => $text];
-            case 'header':
-                return [
-                    'text' => self::html($data['text'] ?? '', $cleanhtml),
-                    'level' => max(min(self::HEADER_LEVELS), min(max(self::HEADER_LEVELS), (int) ($data['level'] ?? 2))),
-                ];
-            case 'list':
-                $items = self::normalise_list_items($data['items'] ?? [], 1, $cleanhtml);
-                if (!$items) {
-                    return null;
+                $out = ['type' => 'paragraph'];
+                $align = self::alignment($attrs);
+                if ($align !== null) {
+                    $out['attrs'] = ['textAlign' => $align];
                 }
-                $ordered = ($data['style'] ?? '') === 'ordered';
-                $meta = [];
-                if ($ordered) {
-                    $meta['start'] = max(1, (int) ($data['meta']['start'] ?? 1));
-                    $counter = (string) ($data['meta']['counterType'] ?? 'numeric');
-                    $meta['counterType'] = isset(self::COUNTER_TYPES[$counter]) ? $counter : 'numeric';
+                return self::with_inline($out, $node);
+            case 'heading':
+                $level = $attrs['level'] ?? null;
+                $out = ['type' => 'heading', 'attrs' => ['level' => in_array($level, self::HEADER_LEVELS, true) ? $level : 2]];
+                $align = self::alignment($attrs);
+                if ($align !== null) {
+                    $out['attrs']['textAlign'] = $align;
                 }
-                // A checklist is learner state the plugin does not store; it is kept as a plain list.
-                return ['style' => $ordered ? 'ordered' : 'unordered', 'meta' => $meta, 'items' => $items];
+                return self::with_inline($out, $node);
+            case 'bulletList':
+            case 'orderedList':
+                return self::list($node, $type, $depth, $lists);
+            case 'blockquote':
+                $content = self::blocks($node['content'] ?? null, 'quote', $depth + 1, $lists);
+                return $content ? ['type' => 'blockquote', 'content' => $content] : null;
+            case 'horizontalRule':
+                return ['type' => 'horizontalRule'];
             case 'image':
-                $url = self::text($data['file']['url'] ?? '');
-                if (!self::is_own_image($url, $contextid, $itemid)) {
+                $src = self::text($attrs['src'] ?? null);
+                if (!self::is_own_image($src, self::$run['contextid'], self::$run['itemid'])) {
                     return null;
                 }
-                return [
-                    'file' => ['url' => $url],
-                    'caption' => self::html($data['caption'] ?? '', $cleanhtml),
-                    'withBorder' => !empty($data['withBorder']),
-                    'withBackground' => !empty($data['withBackground']),
-                    'stretched' => !empty($data['stretched']),
-                ];
-            case 'quote':
-                $text = self::html($data['text'] ?? '', $cleanhtml);
-                if (trim($text) === '') {
-                    return null;
-                }
-                return [
-                    'text' => $text,
-                    'caption' => self::html($data['caption'] ?? '', $cleanhtml),
-                    'alignment' => ($data['alignment'] ?? '') === 'center' ? 'center' : 'left',
-                ];
-            case 'delimiter':
-                return [];
-            case 'table':
-                $rows = [];
-                $content = is_array($data['content'] ?? null) ? $data['content'] : [];
-                foreach (array_slice($content, 0, self::TABLE_MAX_ROWS) as $row) {
-                    if (!is_array($row)) {
-                        continue;
-                    }
-                    $cells = array_values(array_slice($row, 0, self::TABLE_MAX_COLS));
-                    $rows[] = array_map(fn($cell): string => self::html($cell, $cleanhtml), $cells);
-                }
-                if (!$rows) {
-                    return null;
-                }
-                return [
-                    'withHeadings' => !empty($data['withHeadings']),
-                    'stretched' => !empty($data['stretched']),
-                    'content' => $rows,
-                ];
-            case 'warning':
-                $title = self::html($data['title'] ?? '', $cleanhtml);
-                $message = self::html($data['message'] ?? '', $cleanhtml);
-                if (trim($title) === '' && trim($message) === '') {
-                    return null;
-                }
-                return ['title' => $title, 'message' => $message];
+                return ['type' => 'image', 'attrs' => [
+                    'src' => $src,
+                    'alt' => self::plain_field($attrs['alt'] ?? null, self::IMAGE_ALT_MAX),
+                    'caption' => self::plain_field($attrs['caption'] ?? null, 0),
+                    'wide' => ($attrs['wide'] ?? false) === true,
+                ]];
             case 'embed':
-                $service = self::text($data['service'] ?? '');
-                $source = self::text($data['source'] ?? '');
-                $id = in_array($service, embed::SERVICES, true) ? embed::video_id($service, $source) : null;
-                if ($id === null) {
+                // Only the service and the id are kept: the player URL is rebuilt from them on render.
+                $service = self::text($attrs['service'] ?? null);
+                $id = self::text($attrs['id'] ?? null);
+                if (!embed::is_video_id($service, $id)) {
                     return null;
                 }
-                // The editor shows its preview from `embed`, and the render frames it: always rebuilt here from
-                // the parsed id, never taken from the editor, and export_for_template() normalises before it renders.
-                return [
+                return ['type' => 'embed', 'attrs' => [
                     'service' => $service,
-                    'source' => $source,
-                    'embed' => embed::player_url($service, $id),
-                    // The page frames every embed at 16:9; width and height only round-trip for the editor's preview.
-                    'width' => max(1, min(4096, (int) ($data['width'] ?? 580))),
-                    'height' => max(1, min(4096, (int) ($data['height'] ?? 320))),
-                    'caption' => self::html($data['caption'] ?? '', $cleanhtml),
-                ];
+                    'id' => $id,
+                    'caption' => self::plain_field($attrs['caption'] ?? null, 0),
+                ]];
+            case 'table':
+                return self::table($node, $depth, $lists);
             case 'accordion':
-                $title = self::html($data['title'] ?? '', $cleanhtml);
-                if (trim($title) === '') {
-                    return null;
-                }
-                // The group reads `exclusive` from its first panel only; the editor writes it to every panel.
-                return [
-                    'title' => $title,
-                    'body' => self::html($data['body'] ?? '', $cleanhtml),
-                    'open' => !empty($data['open']),
-                    'exclusive' => !empty($data['exclusive']),
-                ];
+                return self::accordion($node, $attrs, $depth);
+            case 'callout':
             case 'reveal':
-                $body = self::html($data['body'] ?? '', $cleanhtml);
-                if (trim($body) === '') {
-                    return null;
-                }
-                // The label is text, never markup: it becomes the button (see plain_field()).
-                return [
-                    'prompt' => self::html($data['prompt'] ?? '', $cleanhtml),
-                    'label' => self::plain_field($data['label'] ?? '', self::REVEAL_LABEL_MAX),
-                    'body' => $body,
-                ];
             case 'flipcard':
-                $front = self::html($data['front'] ?? '', $cleanhtml);
-                $back = self::html($data['back'] ?? '', $cleanhtml);
-                if (trim($front) === '' || trim($back) === '') {
-                    return null;
-                }
-                return ['front' => $front, 'back' => $back];
+                return self::titled($node, $type, $attrs, $depth);
         }
         return null;
     }
 
     /**
-     * The items of a list, nested no deeper than LIST_MAX_DEPTH.
+     * A paragraph or heading with its inline content.
      *
-     * Accepts the list tool's item objects and, for documents saved by its 1.x line, bare strings.
-     *
-     * @param mixed $items The submitted items.
-     * @param int $depth The depth of these items, 1 for the top level.
-     * @param bool $cleanhtml Whether to clean the inline markup.
-     * @return array Items as ['content' => string, 'items' => array].
+     * @param array $out The node so far.
+     * @param array $node The submitted node.
+     * @return array
      */
-    private static function normalise_list_items($items, int $depth, bool $cleanhtml): array {
-        if (!is_array($items)) {
-            return [];
+    private static function with_inline(array $out, array $node): array {
+        $content = self::inline($node['content'] ?? null, false);
+        if ($content) {
+            $out['content'] = $content;
         }
-        $result = [];
-        foreach (array_slice($items, 0, self::LIST_MAX_ITEMS) as $item) {
-            $content = is_array($item) ? self::html($item['content'] ?? '', $cleanhtml) : self::html($item, $cleanhtml);
-            $children = (is_array($item) && $depth < self::LIST_MAX_DEPTH)
-                ? self::normalise_list_items($item['items'] ?? [], $depth + 1, $cleanhtml)
-                : [];
-            if (trim($content) === '' && !$children) {
-                continue;
-            }
-            $result[] = ['content' => $content, 'items' => $children];
-        }
-        return $result;
+        return $out;
     }
 
     /**
-     * The template context for a document, every value safe for the template's double stashes except
-     * the fields named *html, which hold inline markup passed through clean_inline() and are printed raw.
+     * A list, nested no deeper than LIST_MAX_DEPTH, or null when it has no item left.
      *
-     * Consecutive accordion panels become one accordion and consecutive flip cards one grid; any other
-     * block between two of them starts a new group. An exclusive accordion's `name` joins its `<details>`
-     * elements into one group, so it is unique per group and carries the item id, because several
-     * interactions can share a page.
+     * @param array $node The submitted list.
+     * @param string $type bulletList or orderedList.
+     * @param int $depth Its depth.
+     * @param int $lists How many lists enclose it.
+     * @return array|null
+     */
+    private static function list(array $node, string $type, int $depth, int $lists): ?array {
+        if ($lists >= self::LIST_MAX_DEPTH) {
+            return null;
+        }
+        $items = [];
+        foreach (self::nodes($node['content'] ?? null) as $item) {
+            if (count($items) >= self::LIST_MAX_ITEMS) {
+                break;
+            }
+            if (self::type_of($item) !== 'listItem') {
+                continue;
+            }
+            $saved = self::$run;
+            $kept = self::list_item($item, $depth + 1, $lists + 1);
+            if ($kept === null) {
+                self::restore($saved);
+                continue;
+            }
+            $items[] = $kept;
+        }
+        if (!$items) {
+            return null;
+        }
+        $out = ['type' => $type];
+        // The counter type of Editor.js (and the schema's `type`) is not kept: the theme numbers lists.
+        $start = self::positive(self::attrs($node)['start'] ?? 1);
+        if ($type === 'orderedList' && $start > 1) {
+            $out['attrs'] = ['start' => min($start, 9999)];
+        }
+        $out['content'] = $items;
+        return $out;
+    }
+
+    /**
+     * A list item: a paragraph first, then blocks; null when it holds nothing.
+     *
+     * @param array $item The submitted item.
+     * @param int $depth Its depth.
+     * @param int $lists How many lists enclose it, its own included.
+     * @return array|null
+     */
+    private static function list_item(array $item, int $depth, int $lists): ?array {
+        if ($depth > self::MAX_DEPTH || !self::enter()) {
+            return null;
+        }
+        $children = self::nodes($item['content'] ?? null);
+        // The first paragraph is made before the other children, so a second pass counts in the same order.
+        if (self::type_of($children[0] ?? null) === 'paragraph') {
+            $first = self::block(array_shift($children), 'paragraph', $depth + 1, $lists);
+        } else {
+            $first = self::empty_paragraph();
+        }
+        if ($first === null) {
+            return null;
+        }
+        $rest = self::blocks($children, 'item', $depth + 1, $lists);
+        if (!$rest && self::is_blank($first)) {
+            return null;
+        }
+        return ['type' => 'listItem', 'content' => array_merge([$first], array_slice($rest, 0, self::CONTAINER_MAX_BLOCKS - 1))];
+    }
+
+    /**
+     * A table capped at TABLE_MAX_ROWS by TABLE_MAX_COLS, or null when no row with a cell is left.
+     *
+     * @param array $node The submitted table.
+     * @param int $depth Its depth.
+     * @param int $lists How many lists enclose it.
+     * @return array|null
+     */
+    private static function table(array $node, int $depth, int $lists): ?array {
+        $rows = [];
+        foreach (self::nodes($node['content'] ?? null) as $row) {
+            if (count($rows) >= self::TABLE_MAX_ROWS) {
+                break;
+            }
+            if (self::type_of($row) !== 'tableRow') {
+                continue;
+            }
+            $saved = self::$run;
+            if (!self::enter()) {
+                break;
+            }
+            $cells = [];
+            $columns = 0;
+            foreach (self::nodes($row['content'] ?? null) as $cell) {
+                $type = self::type_of($cell);
+                if ($type !== 'tableCell' && $type !== 'tableHeader') {
+                    continue;
+                }
+                if ($columns >= self::TABLE_MAX_COLS) {
+                    break;
+                }
+                $kept = self::cell(
+                    $cell,
+                    $type,
+                    self::TABLE_MAX_COLS - $columns,
+                    self::TABLE_MAX_ROWS - count($rows),
+                    $depth + 2,
+                    $lists
+                );
+                if ($kept === null) {
+                    break;
+                }
+                $columns += $kept['attrs']['colspan'] ?? 1;
+                $cells[] = $kept;
+            }
+            if (!$cells) {
+                self::restore($saved);
+                continue;
+            }
+            $rows[] = ['type' => 'tableRow', 'content' => $cells];
+        }
+        return $rows ? ['type' => 'table', 'content' => $rows] : null;
+    }
+
+    /**
+     * A table cell, its spans clipped to the room left in the table; null when the node cap is reached.
+     *
+     * @param array $cell The submitted cell.
+     * @param string $type tableCell or tableHeader.
+     * @param int $columns Columns left in the row.
+     * @param int $rows Rows left in the table, this one included.
+     * @param int $depth Its depth.
+     * @param int $lists How many lists enclose the table.
+     * @return array|null
+     */
+    private static function cell(array $cell, string $type, int $columns, int $rows, int $depth, int $lists): ?array {
+        $saved = self::$run;
+        if ($depth > self::MAX_DEPTH || !self::enter()) {
+            return null;
+        }
+        $attrs = self::attrs($cell);
+        $out = ['type' => $type];
+        $colspan = min(self::positive($attrs['colspan'] ?? 1), $columns);
+        $rowspan = min(self::positive($attrs['rowspan'] ?? 1), $rows);
+        if ($colspan > 1) {
+            $out['attrs']['colspan'] = $colspan;
+        }
+        if ($rowspan > 1) {
+            $out['attrs']['rowspan'] = $rowspan;
+        }
+        $content = self::blocks($cell['content'] ?? null, 'cell', $depth + 1, $lists);
+        if (!$content) {
+            $paragraph = self::empty_paragraph();
+            if ($paragraph === null) {
+                self::restore($saved);
+                return null;
+            }
+            $content = [$paragraph];
+        }
+        $out['content'] = $content;
+        return $out;
+    }
+
+    /**
+     * An accordion of at most ACCORDION_MAX_PANELS panels, each with a title; null when none is left.
+     *
+     * @param array $node The submitted accordion.
+     * @param array $attrs Its attributes.
+     * @param int $depth Its depth.
+     * @return array|null
+     */
+    private static function accordion(array $node, array $attrs, int $depth): ?array {
+        $panels = [];
+        foreach (self::nodes($node['content'] ?? null) as $panel) {
+            if (count($panels) >= self::ACCORDION_MAX_PANELS) {
+                break;
+            }
+            if (self::type_of($panel) !== 'accordionPanel') {
+                continue;
+            }
+            $saved = self::$run;
+            $parts = self::enter() ? self::parts($panel, false, $depth + 1) : null;
+            // A panel is found by its title: one without is dropped, whatever its body holds.
+            if ($parts === null || !$parts['hastitle']) {
+                self::restore($saved);
+                continue;
+            }
+            $open = (self::attrs($panel)['open'] ?? false) === true;
+            $panels[] = ['type' => 'accordionPanel', 'attrs' => ['open' => $open], 'content' => $parts['content']];
+        }
+        if (!$panels) {
+            return null;
+        }
+        return ['type' => 'accordion', 'attrs' => ['exclusive' => ($attrs['exclusive'] ?? false) === true], 'content' => $panels];
+    }
+
+    /**
+     * A callout, reveal or flip card: its title and body, and a flip card's front image; null when it has
+     * nothing to show.
+     *
+     * A callout needs a title or a body; a reveal needs an answer; a flip card needs a front (text or image) and
+     * a back.
+     *
+     * @param array $node The submitted node.
+     * @param string $type callout, reveal or flipcard.
+     * @param array $attrs Its attributes.
+     * @param int $depth Its depth.
+     * @return array|null
+     */
+    private static function titled(array $node, string $type, array $attrs, int $depth): ?array {
+        $parts = self::parts($node, $type === 'flipcard', $depth);
+        if ($parts === null) {
+            return null;
+        }
+        $keep = $type === 'callout' ? ($parts['hastitle'] || $parts['hasbody'])
+            : ($parts['hasbody'] && ($type === 'reveal' || $parts['hastitle'] || $parts['hasimage']));
+        if (!$keep) {
+            return null;
+        }
+        $out = ['type' => $type];
+        if ($type === 'reveal') {
+            // The label is text, never markup: it becomes the button's text.
+            $out['attrs'] = ['label' => self::plain_field($attrs['label'] ?? null, self::REVEAL_LABEL_MAX)];
+        }
+        $out['content'] = $parts['content'];
+        return $out;
+    }
+
+    /**
+     * The ivTitle, the optional front image and the ivBody of a node, rebuilt in that order whatever order
+     * they came in; a missing part is made empty.
+     *
+     * @param array $node The submitted node.
+     * @param bool $image Whether an image may sit between the title and the body (a flip card's front).
+     * @param int $depth The node's depth.
+     * @return array|null ['content' => nodes, 'hastitle' => bool, 'hasbody' => bool, 'hasimage' => bool], or null
+     *     when the node cap is reached.
+     */
+    private static function parts(array $node, bool $image, int $depth): ?array {
+        $found = [];
+        foreach (self::nodes($node['content'] ?? null) as $child) {
+            $type = self::type_of($child);
+            if (($type === 'ivTitle' || $type === 'ivBody' || ($type === 'image' && $image)) && !isset($found[$type])) {
+                $found[$type] = $child;
+            }
+        }
+        if (!self::enter()) {
+            return null;
+        }
+        $title = ['type' => 'ivTitle'];
+        $text = self::inline($found['ivTitle']['content'] ?? null, true);
+        if ($text) {
+            $title['content'] = $text;
+        }
+        $content = [$title];
+        $picture = null;
+        if (isset($found['image'])) {
+            $saved = self::$run;
+            $picture = self::block($found['image'], 'image', $depth + 1, 0);
+            if ($picture === null) {
+                self::restore($saved);
+            } else {
+                $content[] = $picture;
+            }
+        }
+        if (!self::enter()) {
+            return null;
+        }
+        $blocks = self::blocks($found['ivBody']['content'] ?? null, 'body', $depth + 2, 0);
+        $hasbody = !empty($blocks);
+        if (!$hasbody) {
+            $blocks = [self::empty_paragraph()];
+            if ($blocks[0] === null) {
+                return null;
+            }
+        }
+        $content[] = ['type' => 'ivBody', 'content' => $blocks];
+        return [
+            'content' => $content,
+            'hastitle' => trim(self::plain_text($title)) !== '',
+            'hasbody' => $hasbody,
+            'hasimage' => $picture !== null,
+        ];
+    }
+
+    /**
+     * Inline content: text nodes with their marks, and hard breaks.
+     *
+     * Adjacent text nodes with the same marks are merged, as the editor does, so the result is one spelling.
+     *
+     * @param mixed $nodes The submitted inline nodes.
+     * @param bool $title Whether this is an ivTitle, which holds text only, without marks (the schema's marks: '').
+     * @return array
+     */
+    private static function inline($nodes, bool $title): array {
+        $out = [];
+        foreach (self::nodes($nodes) as $node) {
+            $type = self::type_of($node);
+            if ($type === 'hardBreak' && !$title) {
+                if (!self::enter()) {
+                    break;
+                }
+                $out[] = ['type' => 'hardBreak'];
+                continue;
+            }
+            if ($type !== 'text') {
+                continue;
+            }
+            $text = self::clean_stored(self::text($node['text'] ?? null));
+            if ($text === '') {
+                continue;
+            }
+            $marks = $title ? [] : self::marks($node['marks'] ?? null);
+            $last = count($out) - 1;
+            if ($last >= 0 && $out[$last]['type'] === 'text' && ($out[$last]['marks'] ?? []) === $marks) {
+                $out[$last]['text'] .= $text;
+                continue;
+            }
+            if (!self::enter()) {
+                break;
+            }
+            $out[] = $marks ? ['type' => 'text', 'text' => $text, 'marks' => $marks] : ['type' => 'text', 'text' => $text];
+        }
+        return $out;
+    }
+
+    /**
+     * The marks of a text node: known ones only, one of each type, in schema order, with valid attributes.
+     *
+     * Inline code excludes every other mark (the schema's excludes: "_"), so it stands alone when present.
+     *
+     * @param mixed $marks The submitted marks.
+     * @return array
+     */
+    private static function marks($marks): array {
+        $kept = [];
+        foreach (self::nodes($marks) as $mark) {
+            // The first mark of a type wins; an unknown type is never read, since only MARK_ATTRS's are collected below.
+            $type = self::type_of($mark);
+            if (isset($kept[$type])) {
+                continue;
+            }
+            $attrs = self::attrs($mark);
+            if ($type === 'link') {
+                $href = self::link_href(self::text($attrs['href'] ?? null));
+                if ($href !== null) {
+                    $kept['link'] = ['type' => 'link', 'attrs' => ['href' => $href]];
+                }
+                continue;
+            }
+            if ($type === 'highlight') {
+                $color = strtolower(self::text($attrs['color'] ?? null));
+                $kept['highlight'] = in_array($color, self::HIGHLIGHT_COLOURS, true)
+                    ? ['type' => 'highlight', 'attrs' => ['color' => $color]]
+                    : ['type' => 'highlight'];
+                continue;
+            }
+            $kept[$type] = ['type' => $type];
+        }
+        if (isset($kept['code'])) {
+            return [$kept['code']];
+        }
+        $ordered = [];
+        foreach (array_keys(self::MARK_ATTRS) as $type) {
+            if (isset($kept[$type])) {
+                $ordered[] = $kept[$type];
+            }
+        }
+        return $ordered;
+    }
+
+    /**
+     * A link target as the purifier keeps it, or null when it keeps none.
+     *
+     * The same rule as the Editor.js line, whose stored anchors went through clean_text(): the schemes of
+     * Moodle's purifier (http, https, mailto, ftp and a few others; never javascript or data), and relative
+     * links. The purifier's spelling is stored, which it keeps on a second pass. On render (`$clean` false)
+     * the target is kept as it is, because clean_inline() purifies the whole inline markup; the highlight tokens
+     * (U+E000, U+E001) are removed in both cases, since clean_inline() would expand them inside the attribute.
+     *
+     * @param string $href The submitted target.
+     * @return string|null
+     */
+    private static function link_href(string $href): ?string {
+        // The highlight tokens of clean_inline() have no place in an attribute value: left in, they would expand
+        // into a `mark` element inside href="...".
+        $href = trim((string) preg_replace('~[\x{E000}\x{E001}]~u', '', $href));
+        if ($href === '' || strlen($href) > 2048) {
+            return null;
+        }
+        if (!self::$run['clean']) {
+            return $href;
+        }
+        $cleaned = clean_text('<a href="' . htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">x</a>', FORMAT_HTML);
+        if (!preg_match('~^<a href="([^"]*)"~', $cleaned, $match)) {
+            return null;
+        }
+        $kept = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return $kept === '' ? null : $kept;
+    }
+
+    /**
+     * Clean a text node's text, or a plain-text attribute, for storage.
+     *
+     * Text is never markup in this model: the render escapes it, and the editor puts it back as text. What is
+     * removed is what has no place in text at all: invalid UTF-8, control characters other than tab and newline,
+     * and the two private-use characters clean_inline() uses as highlight tokens, so stored text can never forge
+     * a `mark` element on the page.
+     *
+     * @param string $text The text.
+     * @return string
+     */
+    public static function clean_stored(string $text): string {
+        if ($text === '') {
+            return '';
+        }
+        $text = fix_utf8($text);
+        return (string) preg_replace('~[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\x{E000}\x{E001}]~u', '', $text);
+    }
+
+    /**
+     * Clean the inline markup of one text block for the page.
+     *
+     * The structure around it (details, summary, figure, iframe) comes from the template and never reaches the
+     * purifier, which would remove it. Moodle's purifier drops `mark` and `rel`: a highlight passes it as a
+     * private-use token and comes back as a `mark` with its colour's class, and every link gets
+     * rel="noopener" afterwards, when the only anchors left are the ones built from link marks.
+     *
+     * @param string $html Inline HTML built by inline_html().
+     * @return string Cleaned HTML.
+     */
+    public static function clean_inline(string $html): string {
+        $html = clean_text($html, FORMAT_HTML);
+        $html = preg_replace_callback(
+            '~' . self::MARK_OPEN . '(?:-([a-z]+))?' . self::MARK_END . '~u',
+            function (array $match): string {
+                $colour = $match[1] ?? '';
+                $class = isset(self::HIGHLIGHT_COLOURS[$colour]) ? ' local-ivblocks-mark-' . $colour : '';
+                return '<mark class="local-ivblocks-mark' . $class . '">';
+            },
+            $html
+        );
+        $html = str_replace(self::MARK_CLOSE, '</mark>', $html);
+        return str_replace('<a href="', '<a rel="noopener" href="', $html);
+    }
+
+    /**
+     * The template context for a document: a list of node contexts for templates/node.mustache.
+     *
+     * Every value is escaped by the template except the fields named html, which hold inline markup passed
+     * through clean_inline() and are printed raw. Consecutive flip cards become one grid. An exclusive
+     * accordion's `name` joins its `<details>` elements into one group, so it is unique per accordion and
+     * carries the item id, because several interactions can share a page.
      *
      * @param array $document A decoded document.
      * @param int $contextid The module context id, for pluginfile URLs.
@@ -381,189 +897,279 @@ class document {
         global $CFG;
         require_once($CFG->libdir . '/filelib.php');
 
-        $blocks = [];
-        $groups = 0;
-        foreach (self::normalise($document, 0, 0, false)['blocks'] as $block) {
-            $data = $block['data'];
-            $previous = $blocks ? count($blocks) - 1 : null;
-            switch ($block['type']) {
-                case 'paragraph':
-                    $blocks[] = ['isparagraph' => true, 'html' => self::clean_inline($data['text'])];
-                    break;
-                case 'header':
-                    $blocks[] = ['isheader' => true, 'h' . $data['level'] => true, 'html' => self::clean_inline($data['text'])];
-                    break;
-                case 'list':
-                    $ordered = $data['style'] === 'ordered';
-                    $blocks[] = [
-                        'islist' => true,
-                        'list' => [
-                            'ordered' => $ordered,
-                            'start' => $ordered && $data['meta']['start'] > 1 ? $data['meta']['start'] : false,
-                            'type' => $ordered ? self::COUNTER_TYPES[$data['meta']['counterType']] : false,
-                            'items' => self::export_list_items(
-                                $data['items'],
-                                $ordered,
-                                $ordered ? self::COUNTER_TYPES[$data['meta']['counterType']] : false
-                            ),
-                        ],
-                    ];
-                    break;
-                case 'image':
-                    $caption = self::clean_inline($data['caption']);
-                    // Stored escaped; the template escapes the plain text once. Without one, the caption stands in.
-                    $alt = html_entity_decode($block['tunes']['imageAlt']['text'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    $blocks[] = [
-                        'isimage' => true,
-                        'url' => file_rewrite_pluginfile_urls(
-                            $data['file']['url'],
-                            'pluginfile.php',
-                            $contextid,
-                            self::COMPONENT,
-                            self::FILEAREA,
-                            $itemid
-                        ),
-                        'alt' => $alt !== '' ? $alt : self::plain($caption),
-                        'captionhtml' => $caption,
-                        'hascaption' => self::plain($caption) !== '',
-                        'withborder' => $data['withBorder'],
-                        'withbackground' => $data['withBackground'],
-                        'stretched' => $data['stretched'],
-                    ];
-                    break;
-                case 'quote':
-                    $caption = self::clean_inline($data['caption']);
-                    $blocks[] = [
-                        'isquote' => true,
-                        'html' => self::clean_inline($data['text']),
-                        'captionhtml' => $caption,
-                        'hascaption' => self::plain($caption) !== '',
-                        'centered' => $data['alignment'] === 'center',
-                    ];
-                    break;
-                case 'delimiter':
-                    $blocks[] = ['isdelimiter' => true];
-                    break;
-                case 'table':
-                    $rows = array_map(function (array $row): array {
-                        return ['cells' => array_map(fn(string $cell): array => ['html' => self::clean_inline($cell)], $row)];
-                    }, $data['content']);
-                    $head = $data['withHeadings'] ? array_shift($rows) : null;
-                    $blocks[] = [
-                        'istable' => true,
-                        'hashead' => $head !== null,
-                        'head' => $head,
-                        'rows' => $rows,
-                        'stretched' => $data['stretched'],
-                    ];
-                    break;
-                case 'warning':
-                    $title = self::clean_inline($data['title']);
-                    $blocks[] = [
-                        'iswarning' => true,
-                        'titlehtml' => $title,
-                        'hastitle' => self::plain($title) !== '',
-                        'html' => self::clean_inline($data['message']),
-                    ];
-                    break;
-                case 'embed':
-                    // The normalise() above dropped any link it could not parse and rebuilt `embed` from it.
-                    $caption = self::clean_inline($data['caption']);
-                    $plaincaption = self::plain($caption);
-                    $blocks[] = [
-                        'isembed' => true,
-                        'src' => $data['embed'],
-                        'title' => $plaincaption !== '' ? $plaincaption : embed::service_name($data['service']),
-                        'captionhtml' => $caption,
-                        'hascaption' => $plaincaption !== '',
-                    ];
-                    break;
-                case 'accordion':
-                    if ($previous === null || empty($blocks[$previous]['isaccordion'])) {
-                        // A new group: its first panel decides whether one open panel closes the others.
-                        $groups++;
-                        $name = $data['exclusive'] ? 'local-ivblocks-' . $itemid . '-' . $groups : false;
-                        $blocks[] = ['isaccordion' => true, 'name' => $name, 'panels' => []];
-                        $previous = count($blocks) - 1;
-                    }
-                    $blocks[$previous]['panels'][] = [
-                        'titlehtml' => self::clean_inline($data['title']),
-                        'html' => self::clean_inline($data['body']),
-                        'open' => $data['open'],
-                        'name' => $blocks[$previous]['name'],
-                    ];
-                    break;
-                case 'reveal':
-                    $prompt = self::clean_inline($data['prompt']);
-                    // Stored escaped; the template escapes the plain text once.
-                    $label = html_entity_decode($data['label'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    $blocks[] = [
-                        'isreveal' => true,
-                        'prompthtml' => $prompt,
-                        'hasprompt' => self::plain($prompt) !== '',
-                        'label' => $label !== '' ? $label : get_string('revealdefaultlabel', 'local_ivblocks'),
-                        'html' => self::clean_inline($data['body']),
-                    ];
-                    break;
-                case 'flipcard':
-                    if ($previous === null || empty($blocks[$previous]['isflipcards'])) {
-                        $blocks[] = ['isflipcards' => true, 'cards' => []];
-                        $previous = count($blocks) - 1;
-                    }
-                    $blocks[$previous]['cards'][] = [
-                        'fronthtml' => self::clean_inline($data['front']),
-                        'backhtml' => self::clean_inline($data['back']),
-                    ];
-                    break;
+        $normalised = self::normalise($document, 0, 0, false);
+        self::$render = ['contextid' => $contextid, 'itemid' => $itemid, 'accordions' => 0];
+        $nodes = self::export_blocks($normalised['content']);
+        return ['hasblocks' => !empty($nodes), 'nodes' => $nodes];
+    }
+
+    /**
+     * The contexts of a sequence of blocks, consecutive flip cards grouped.
+     *
+     * @param array $blocks Normalised blocks.
+     * @return array
+     */
+    private static function export_blocks(array $blocks): array {
+        $out = [];
+        foreach ($blocks as $block) {
+            if ($block['type'] === 'flipcard') {
+                $last = count($out) - 1;
+                if ($last < 0 || !$out[$last]['isflipcards']) {
+                    $out[] = self::context('isflipcards', ['cards' => []]);
+                    $last++;
+                }
+                $out[$last]['cards'][] = self::export_card($block);
+                continue;
+            }
+            $out[] = self::export_node($block);
+        }
+        return $out;
+    }
+
+    /**
+     * The context of one normalised block.
+     *
+     * @param array $node The block.
+     * @return array
+     */
+    private static function export_node(array $node): array {
+        $attrs = $node['attrs'] ?? [];
+        $content = $node['content'] ?? [];
+        switch ($node['type']) {
+            case 'paragraph':
+                return self::context('isparagraph', [
+                    'html' => self::clean_inline(self::inline_html($content)),
+                    'align' => $attrs['textAlign'] ?? false,
+                ]);
+            case 'heading':
+                return self::context('isheading', [
+                    'html' => self::clean_inline(self::inline_html($content)),
+                    'align' => $attrs['textAlign'] ?? false,
+                    'h2' => $attrs['level'] === 2,
+                    'h3' => $attrs['level'] === 3,
+                    'h4' => $attrs['level'] === 4,
+                ]);
+            case 'bulletList':
+            case 'orderedList':
+                $ordered = $node['type'] === 'orderedList';
+                return self::context($ordered ? 'isorderedlist' : 'isbulletlist', [
+                    'start' => $ordered && !empty($attrs['start']) ? $attrs['start'] : false,
+                    'items' => array_map(fn(array $item): array => ['children' => self::export_blocks($item['content'])], $content),
+                ]);
+            case 'blockquote':
+                return self::context('isblockquote', ['children' => self::export_blocks($content)]);
+            case 'horizontalRule':
+                return self::context('ishorizontalrule', []);
+            case 'image':
+                $caption = $attrs['caption'];
+                return self::context('isimage', [
+                    'url' => self::image_url($attrs['src']),
+                    // Without an alternative text, the caption stands in, as it did in the Editor.js line.
+                    'alt' => $attrs['alt'] !== '' ? $attrs['alt'] : $caption,
+                    'caption' => $caption,
+                    'hascaption' => $caption !== '',
+                    'wide' => $attrs['wide'],
+                ]);
+            case 'embed':
+                $caption = $attrs['caption'];
+                return self::context('isembed', [
+                    'src' => embed::player_url($attrs['service'], $attrs['id']),
+                    'title' => $caption !== '' ? $caption : embed::service_name($attrs['service']),
+                    'caption' => $caption,
+                    'hascaption' => $caption !== '',
+                ]);
+            case 'table':
+                return self::export_table($content);
+            case 'callout':
+                $title = self::plain_text($content[0]);
+                return self::context('iscallout', [
+                    'title' => $title,
+                    'hastitle' => trim($title) !== '',
+                    'children' => self::export_blocks(end($content)['content']),
+                ]);
+            case 'accordion':
+                self::$render['accordions']++;
+                $name = $attrs['exclusive']
+                    ? 'local-ivblocks-' . self::$render['itemid'] . '-' . self::$render['accordions']
+                    : false;
+                return self::context('isaccordion', [
+                    'panels' => array_map(fn(array $panel): array => [
+                        'title' => self::plain_text($panel['content'][0]),
+                        'open' => $panel['attrs']['open'],
+                        'name' => $name,
+                        'children' => self::export_blocks($panel['content'][1]['content']),
+                    ], $content),
+                ]);
+            case 'reveal':
+                $prompt = self::plain_text($content[0]);
+                return self::context('isreveal', [
+                    'prompt' => $prompt,
+                    'hasprompt' => trim($prompt) !== '',
+                    'label' => $attrs['label'] !== '' ? $attrs['label'] : get_string('revealdefaultlabel', 'local_ivblocks'),
+                    'children' => self::export_blocks(end($content)['content']),
+                ]);
+        }
+        return self::context('isparagraph', ['html' => '', 'align' => false]);
+    }
+
+    /**
+     * The context of a table: a first row of header cells becomes its head.
+     *
+     * @param array $rows Normalised rows.
+     * @return array
+     */
+    private static function export_table(array $rows): array {
+        $exported = array_map(function (array $row): array {
+            return ['cells' => array_map(function (array $cell): array {
+                $header = $cell['type'] === 'tableHeader';
+                return [
+                    'isheader' => $header,
+                    'scope' => $header ? 'row' : false,
+                    'colspan' => $cell['attrs']['colspan'] ?? false,
+                    'rowspan' => $cell['attrs']['rowspan'] ?? false,
+                    'children' => self::export_blocks($cell['content']),
+                ];
+            }, $row['content'])];
+        }, $rows);
+        $types = array_unique(array_column($rows[0]['content'], 'type'));
+        $head = false;
+        if ($types === ['tableHeader']) {
+            $head = array_shift($exported);
+            foreach ($head['cells'] as $i => $cell) {
+                $head['cells'][$i]['scope'] = 'col';
             }
         }
-        return ['blocks' => $blocks, 'hasblocks' => !empty($blocks)];
+        return self::context('istable', ['hashead' => $head !== false, 'head' => $head, 'rows' => $exported]);
     }
 
     /**
-     * The template context of list items, recursively.
+     * The context of one flip card of a grid (PLAN-v3, D5).
      *
-     * Nested lists take their parent's style and counter type, as the list tool draws them, and never
-     * a start. start and type are always present, false when unused: the partial is recursive, and
-     * Mustache looks a missing key up in the enclosing list.
+     * The front image is named by the front text when there is one, so it is then decorative (an empty alt)
+     * and the card's name is not read twice; without front text, the image's own alternative text names it.
      *
-     * @param array $items Normalised list items.
-     * @param bool $ordered Whether the list is ordered.
-     * @param string|false $type The `ol` type attribute, or false.
-     * @return array Items as ['html' => string, 'haschildren' => bool, 'sublist' => array].
+     * @param array $card A normalised flip card.
+     * @return array
      */
-    private static function export_list_items(array $items, bool $ordered, $type): array {
-        return array_map(function (array $item) use ($ordered, $type): array {
-            $exported = ['html' => self::clean_inline($item['content']), 'haschildren' => !empty($item['items'])];
-            if ($exported['haschildren']) {
-                $exported['sublist'] = [
-                    'ordered' => $ordered,
-                    'start' => false,
-                    'type' => $type,
-                    'items' => self::export_list_items($item['items'], $ordered, $type),
-                ];
-            }
-            return $exported;
-        }, $items);
+    private static function export_card(array $card): array {
+        $front = self::plain_text($card['content'][0]);
+        $hasfront = trim($front) !== '';
+        $image = false;
+        if ($card['content'][1]['type'] === 'image') {
+            $attrs = $card['content'][1]['attrs'];
+            $image = ['url' => self::image_url($attrs['src']), 'alt' => $hasfront ? '' : $attrs['alt']];
+        }
+        return [
+            'front' => $front,
+            'hasfront' => $hasfront,
+            'image' => $image,
+            'children' => self::export_blocks(end($card['content'])['content']),
+        ];
     }
 
     /**
-     * The files of the item's area that the document's image blocks name.
+     * A node context: every template flag false but its own, then its values.
+     *
+     * @param string $flag The node's flag, one of RENDER_FLAGS.
+     * @param array $values The node's values.
+     * @return array
+     */
+    private static function context(string $flag, array $values): array {
+        return array_merge(array_fill_keys(self::RENDER_FLAGS, false), [$flag => true], $values);
+    }
+
+    /**
+     * The inline HTML of normalised inline content, text escaped, for clean_inline().
+     *
+     * @param array $content Text nodes and hard breaks.
+     * @return string
+     */
+    private static function inline_html(array $content): string {
+        $html = '';
+        foreach ($content as $node) {
+            if ($node['type'] === 'hardBreak') {
+                $html .= '<br>';
+                continue;
+            }
+            $text = htmlspecialchars($node['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            // The first mark is the outermost, as ProseMirror's serializer nests them.
+            foreach (array_reverse($node['marks'] ?? []) as $mark) {
+                $text = self::wrap($mark, $text);
+            }
+            $html .= $text;
+        }
+        return $html;
+    }
+
+    /**
+     * Inline HTML wrapped in one mark's element.
+     *
+     * @param array $mark A normalised mark.
+     * @param string $html The inline HTML.
+     * @return string
+     */
+    private static function wrap(array $mark, string $html): string {
+        if ($mark['type'] === 'link') {
+            $href = htmlspecialchars($mark['attrs']['href'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            return '<a href="' . $href . '">' . $html . '</a>';
+        }
+        if ($mark['type'] === 'highlight') {
+            $colour = array_search($mark['attrs']['color'] ?? '', self::HIGHLIGHT_COLOURS, true);
+            return self::MARK_OPEN . ($colour === false ? '' : '-' . $colour) . self::MARK_END . $html . self::MARK_CLOSE;
+        }
+        $tag = self::MARK_TAGS[$mark['type']];
+        return "<{$tag}>{$html}</{$tag}>";
+    }
+
+    /**
+     * The URL an image of the item's area is served at.
+     *
+     * @param string $src The stored @@PLUGINFILE@@ URL.
+     * @return string
+     */
+    private static function image_url(string $src): string {
+        return file_rewrite_pluginfile_urls(
+            $src,
+            'pluginfile.php',
+            self::$render['contextid'],
+            self::COMPONENT,
+            self::FILEAREA,
+            self::$render['itemid']
+        );
+    }
+
+    /**
+     * The files of the item's area that the document's images name, nested ones included.
      *
      * @param array $document A normalised document.
      * @return string[] Paths as filepath . filename, e.g. "/image.png".
      */
     public static function referenced_files(array $document): array {
         $paths = [];
-        foreach ($document['blocks'] as $block) {
-            if ($block['type'] === 'image') {
-                $path = self::file_path($block['data']['file']['url']);
-                if ($path !== null) {
-                    $paths[] = $path[0] . $path[1];
-                }
+        foreach (self::image_sources($document) as $src) {
+            $path = self::file_path($src);
+            if ($path !== null) {
+                $paths[] = $path[0] . $path[1];
             }
         }
         return array_values(array_unique($paths));
+    }
+
+    /**
+     * The `src` of every image in a tree, nested ones included; cli/migrate.php counts an image kept or dropped by it.
+     *
+     * @param array $node A node, a document included.
+     * @return string[]
+     */
+    public static function image_sources(array $node): array {
+        if (($node['type'] ?? '') === 'image') {
+            return [(string) ($node['attrs']['src'] ?? '')];
+        }
+        $sources = [];
+        foreach ($node['content'] ?? [] as $child) {
+            array_push($sources, ...self::image_sources($child));
+        }
+        return $sources;
     }
 
     /**
@@ -576,97 +1182,401 @@ class document {
      * @param array $document The normalised document as stored.
      * @param int $contextid The module context id.
      * @param int $itemid The interaction id.
+     * @param string[] $also Further paths (filepath . filename) to keep, as referenced_files() gives them.
      * @return int The number of files deleted.
      */
-    public static function prune_files(array $document, int $contextid, int $itemid): int {
-        $keep = array_flip(self::referenced_files($document));
+    public static function prune_files(array $document, int $contextid, int $itemid, array $also = []): int {
         $deleted = 0;
-        $fs = get_file_storage();
-        foreach ($fs->get_area_files($contextid, self::COMPONENT, self::FILEAREA, $itemid, 'id', false) as $file) {
-            if (!isset($keep[$file->get_filepath() . $file->get_filename()])) {
-                $file->delete();
-                $deleted++;
-            }
+        foreach (self::orphan_files($document, $contextid, $itemid, $also) as $file) {
+            $file->delete();
+            $deleted++;
         }
         return $deleted;
     }
 
     /**
-     * Clean the inline markup of a text field for storage, keeping what the editor needs to open it again.
+     * The files of the item's area that a document does not name: what prune_files() deletes, and what a dry run of
+     * cli/migrate.php counts without deleting.
      *
-     * Editor.js and this plugin's tools put a stored field back into the page with innerHTML when an
-     * author opens the interaction, so the stored markup is the boundary for every later editor, not only
-     * for the learner's page: a document can reach the row without the form (mod_flexbook's
-     * create_interaction and quick_edit services store `content` as sent). Moodle's purifier drops `mark`,
-     * the Marker tool's highlight, so it passes the purifier as a private-use token and comes back as the
-     * tool writes it; a stray token only ever becomes a bare `mark` tag.
-     *
-     * @param string $html Inline HTML from a block.
-     * @return string Cleaned HTML, with `<mark class="cdx-marker">` kept.
+     * @param array $document The normalised document.
+     * @param int $contextid The module context id.
+     * @param int $itemid The interaction id.
+     * @param string[] $also Further paths (filepath . filename) to keep, as referenced_files() gives them.
+     * @return \stored_file[]
      */
-    public static function clean_stored(string $html): string {
-        if (strpbrk($html, '<&') === false) {
-            return $html;
+    public static function orphan_files(array $document, int $contextid, int $itemid, array $also = []): array {
+        $keep = array_flip(array_merge(self::referenced_files($document), $also));
+        $orphans = [];
+        $fs = get_file_storage();
+        foreach ($fs->get_area_files($contextid, self::COMPONENT, self::FILEAREA, $itemid, 'id', false) as $file) {
+            if (!isset($keep[$file->get_filepath() . $file->get_filename()])) {
+                $orphans[] = $file;
+            }
         }
-        $html = preg_replace('~<mark\b[^>]*>~i', self::MARK_OPEN, $html);
-        $html = preg_replace('~</mark\s*>~i', self::MARK_CLOSE, $html);
-        $html = clean_text($html, FORMAT_HTML);
-        return str_replace([self::MARK_OPEN, self::MARK_CLOSE], ['<mark class="cdx-marker">', '</mark>'], $html);
+        return $orphans;
     }
 
     /**
-     * Clean the inline markup Editor.js stores in a text field.
+     * Convert a stored Editor.js document into a ProseMirror one (PLAN-v3, D3); normalise() comes after.
      *
-     * The editor's own sanitizer runs only in the author's browser, so this is the boundary. Moodle's
-     * purifier drops `mark`, which is what the Marker tool writes, so it becomes a span with a class
-     * first; `span` keeps its class through clean_text().
+     * - Inline HTML becomes text nodes with marks; titles, captions, alternative texts and labels become text.
+     * - A warning becomes a callout, and a quote's caption a last paragraph of the quote.
+     * - Consecutive accordion blocks become one accordion, as the Editor.js render grouped them, exclusive when
+     *   the first panel was.
+     * - A flip card's front becomes its ivTitle, and its back an ivBody holding one paragraph.
+     * - An image's "stretched" becomes `wide`. Dropped, by the owner's answer: image border and background,
+     *   quote alignment, table "stretched", list counter type and embed size.
      *
-     * @param string $html Inline HTML from a block.
-     * @return string Cleaned HTML.
+     * Every field is read defensively, because a row in this shape can come from anywhere a stored row can.
+     *
+     * @param array $editorjs The decoded Editor.js document.
+     * @return array The ProseMirror document, not normalised.
      */
-    public static function clean_inline(string $html): string {
-        $html = preg_replace('~<mark\b[^>]*>~i', '<span class="local-ivblocks-mark">', $html);
-        $html = preg_replace('~</mark\s*>~i', '</span>', $html);
-        return clean_text($html, FORMAT_HTML);
+    public static function from_editorjs(array $editorjs): array {
+        $content = [];
+        $accordion = null;
+        foreach (array_slice(self::nodes($editorjs['blocks'] ?? null), 0, self::MAX_BLOCKS) as $block) {
+            $type = self::type_of($block);
+            $data = is_array($block['data'] ?? null) ? $block['data'] : [];
+            if ($type !== 'accordion' && $accordion !== null) {
+                $content[] = $accordion;
+                $accordion = null;
+            }
+            $node = null;
+            switch ($type) {
+                case 'paragraph':
+                    $node = ['type' => 'paragraph', 'content' => self::html_inline($data['text'] ?? null)];
+                    break;
+                case 'header':
+                    $level = $data['level'] ?? 2;
+                    $node = ['type' => 'heading', 'attrs' => ['level' => is_numeric($level) ? (int) $level : 2],
+                        'content' => self::html_inline($data['text'] ?? null)];
+                    break;
+                case 'list':
+                    $start = self::positive($data['meta']['start'] ?? 1);
+                    $node = self::editorjs_list($data['items'] ?? null, ($data['style'] ?? '') === 'ordered', $start, 1);
+                    break;
+                case 'image':
+                    $node = ['type' => 'image', 'attrs' => [
+                        'src' => self::text($data['file']['url'] ?? null),
+                        'alt' => self::html_plain($block['tunes']['imageAlt']['text'] ?? null),
+                        'caption' => self::html_plain($data['caption'] ?? null),
+                        'wide' => !empty($data['stretched']),
+                    ]];
+                    break;
+                case 'quote':
+                    $quote = [['type' => 'paragraph', 'content' => self::html_inline($data['text'] ?? null)]];
+                    $caption = self::html_plain($data['caption'] ?? null);
+                    if ($caption !== '') {
+                        $quote[] = ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => "\u{2014} " . $caption]]];
+                    }
+                    $node = ['type' => 'blockquote', 'content' => $quote];
+                    break;
+                case 'delimiter':
+                    $node = ['type' => 'horizontalRule'];
+                    break;
+                case 'table':
+                    $node = self::editorjs_table($data);
+                    break;
+                case 'warning':
+                    $node = self::editorjs_titled('callout', $data['title'] ?? null, $data['message'] ?? null);
+                    break;
+                case 'embed':
+                    $service = self::text($data['service'] ?? null);
+                    $id = in_array($service, embed::SERVICES, true)
+                        ? embed::video_id($service, self::text($data['source'] ?? null))
+                        : null;
+                    $node = ['type' => 'embed', 'attrs' => [
+                        'service' => $service,
+                        'id' => (string) $id,
+                        'caption' => self::html_plain($data['caption'] ?? null),
+                    ]];
+                    break;
+                case 'accordion':
+                    $accordion = $accordion ?? ['type' => 'accordion', 'attrs' => ['exclusive' => !empty($data['exclusive'])],
+                        'content' => []];
+                    $panel = self::editorjs_titled('accordionPanel', $data['title'] ?? null, $data['body'] ?? null);
+                    $panel['attrs'] = ['open' => !empty($data['open'])];
+                    $accordion['content'][] = $panel;
+                    break;
+                case 'reveal':
+                    $node = self::editorjs_titled('reveal', $data['prompt'] ?? null, $data['body'] ?? null);
+                    $node['attrs'] = ['label' => self::html_plain($data['label'] ?? null)];
+                    break;
+                case 'flipcard':
+                    $node = self::editorjs_titled('flipcard', $data['front'] ?? null, $data['back'] ?? null);
+                    break;
+            }
+            if ($node !== null) {
+                $content[] = $node;
+            }
+        }
+        if ($accordion !== null) {
+            $content[] = $accordion;
+        }
+        return ['type' => 'doc', 'content' => $content];
     }
 
     /**
-     * The plain text of cleaned inline markup, decoded, for attributes and emptiness checks.
+     * A title + body node from two Editor.js fields: the title as text, the body as one paragraph.
      *
-     * @param string $html Cleaned inline HTML.
+     * @param string $type The node type.
+     * @param mixed $title The title's inline HTML.
+     * @param mixed $body The body's inline HTML.
+     * @return array
+     */
+    private static function editorjs_titled(string $type, $title, $body): array {
+        $text = self::html_plain($title);
+        return ['type' => $type, 'content' => [
+            ['type' => 'ivTitle', 'content' => $text === '' ? [] : [['type' => 'text', 'text' => $text]]],
+            ['type' => 'ivBody', 'content' => [['type' => 'paragraph', 'content' => self::html_inline($body)]]],
+        ]];
+    }
+
+    /**
+     * A list from Editor.js list items: the nested items of list 2.x, or the strings of list 1.x.
+     *
+     * Nested lists take their parent's style, as the list tool draws them. A checklist is a bulleted list.
+     *
+     * @param mixed $items The items.
+     * @param bool $ordered Whether it is numbered.
+     * @param int $start The first number.
+     * @param int $depth The list's depth, 1 at the top.
+     * @return array
+     */
+    private static function editorjs_list($items, bool $ordered, int $start, int $depth): array {
+        $out = [];
+        foreach (self::nodes($items, true) as $item) {
+            $text = is_array($item) ? ($item['content'] ?? null) : $item;
+            $children = [['type' => 'paragraph', 'content' => self::html_inline($text)]];
+            if (is_array($item) && !empty($item['items']) && $depth < self::LIST_MAX_DEPTH) {
+                $children[] = self::editorjs_list($item['items'], $ordered, 1, $depth + 1);
+            }
+            $out[] = ['type' => 'listItem', 'content' => $children];
+        }
+        $list = ['type' => $ordered ? 'orderedList' : 'bulletList', 'content' => $out];
+        if ($ordered && $start > 1) {
+            $list['attrs'] = ['start' => $start];
+        }
+        return $list;
+    }
+
+    /**
+     * A table from Editor.js rows of inline HTML cells; the first row is a row of header cells when flagged.
+     *
+     * @param array $data The table block's data.
+     * @return array
+     */
+    private static function editorjs_table(array $data): array {
+        $rows = [];
+        foreach (self::nodes($data['content'] ?? null) as $index => $row) {
+            $type = !empty($data['withHeadings']) && $index === 0 ? 'tableHeader' : 'tableCell';
+            $cells = [];
+            foreach (self::nodes($row, true) as $cell) {
+                $cells[] = ['type' => $type, 'content' => [['type' => 'paragraph', 'content' => self::html_inline($cell)]]];
+            }
+            $rows[] = ['type' => 'tableRow', 'content' => $cells];
+        }
+        return ['type' => 'table', 'content' => $rows];
+    }
+
+    /**
+     * Editor.js inline HTML as ProseMirror inline nodes: text with marks, and hard breaks.
+     *
+     * @param mixed $html The inline HTML.
+     * @return array
+     */
+    private static function html_inline($html): array {
+        $html = self::text($html);
+        if (trim($html) === '') {
+            return [];
+        }
+        $dom = new \DOMDocument();
+        $errors = libxml_use_internal_errors(true);
+        $dom->loadHTML(
+            '<?xml encoding="utf-8"?><div>' . $html . '</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($errors);
+        $out = [];
+        $root = $dom->getElementsByTagName('div')->item(0);
+        if ($root !== null) {
+            self::walk($root, [], $out);
+        }
+        return $out;
+    }
+
+    /**
+     * Collect the text under an element with the marks of its ancestors.
+     *
+     * HTML whitespace collapses as the browser drew it, so a run of spaces or a newline in the source is one space.
+     *
+     * @param \DOMNode $element The element.
+     * @param array $marks The marks in force.
+     * @param array $out The inline nodes, appended to.
+     * @return void
+     */
+    private static function walk(\DOMNode $element, array $marks, array &$out): void {
+        foreach ($element->childNodes as $child) {
+            if ($child instanceof \DOMText) {
+                $text = preg_replace('~[ \t\n\r\f]+~', ' ', $child->data);
+                if ($text !== '') {
+                    $out[] = $marks ? ['type' => 'text', 'text' => $text, 'marks' => $marks] : ['type' => 'text', 'text' => $text];
+                }
+                continue;
+            }
+            if (!$child instanceof \DOMElement) {
+                continue;
+            }
+            $tag = strtolower($child->tagName);
+            if ($tag === 'br') {
+                $out[] = ['type' => 'hardBreak'];
+                continue;
+            }
+            if (in_array($tag, self::EDITORJS_SKIPPED, true)) {
+                continue;
+            }
+            $inner = $marks;
+            if (isset(self::EDITORJS_MARKS[$tag])) {
+                $inner[] = ['type' => self::EDITORJS_MARKS[$tag]];
+            } else if ($tag === 'a') {
+                $inner[] = ['type' => 'link', 'attrs' => ['href' => $child->getAttribute('href')]];
+            }
+            self::walk($child, $inner, $out);
+        }
+    }
+
+    /**
+     * The plain text of an Editor.js inline HTML field, entities decoded, a line break as a space.
+     *
+     * @param mixed $html The inline HTML.
      * @return string
      */
-    private static function plain(string $html): string {
-        return trim(html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8'));
+    private static function html_plain($html): string {
+        $html = preg_replace('~<br\s*/?>~i', ' ', self::text($html));
+        return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     /**
-     * A plain-text field (a reveal label, an image's alternative text) in its stored form: tags dropped,
-     * trimmed to $max characters, escaped.
+     * Count one more kept node, or refuse it when the document is full.
      *
-     * The editor sends these escaped (Editor.js sanitises every saved value as HTML) and they are stored
-     * escaped, which keeps normalise() idempotent: export_for_template() normalises the stored row again, and
-     * strip_tags() would eat a `<ok>` of plain text on that second pass.
+     * @return bool Whether the node may be kept.
+     */
+    private static function enter(): bool {
+        if (self::$run['nodes'] >= self::MAX_NODES) {
+            return false;
+        }
+        self::$run['nodes']++;
+        return true;
+    }
+
+    /**
+     * Give back the counts of a node that is dropped after all.
+     *
+     * @param array $saved The state before the node.
+     * @return void
+     */
+    private static function restore(array $saved): void {
+        self::$run['blocks'] = $saved['blocks'];
+        self::$run['nodes'] = $saved['nodes'];
+    }
+
+    /**
+     * An empty paragraph, for a container that needs a block; null when the document is full.
+     *
+     * @return array|null
+     */
+    private static function empty_paragraph(): ?array {
+        return self::enter() ? ['type' => 'paragraph'] : null;
+    }
+
+    /**
+     * Whether a normalised block is a paragraph or a heading with no visible text.
+     *
+     * @param array $block The block.
+     * @return bool
+     */
+    private static function is_blank(array $block): bool {
+        return ($block['type'] === 'paragraph' || $block['type'] === 'heading') && trim(self::plain_text($block)) === '';
+    }
+
+    /**
+     * The text of a normalised node's inline content.
+     *
+     * @param array $node The node.
+     * @return string
+     */
+    private static function plain_text(array $node): string {
+        return implode('', array_map(fn(array $child): string => $child['text'] ?? '', $node['content'] ?? []));
+    }
+
+    /**
+     * A paragraph's or heading's text alignment, or null for none.
+     *
+     * @param array $attrs The node's attributes.
+     * @return string|null
+     */
+    private static function alignment(array $attrs): ?string {
+        $align = $attrs['textAlign'] ?? null;
+        return in_array($align, self::TEXT_ALIGNMENTS, true) ? $align : null;
+    }
+
+    /**
+     * A plain-text attribute in its stored form: cleaned as text, trimmed, cut to $max characters (0: no cap).
      *
      * @param mixed $value The submitted value.
-     * @param int $max Characters kept.
+     * @param int $max Characters kept, or 0.
      * @return string
      */
     private static function plain_field($value, int $max): string {
-        $text = html_entity_decode(strip_tags(self::text($value)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        return htmlspecialchars(\core_text::substr(trim($text), 0, $max), ENT_QUOTES, 'UTF-8');
+        $text = trim(self::clean_stored(self::text($value)));
+        return $max > 0 ? \core_text::substr($text, 0, $max) : $text;
     }
 
     /**
-     * A submitted inline-markup field as a string, cleaned for storage when asked.
+     * A submitted node's attributes, or none.
      *
-     * @param mixed $value The submitted value.
-     * @param bool $clean Whether to run clean_stored().
+     * @param array $node The node.
+     * @return array
+     */
+    private static function attrs(array $node): array {
+        return is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+    }
+
+    /**
+     * The type of a submitted node or mark, or the empty string.
+     *
+     * @param mixed $node The node.
      * @return string
      */
-    private static function html($value, bool $clean): string {
-        $text = self::text($value);
-        return $clean ? self::clean_stored($text) : $text;
+    private static function type_of($node): string {
+        return is_array($node) && is_string($node['type'] ?? null) ? $node['type'] : '';
+    }
+
+    /**
+     * The members of a submitted list: arrays only, unless scalars are asked for too.
+     *
+     * @param mixed $value The submitted value.
+     * @param bool $scalars Whether to keep scalar members (Editor.js 1.x list items, table cells).
+     * @return array
+     */
+    private static function nodes($value, bool $scalars = false): array {
+        if (!is_array($value)) {
+            return [];
+        }
+        return array_values(array_filter($value, fn($member): bool => is_array($member) || ($scalars && is_scalar($member))));
+    }
+
+    /**
+     * A positive integer from a submitted value, 1 for anything else.
+     *
+     * @param mixed $value The submitted value.
+     * @return int
+     */
+    private static function positive($value): int {
+        $number = is_int($value) ? $value : (is_string($value) && ctype_digit($value) ? (int) $value : 1);
+        return max(1, $number);
     }
 
     /**
@@ -682,7 +1592,7 @@ class document {
     /**
      * The file path and name an @@PLUGINFILE@@ URL names.
      *
-     * @param string $url The URL from an image block.
+     * @param string $url The URL from an image.
      * @return array|null [filepath, filename], or null when the URL is not a pluginfile URL.
      */
     private static function file_path(string $url): ?array {
@@ -706,7 +1616,7 @@ class document {
      * With no context or item the check is structural only, which is what export_for_template() needs: by
      * then the row was normalised on save, and a missing file simply fails to load.
      *
-     * @param string $url The URL from the image block.
+     * @param string $url The URL from the image.
      * @param int $contextid The module context id, or 0.
      * @param int $itemid The interaction id, or 0.
      * @return bool

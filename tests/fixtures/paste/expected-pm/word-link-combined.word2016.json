@@ -1,0 +1,57 @@
+{
+  "fixture": "word-link-combined.word2016",
+  "path": "word/link-combined.word2016.html",
+  "source": "word",
+  "html": "<p><a href=\"https://ckeditor.com/\">CKEditor</a><a href=\"https://cksource.com/\">CKSource</a> 2</p>",
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "textAlign": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "marks": [
+              {
+                "type": "link",
+                "attrs": {
+                  "href": "https://ckeditor.com/",
+                  "target": null,
+                  "rel": "noopener",
+                  "class": null,
+                  "title": null
+                }
+              }
+            ],
+            "text": "CKEditor"
+          },
+          {
+            "type": "text",
+            "marks": [
+              {
+                "type": "link",
+                "attrs": {
+                  "href": "https://cksource.com/",
+                  "target": null,
+                  "rel": "noopener",
+                  "class": null,
+                  "title": null
+                }
+              }
+            ],
+            "text": "CKSource"
+          },
+          {
+            "type": "text",
+            "text": " 2"
+          }
+        ]
+      }
+    ]
+  },
+  "note": "",
+  "uploads": []
+}

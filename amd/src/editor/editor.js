@@ -1,0 +1,304 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * The Tiptap editor of the flexbook modal: the schema of editor/schema.js, our node views, placeholders,
+ * image upload by paste, drop and dialogue, and the interface of docs/PLAN-v3.md D6: the "/" menu, the
+ * selection and table toolbars, the block handles, the keyboard move, and a small toolbar at full screen.
+ *
+ * The server's block caps are held by editor/limits.js, with the numbers the form passes. Pastes from Word, Excel and
+ * Google Docs, Markdown pasted or imported, and every other paste go through editor/paste.js, fitted to those caps.
+ *
+ * Framework-free and without core imports: what needs Moodle (the upload endpoint, the toasts, the strings)
+ * comes in as options from local_ivblocks/fbmain, which loads this module only when the edit form opens, so a
+ * learner's page never loads the bundle.
+ *
+ * @module     local_ivblocks/editor/editor
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import {Editor, Placeholder, FileHandler} from 'local_ivblocks/libraries/tiptap';
+import {extensions} from 'local_ivblocks/editor/schema';
+import {blockPosition, frontCardAt, frontImageTransaction, leaveTitle, withBehaviour} from 'local_ivblocks/editor/nodes';
+import {capsOf, limitGuard} from 'local_ivblocks/editor/limits';
+import {chooseFile, focusWhenFree} from 'local_ivblocks/editor/images';
+import {EscapeKeys, createFullToolbar, escapeGuard, toolbarKeys} from 'local_ivblocks/editor/toolbar';
+import {MoveKeys} from 'local_ivblocks/editor/commands';
+import {slashMenu} from 'local_ivblocks/editor/slash';
+import {linkKeys, rangeReference, selectionToolbar} from 'local_ivblocks/editor/bubble';
+import {tableToolbar} from 'local_ivblocks/editor/tablebar';
+import {blockHandles} from 'local_ivblocks/editor/handles';
+import {videoFromLink} from 'local_ivblocks/editor/embed';
+import {popover} from 'local_ivblocks/editor/ui';
+import {pasteHandler} from 'local_ivblocks/editor/paste';
+import {askMarkdown} from 'local_ivblocks/editor/markdown';
+
+/** @type {Object} The document of a new item: one empty paragraph, since a document holds one block at least. */
+export const EMPTY_DOCUMENT = {type: 'doc', content: [{type: 'paragraph'}]};
+
+/** @type {number} How long the same refusal is not repeated, in milliseconds: a key held down refuses on every repeat. */
+const REFUSAL_QUIET = 2000;
+
+/** @type {number} A counter for the ids of each editor's elements, unique in the page. */
+let serial = 0;
+
+/**
+ * Create the editor in the holder.
+ *
+ * With enableContentCheck, a document that does not fit the schema raises onContentError instead of opening
+ * empty without a word, which the spike measured (docs/SPIKE-tiptap.md, "Risks"). The handler is also told of
+ * content refused after the editor exists (an insert that does not fit), with `created` true.
+ *
+ * @param {HTMLElement} holder The form's holder; its content is replaced.
+ * @param {Object} options The editor's options:
+ *     content: a ProseMirror document;
+ *     strings: editor_strings::tool_config();
+ *     imageTypes: the image mimetypes this site can store (document::image_types());
+ *     limits: the server's caps (fbform::editor_context(); see limits.js capsOf());
+ *     upload: (File) => Promise of the draft URL, or null when the upload failed and the author was told;
+ *     pickMoodle: () => Promise of the draft URL of a file chosen in core's file picker, or null;
+ *     notify: (text) => void, which shows a short message (a toast), for a change refused at a cap;
+ *     inform: (text) => void, which shows a note that stays until closed, for what a paste or an import left out
+ *         (notify when absent);
+ *     onContentError: (error, created) => void.
+ * @returns {Object} {editor, settled: () => a promise that resolves when no upload is running}.
+ */
+export const mount = (holder, options) => {
+    const strings = options.strings || {};
+    const caps = capsOf(options.limits);
+    // The tool config's `limits` section names each cap, its number from the server in the text.
+    const messages = strings.limits || {};
+    let lastRefusal = {text: null, at: 0};
+    /**
+     * Tell the author a change was refused at a cap, once while the same refusal repeats.
+     *
+     * @param {string} cap One of limits.js CAPS.
+     */
+    const refuse = (cap) => {
+        const text = messages[cap];
+        const now = Date.now();
+        if (!text || !options.notify || (lastRefusal.text === text && now - lastRefusal.at < REFUSAL_QUIET)) {
+            return;
+        }
+        lastRefusal = {text, at: now};
+        options.notify(text);
+    };
+    holder.textContent = '';
+    holder.classList.add('local-ivblocks-ed');
+    const id = `local-ivblocks-ed-${++serial}`;
+    const fullbar = document.createElement('div');
+    const area = document.createElement('div');
+    area.className = 'local-ivblocks-ed-area';
+    // The keyboard help, read out as the editor's description.
+    const help = document.createElement('div');
+    help.id = `${id}-help`;
+    help.className = 'local-ivblocks-ed-sr';
+    help.textContent = strings.help || '';
+    holder.append(fullbar, area, help);
+
+    let editor = null;
+    let created = false;
+    const pending = new Set();
+
+    /**
+     * Count an upload as running until it settles: the submit waits for every one (settled()), so an image being
+     * uploaded is not left out of the save.
+     *
+     * @param {Promise} promise The upload.
+     * @returns {Promise} The same promise.
+     */
+    const track = (promise) => {
+        const tracked = promise.catch(() => null).then(() => {
+            pending.delete(tracked);
+            return null;
+        });
+        pending.add(tracked);
+        return promise;
+    };
+
+    /**
+     * Upload files one after the other and insert each image, the first at a position (a drop) or at the caret.
+     * The first one dropped or pasted on a flip card's front (its title, or its image) becomes or replaces the
+     * card's front image, which holds one; the others are inserted as blocks, as anywhere else.
+     *
+     * @param {File[]} files The files.
+     * @param {number|undefined} pos Where the first goes, or undefined for the caret.
+     * @returns {Promise<void>}
+     */
+    const insertFiles = (files, pos) => {
+        const run = files.reduce((previous, file, index) => previous.then(() => options.upload(file)).then((src) => {
+            if (!src) {
+                return null;
+            }
+            const card = index === 0 ? frontCardAt(editor.state.doc, pos === undefined ? editor.state.selection.from : pos)
+                : null;
+            if (card !== null) {
+                editor.view.dispatch(frontImageTransaction(editor.state, card, src));
+                editor.view.focus();
+                return null;
+            }
+            const node = {type: 'image', attrs: {src, alt: '', caption: ''}};
+            if (index === 0 && pos !== undefined) {
+                editor.chain().insertContentAt(blockPosition(editor.state.doc, pos), node).focus().run();
+            } else {
+                leaveTitle(editor);
+                editor.chain().focus().insertContent(node).run();
+            }
+            return null;
+        }), Promise.resolve());
+        return track(run).catch(() => null);
+    };
+
+    /**
+     * An image's URL from the file dialogue (uploaded) or from core's file picker.
+     *
+     * @param {string} source "upload" or "moodle".
+     * @returns {Promise<string|null>}
+     */
+    const chooseImage = (source) => {
+        if (source === 'moodle') {
+            return options.pickMoodle().then((src) => {
+                focusWhenFree(editor.view);
+                return src;
+            });
+        }
+        return chooseFile(options.imageTypes || []).then((file) => track(options.upload(file)));
+    };
+
+    /**
+     * Ask for a video's link in a popover at the caret.
+     *
+     * @returns {Promise<Object|null>} {service, id}, or null when the author cancels.
+     */
+    const askVideo = () => {
+        const p = strings.prompt || {};
+        const {from, to} = editor.state.selection;
+        return popover(holder, rangeReference(editor.view, from, to), {
+            title: p.embed,
+            label: p.embed,
+            ok: p.ok,
+            cancel: p.cancel,
+            validate: (value) => (videoFromLink(value) ? null : p.embedInvalid),
+        }).then((result) => (result ? videoFromLink(result.value) : null));
+    };
+
+    const paste = pasteHandler({
+        strings: strings.paste || {},
+        upload: options.upload,
+        track,
+        inform: options.inform || options.notify,
+        refuse,
+        caps,
+    });
+
+    /**
+     * Ask for Markdown in the import dialogue, under the caret or under the control that opened it, and insert it.
+     *
+     * @param {HTMLElement|undefined} control The button that opened it, or undefined for the caret (the "/" menu).
+     * @returns {Promise<void>}
+     */
+    const importMarkdown = (control) => {
+        const {from, to} = editor.state.selection;
+        const reference = control || rangeReference(editor.view, from, to);
+        return askMarkdown(holder, reference, strings.markdown || {}).then((text) => {
+            if (text === null) {
+                editor.commands.focus();
+                return null;
+            }
+            return paste.insertMarkdown(text);
+        }).catch(() => null);
+    };
+
+    const selection = selectionToolbar(() => editor, holder, strings);
+    const table = tableToolbar(() => editor, strings.table, caps);
+    const handles = blockHandles(holder, strings);
+
+    editor = new Editor({
+        element: area,
+        content: options.content || EMPTY_DOCUMENT,
+        enableContentCheck: true,
+        onContentError: ({error}) => options.onContentError(error, created),
+        extensions: [
+            ...withBehaviour(extensions(), {
+                strings: {...(strings.nodes || {}), ...(strings.image || {})},
+                chooseImage,
+                caps,
+                messages,
+                refuse,
+            }),
+            // Every empty line carries the class; styles.css shows the general text on the document's empty line
+            // with the caret, and a container's own texts on its title and its body's first line.
+            Placeholder.configure({
+                placeholder: strings.placeholder || '',
+                showOnlyCurrent: false,
+                includeChildren: true,
+                emptyNodeClass: ({hasAnchor}) => (hasAnchor ? 'is-empty local-ivblocks-ed-caret' : 'is-empty'),
+            }),
+            // No allowedMimeTypes: an image of a type the site cannot store reaches upload(), which tells the author.
+            FileHandler.configure({
+                onPaste: (instance, files, html) => {
+                    // Office puts a picture of the copied range beside its HTML: the HTML is the content.
+                    if (!html) {
+                        insertFiles(files);
+                    }
+                },
+                onDrop: (instance, files, pos) => insertFiles(files, pos),
+            }),
+            paste.extension,
+            slashMenu({host: holder, strings: strings.slash || {}, actions: {chooseImage, askVideo, importMarkdown}, refuse}),
+            selection.extension,
+            table.extension,
+            handles.extension,
+            MoveKeys,
+            limitGuard(caps, refuse),
+            linkKeys(holder, strings.link || {}),
+            EscapeKeys,
+        ],
+        editorProps: {
+            attributes: {
+                'class': 'local-ivblocks-ed-content',
+                'role': 'textbox',
+                'aria-multiline': 'true',
+                'aria-label': strings.label || '',
+                'aria-describedby': help.id,
+            },
+        },
+    });
+    created = true;
+
+    handles.bind(editor);
+    // The menus set their own tabindex 0 on their element, a stop of no use beside the roving one.
+    selection.element.tabIndex = -1;
+    table.element.tabIndex = -1;
+    const refresh = () => {
+        selection.refresh();
+        table.refresh();
+    };
+    editor.on('transaction', refresh);
+    refresh();
+    createFullToolbar(editor, fullbar, strings.full, importMarkdown);
+    escapeGuard(holder);
+    toolbarKeys(holder, editor, () => [
+        selection.element,
+        table.element,
+        area.querySelector('.ProseMirror-selectednode .local-ivblocks-ed-imagebar'),
+        fullbar,
+    ]);
+
+    return {
+        editor,
+        settled: () => Promise.all([...pending]),
+    };
+};

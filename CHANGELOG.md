@@ -4,6 +4,65 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.4.0 (2026-10-25), BETA
+
+The block editor is now built on Tiptap (ProseMirror) instead of Editor.js (`docs/PLAN-v3.md`): a "/" menu,
+block handles, a selection toolbar, and blocks inside accordion panels, reveal answers, callouts and flip cards.
+
+### Upgrading
+
+- Stored documents need nothing: a document written by 0.3 or earlier (Editor.js) is converted wherever it is
+  read (the learner's page, the edit form, backup and restore, mod_flexbook's services) and saved in the new
+  format the next time it is edited.
+- `cli/migrate.php` converts every stored document at once, optionally: `--dry-run` reports what would change,
+  `--execute` converts, `--courseid` and `--cmid` narrow it. Each document is checked like a save (images
+  outside the interaction's own area dropped, unused files deleted), one at a time; a converted document is
+  skipped, so it can run again.
+- The conversion keeps an image's "stretched" as "wide", and drops an image's border and background, a quote's
+  alignment, a table's "stretched", a list's counter type and an embed's size.
+- No database change, no new setting or capability.
+
+### Changed
+
+- The document is stored as ProseMirror JSON, normalised on save against an allow-list of nodes, marks and
+  attributes and rendered by the plugin's own Mustache partials; the editor's schema and the server's
+  allow-list are checked against each other in CI.
+- Blocks are inserted from the "/" menu (typed at a line's start, filtered as you type) or the "+" handle; the
+  only fixed toolbar is a small one at full screen, for undo, redo and the Markdown import.
+- The callout (the former warning), an accordion panel, a reveal's answer and a flip card's back hold blocks of
+  their own, up to 50 each (text, lists, images, tables, videos; not another accordion, reveal or flip card).
+- An accordion is one block holding its panels, instead of consecutive panel blocks.
+- The flip card turns as a native `details` element: its front (text, an image, or both) stays as a bar above
+  the back once turned, and its back holds blocks.
+- A table cell holds lists and images as well as text, and a bulleted list may sit under a numbered one.
+- Pasting from Word, Excel and Google Docs, and Markdown pasted or imported, go through the editor's own parser
+  and fit the caps: what fits goes in, in order, and the editor says what it left out (a list deeper than three
+  levels brings its items up, one over 200 items continues in another, a table over 50 rows splits with its
+  heading row, columns past 12 go). `#` and `##` both make a level 2 heading.
+- The editor refuses a change at a cap as it happens (500 blocks, 50 in a container, 30 panels, 24 cards in a
+  row), with the cap named, instead of the save cutting there.
+
+### Added
+
+- Block handles beside the block under the pointer: "+" adds a line with the "/" menu open, the grip drags
+  the block, and clicked opens its menu (turn into, duplicate, move up, move down, delete). Alt+Up and
+  Alt+Down move the current block from the keyboard.
+- A selection toolbar over selected text: bold, italic, underline, strikethrough, inline code, highlight in a
+  choice of colours, link (with a link popover), subscript, superscript, text alignment and "turn into";
+  what does not fit the width goes under "More". Alt+F10 reaches it from the text.
+- A table toolbar (rows, columns, heading row, merge and split cells), and an image's alternative text,
+  caption and "wide" on the image.
+- A flip card's front may hold an image, with its own alternative text when the card has no front text.
+- Google Docs paste, and strikethrough, subscript and superscript from Office.
+
+### Removed
+
+- Editor.js 2.31.7 and its eleven official tools, with their entries in `thirdpartylibs.xml`; the editor's
+  vendored code is now the two Tiptap bundles (`docs/VENDOR.md`).
+- `marked` as a separate vendored file: the Markdown bundle carries its own (17.0.6).
+- An image's border and background, a quote's alignment, a table's "stretched", a list's counter type and an
+  embed's size, which the theme now decides.
+
 ## 0.3.0 (2026-10-24), BETA
 
 Markdown in the block editor, pasting from Word and Excel, and moving blocks by dragging.

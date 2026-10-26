@@ -19,10 +19,9 @@ namespace local_ivblocks\local;
 /**
  * The video services an embed block may name, and the player URL for each.
  *
- * The player URL is always rebuilt here from the service and the id parsed out of the source link;
- * the `embed` URL the editor stores is never rendered, so a crafted row cannot frame another site.
- * Keep SERVICES in step with the `embed` tool's `services` config in amd/src/fbmain.js, so an author
- * cannot create a block this class drops.
+ * The player URL is always rebuilt here from the service and the id, the only two values a stored embed
+ * node keeps, so a crafted row cannot frame another site. Keep SERVICES in step with the editor's embed
+ * services, so an author cannot create an embed this class drops.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -59,7 +58,7 @@ class embed {
                         $id = $m[1];
                     }
                 }
-                return ($id !== null && preg_match('/^[A-Za-z0-9_-]{11}$/D', $id)) ? $id : null;
+                return ($id !== null && self::is_video_id('youtube', $id)) ? $id : null;
             case 'vimeo':
                 if ($host === 'vimeo.com' && preg_match('#^/(\d{1,12})/?$#', $path, $m)) {
                     return $m[1];
@@ -70,6 +69,23 @@ class embed {
                 return null;
         }
         return null;
+    }
+
+    /**
+     * Whether an id is the shape of a video id of an accepted service.
+     *
+     * The stored embed node keeps only its service and this id, and the player URL is built from both on
+     * every render, so this is the one check between a stored row and the frame's src.
+     *
+     * @param string $service The service name.
+     * @param string $id The id.
+     * @return bool
+     */
+    public static function is_video_id(string $service, string $id): bool {
+        if ($service === 'youtube') {
+            return (bool) preg_match('/^[A-Za-z0-9_-]{11}$/D', $id);
+        }
+        return $service === 'vimeo' && preg_match('/^\d{1,12}$/D', $id);
     }
 
     /**

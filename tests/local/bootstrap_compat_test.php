@@ -23,7 +23,7 @@ namespace local_ivblocks\local;
  * Bootstrap 5 names, so any other resolves to nothing there; Bootstrap 4 names resolve on 5.x only
  * through a deprecated layer that 6.0 removes. No lint reads a class name out of a template, a class
  * or a JS module, so this test does. The plugin uses names common to both, and its own classes for
- * anything else; the vendored Editor.js builds style themselves and are not scanned.
+ * anything else; the vendored Tiptap bundles name no Bootstrap class and are not scanned.
  *
  * Metadata stays in docblocks because the plugin still supports Moodle 4.5, whose moodle-cs cannot
  * read attributes.
@@ -71,6 +71,7 @@ final class bootstrap_compat_test extends \basic_testcase {
         $files = array_merge(
             glob($root . '/templates/*.mustache') ?: [],
             glob($root . '/amd/src/*.js') ?: [],
+            glob($root . '/amd/src/editor/*.js') ?: [],
             glob($root . '/*.php') ?: []
         );
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/classes'));
