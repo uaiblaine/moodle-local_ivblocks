@@ -43,12 +43,15 @@
     format_text() runs over the document, and `nolink` keeps the glossary's and the activity names' links out of it.
     With the filter off the learner reads the TeX between its delimiters.
 
+    A button card (isbutton) is a link drawn as the theme's primary button, for a destination the server has purified
+    (document::button()); it carries no target, as a link in text has none. Its alignment is a class of its own.
+
     Example context (json):
     {
         "isparagraph": true, "isheading": false, "isbulletlist": false, "isorderedlist": false,
         "isblockquote": false, "ishorizontalrule": false, "isimage": false, "isembed": false,
         "istable": false, "iscallout": false, "isaccordion": false, "isreveal": false, "isflipcards": false,
-        "istoc": false, "ismath": false,
+        "istoc": false, "ismath": false, "isbutton": false,
         "html": "Some <strong>bold</strong> text.", "align": "center"
     }
 }}
@@ -154,6 +157,9 @@
         {{/cards}}
     </div>
 {{/isflipcards}}
+{{#isbutton}}
+    <p class="local-ivblocks-button local-ivblocks-align-{{align}}"><a class="btn btn-primary" href="{{url}}" rel="noopener">{{text}}</a></p>
+{{/isbutton}}
 {{#istoc}}
     <nav class="local-ivblocks-toc" aria-labelledby="{{tocid}}">
         <p class="local-ivblocks-toc-title" id="{{tocid}}">{{toctitle}}</p>

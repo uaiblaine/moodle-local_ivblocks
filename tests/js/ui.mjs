@@ -80,7 +80,8 @@ const strings = {
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
         heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
         table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
-        accordion: 'Accordion', reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', emoji: 'Emoji', markdown: 'Import Markdown'},
+        accordion: 'Accordion', reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', button: 'Button', emoji: 'Emoji',
+        markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
         code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour', textColorNone: 'Default colour', link: 'Link',
         math: 'Formula', subscript: 'Subscript',
@@ -97,7 +98,9 @@ const strings = {
     full: {label: 'Editor actions', undo: 'Undo', redo: 'Redo', emoji: 'Emoji', markdown: 'Import Markdown'},
     emoji: {grid: 'Emoji', help: 'Your system has a fuller picker: Windows key + . or Control + Command + Space.'},
     nodes: {delete: 'Delete', callout: 'Callout', calloutTitle: 'Title', calloutBody: 'Message', calloutTone: 'Tone',
-        calloutEmoji: 'Emoji', calloutEmojiNone: 'No emoji', accordion: 'Accordion',
+        calloutEmoji: 'Emoji', calloutEmojiNone: 'No emoji', button: 'Button', buttonText: 'Button text', buttonUrl: 'Link',
+        buttonInvalid: 'Bad link', buttonAlign: 'Alignment', buttonAlignLeft: 'Left', buttonAlignCenter: 'Center', ok: 'OK',
+        cancel: 'Cancel', accordion: 'Accordion',
         exclusive: 'One open', addPanel: 'Add panel', panel: 'Panel', panelOpen: 'Open', panelTitle: 'Panel title',
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
         revealPrompt: 'Prompt', revealBody: 'Answer', flipcard: 'Flip card', flipcardFront: 'Front', flipcardBack: 'Back',
@@ -129,7 +132,7 @@ document.getElementById('modal').addEventListener('keydown', (e) => {
 const fresh = (content, extra = {}) => {
     const errors = [];
     const made = mount(holder, {
-        content, strings, imageTypes: ['image/png'], limits: {tableRows: 50, tableColumns: 12},
+        content, strings, imageTypes: ['image/png'], limits: {tableRows: 50, tableColumns: 12, buttonText: 100},
         upload: async() => 'http://x/draftfile.php/5/user/draft/1/new.png',
         pickMoodle: async() => 'http://x/draftfile.php/5/user/draft/1/picked.png',
         onContentError: (error, created) => errors.push([error.message, created]),
@@ -177,7 +180,7 @@ const caret = (editor) => {
 // 1. The "/" menu's entries and filter.
 const top = {inTitle: false, inBody: false, inCell: false};
 const ids = (items) => items.map((item) => item.id).join(',');
-check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 20);
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 21);
 check('the table of contents follows the divider, with its icon and keywords', ids(commands.slashItems(strings.slash, '', top))
     .includes('divider,toc,table') && ids(commands.slashItems(strings.slash, 'summary', top)) === 'toc'
     && ids(commands.slashItems(strings.slash, 'index', top)) === 'toc' && commands.SLASH_ITEMS.find((item) => item.id === 'toc').icon === 'toc');
@@ -188,11 +191,11 @@ check('"/h2" finds heading 2 by its short name', ids(commands.slashItems(strings
 check('accents fold: "/titulo" finds "Título 2"', ids(commands.slashItems(strings.slash, 'titulo', top)) === 'heading2');
 check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).length === 0);
 const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
-check('no container is offered inside a container body', inBody.length === 15
+check('no container is offered inside a container body', inBody.length === 16
     && !inBody.some((item) => item.kind === 'container'), ids(inBody));
 check('nor the table of contents, which sits at the top level only', !inBody.some((item) => item.id === 'toc'), ids(inBody));
 const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
-check('no container and no table inside a table cell', inCell.length === 14 && !inCell.some((item) => item.id === 'table'),
+check('no container and no table inside a table cell', inCell.length === 15 && !inCell.some((item) => item.id === 'table'),
     ids(inCell));
 check('nor the table of contents in a cell', !inCell.some((item) => item.id === 'toc'), ids(inCell));
 
@@ -1175,7 +1178,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
     editor.commands.insertContent('/');
     await tick();
     const rows = [...holder.querySelectorAll('[role="listbox"] [role="option"]')];
-    check('every option shows a description under its label', rows.length === 20 && rows.every((row) => {
+    check('every option shows a description under its label', rows.length === 21 && rows.every((row) => {
         const note = row.querySelector('.local-ivblocks-ed-optiondesc');
         return note && note.textContent.length > 0 && row.querySelector('.local-ivblocks-ed-optiontext').children[0].textContent !== note.textContent;
     }), rows.length);
@@ -1183,8 +1186,140 @@ check('from a list item it lands after the list, at the top level', outline(edit
         const note = row.querySelector('.local-ivblocks-ed-optiondesc');
         return note.id && row.getAttribute('aria-describedby') === note.id && document.getElementById(note.id) === note;
     }));
-    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 20);
+    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 21);
     key(editor, 'Escape');
+}
+
+// 13b. The button card (PLAN-v5, D3): "/" inserts it and opens its popover; OK sets the attributes, Cancel on a new empty
+// one removes it, a link the server would drop is refused, and Escape stays inside the editor.
+{
+    const popoverOf = () => holder.querySelector('.local-ivblocks-ed-buttonpopover');
+    const fields = () => ({text: popoverOf().querySelector('input'), url: popoverOf().querySelectorAll('input')[1],
+        align: popoverOf().querySelector('select')});
+    const type = (input, value) => {
+        input.value = value;
+        input.dispatchEvent(new window.Event('input', {bubbles: true}));
+    };
+    const click = (name) => [...popoverOf().querySelectorAll('button')].find((b) => b.textContent === name).click();
+    const buttons = () => outline(editor.getJSON()).split('button(').length - 1;
+    const attrsOf = () => {
+        const found = [];
+        editor.state.doc.descendants((node) => {
+            if (node.type.name === 'button') {
+                found.push(node.attrs);
+            }
+        });
+        return found;
+    };
+    const slash = async(query) => {
+        editor.commands.focus();
+        editor.commands.insertContent(query);
+        await tick();
+        key(editor, 'Enter');
+        await tick(40);
+    };
+
+    check('"/" has a Button entry after the callout, with its icon, keywords and description', ids(commands.slashItems(strings.slash, '', top))
+        .includes('callout,button,emoji') && commands.SLASH_ITEMS.find((i) => i.id === 'button').icon === 'button'
+        && ids(commands.slashItems(strings.slash, 'cta', top)) === 'button' && ids(commands.slashItems(strings.slash, 'action', top)) === 'button'
+        && ids(commands.slashItems(strings.slash, 'link', top)).split(',').includes('button'));
+    check('and the button is offered in a body and in a cell, as a block is', ids(commands.slashItems(strings.slash, 'button', {...top, inBody: true})) === 'button'
+        && ids(commands.slashItems(strings.slash, 'button', {...top, inCell: true})) === 'button');
+    check('the icon exists', load('local_ivblocks/editor/icons').icon('button').startsWith('<svg'));
+
+    made = fresh(doc(p('')));
+    ({editor} = made);
+    await slash('/butt');
+    check('"/button" inserts an empty button card and opens the popover', buttons() === 1 && popoverOf() !== null
+        && popoverOf().getAttribute('role') === 'dialog' && popoverOf().getAttribute('aria-label') === 'Button', outline(editor.getJSON()));
+    check('the popover names Text, Link and Alignment, with OK, Cancel and Delete', popoverOf() && [...popoverOf().querySelectorAll('label')]
+        .map((l) => l.firstChild.textContent).join() === 'Button text,Link,Alignment'
+        && [...popoverOf().querySelectorAll('button')].map((b) => b.textContent).join() === 'OK,Cancel,Delete'
+        && [...popoverOf().querySelectorAll('option')].map((o) => `${o.value}:${o.textContent}`).join() === 'left:Left,center:Center');
+    check('the cap from the limits is the text field\'s maxlength, and focus is in it', fields().text.maxLength === 100
+        && document.activeElement === fields().text);
+    check('the card shows the node\'s name while it has no text', editor.view.dom.querySelector('.local-ivblocks-ed-button button').textContent === 'Button');
+
+    // An invalid link is refused, with the link popover's text, and nothing changes.
+    type(fields().text, 'Enroll now');
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', ' JaVa\tScRiPt:x', 'vbscript:x']) {
+        type(fields().url, bad);
+        click('OK');
+        check(`${bad.trim()} is refused: the popover stays, says why and marks the field`, popoverOf() !== null
+            && popoverOf().querySelector('.local-ivblocks-ed-error').textContent === 'Bad link'
+            && fields().url.getAttribute('aria-invalid') === 'true' && attrsOf()[0].url === '', attrsOf());
+    }
+    type(fields().url, 'https://a.example/x');
+    check('typing again clears the error', popoverOf().querySelector('.local-ivblocks-ed-error').textContent === '');
+    type(fields().text, '   ');
+    click('OK');
+    check('an empty text is refused too, and the field is marked', popoverOf() !== null && fields().text.getAttribute('aria-invalid') === 'true'
+        && attrsOf()[0].text === '');
+    type(fields().text, 'Enroll now');
+    fields().align.value = 'center';
+    click('OK');
+    check('OK sets text, link and alignment, and closes', popoverOf() === null
+        && JSON.stringify(attrsOf()) === JSON.stringify([{text: 'Enroll now', url: 'https://a.example/x', align: 'center'}]), attrsOf());
+    const shown = editor.view.dom.querySelector('.local-ivblocks-ed-button');
+    check('the card now shows its text and its alignment', shown.querySelector('button').textContent === 'Enroll now'
+        && shown.classList.contains('local-ivblocks-ed-button-center'));
+    check('the server keeps it as stored: it normalises to the same attributes', JSON.stringify(editor.getJSON().content.find((n) => n.type === 'button').attrs)
+        === '{"text":"Enroll now","url":"https://a.example/x","align":"center"}');
+
+    // A click opens the popover on the stored values; the www. spelling gets https as the link popover gives it.
+    shown.querySelector('button').click();
+    check('a click on the card opens the popover with its values', popoverOf() !== null && fields().text.value === 'Enroll now'
+        && fields().url.value === 'https://a.example/x' && fields().align.value === 'center');
+    type(fields().url, 'www.example.org/page');
+    fields().url.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    check('Enter in a field applies, and www. becomes https', popoverOf() === null && attrsOf()[0].url === 'https://www.example.org/page', attrsOf());
+
+    // Cancel on an existing card changes nothing; Escape too, and neither reaches the modal.
+    shown.querySelector('button').click();
+    type(fields().text, 'Changed');
+    click('Cancel');
+    check('Cancel on an existing card leaves it as it was', popoverOf() === null && attrsOf()[0].text === 'Enroll now' && buttons() === 1);
+    shown.querySelector('button').click();
+    type(fields().text, 'Changed');
+    modalEscapes = 0;
+    const escaped = new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true});
+    fields().text.dispatchEvent(escaped);
+    check('Escape closes the popover with no change and never reaches the modal', popoverOf() === null && attrsOf()[0].text === 'Enroll now'
+        && modalEscapes === 0 && escaped.defaultPrevented && buttons() === 1, modalEscapes);
+
+    // Delete removes the card.
+    shown.querySelector('button').click();
+    click('Delete');
+    check('Delete removes the card', buttons() === 0 && popoverOf() === null, outline(editor.getJSON()));
+
+    // Cancel and Escape on a NEW, empty card remove it.
+    await slash('/butt');
+    check('a new card is there with its popover', buttons() === 1 && popoverOf() !== null);
+    click('Cancel');
+    check('Cancel on a new empty card removes it', buttons() === 0 && popoverOf() === null, outline(editor.getJSON()));
+    await slash('/butt');
+    modalEscapes = 0;
+    const esc = new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true});
+    fields().text.dispatchEvent(esc);
+    check('Escape on a new empty card removes it too, and stays out of the modal', buttons() === 0 && popoverOf() === null
+        && modalEscapes === 0 && esc.defaultPrevented, modalEscapes);
+    check('the editor still has the focus after it closes', editor.view.hasFocus() || document.activeElement === editor.view.dom);
+
+    // The refusal of the caps: a button next to a full body is refused as any block is (slashRefusal).
+    check('slashRefusal knows the entry and lets it through where there is room', commands.slashRefusal(editor, commands.SLASH_ITEMS
+        .find((i) => i.id === 'button')) === null);
+
+    // A card in a container body keeps working; a second popover closes the first.
+    made = fresh(doc(titled('callout', 'T', [p('x')]), {type: 'button', attrs: {text: 'A', url: '/a', align: 'left'}},
+        {type: 'button', attrs: {text: 'B', url: '/b', align: 'left'}}));
+    ({editor} = made);
+    const views = [...editor.view.dom.querySelectorAll('.local-ivblocks-ed-button button')];
+    views[0].click();
+    views[1].click();
+    check('one popover at a time', holder.querySelectorAll('.local-ivblocks-ed-buttonpopover').length === 1
+        && fields().text.value === 'B');
+    click('Cancel');
+    check('a card opened with text is not removed by Cancel', buttons() === 2, outline(editor.getJSON()));
 }
 
 // 14. Item 4 still opens whole.

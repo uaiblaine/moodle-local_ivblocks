@@ -88,6 +88,15 @@ class document {
     public const REVEAL_LABEL_MAX = 100;
 
     /**
+     * @var int Characters kept in a button card's text. A label can be cut and still be a label, unlike a formula;
+     * the editor holds the same cap through data-limits (fbform::editor_limits(), `buttonText`).
+     */
+    public const BUTTON_TEXT_MAX = 100;
+
+    /** @var string[] The alignments of a button card; the first is the default and is never stored. */
+    public const BUTTON_ALIGNMENTS = ['left', 'center'];
+
+    /**
      * @var int Characters a formula's TeX may hold (inlineMath, blockMath), counted after tex() has cleaned it. A longer
      * formula is dropped whole, never cut: a truncated formula is a wrong formula. The editor holds the same cap
      * (fbform::editor_limits(), `mathLength`), so only a document written without it reaches this one.
@@ -187,6 +196,7 @@ class document {
         'ivTitle' => [],
         'ivBody' => [],
         'tableOfContents' => [],
+        'button' => ['text', 'url', 'align'],
         'inlineMath' => ['latex'],
         'blockMath' => ['latex'],
     ];
@@ -210,7 +220,7 @@ class document {
 
     /** @var string[] Block nodes (the schema's `block` group): they sit in the document, an ivBody, a quote, an item or a cell. */
     public const BLOCK_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'image',
-        'embed', 'table', 'blockMath'];
+        'embed', 'table', 'blockMath', 'button'];
 
     /**
      * @var string[] The nodes holding an ivBody. They sit in the document only, since an ivBody holds blocks and
@@ -254,7 +264,7 @@ class document {
      */
     private const RENDER_FLAGS = ['isparagraph', 'isheading', 'isbulletlist', 'isorderedlist', 'isblockquote',
         'ishorizontalrule', 'isimage', 'isembed', 'istable', 'iscallout', 'isaccordion', 'isreveal', 'isflipcards', 'istoc',
-        'ismath'];
+        'ismath', 'isbutton'];
 
     /** @var string Opens a highlight while clean_inline() runs the purifier: private-use characters, never text. */
     private const MARK_OPEN = "\u{E000}mark";
@@ -490,6 +500,8 @@ class document {
             case 'blockMath':
                 $latex = self::tex($attrs['latex'] ?? null);
                 return $latex === null ? null : ['type' => 'blockMath', 'attrs' => ['latex' => $latex]];
+            case 'button':
+                return self::button($attrs);
             case 'image':
                 $src = self::text($attrs['src'] ?? null);
                 if (!self::is_own_image($src, self::$run['contextid'], self::$run['itemid'])) {
@@ -523,6 +535,33 @@ class document {
                 return self::titled($node, $type, $attrs, $depth);
         }
         return null;
+    }
+
+    /**
+     * A button card: its text, cleaned and cut to BUTTON_TEXT_MAX, and its target by the rule of a link mark's href.
+     * Either one empty after cleaning drops the card, since a button without a label or a destination does nothing.
+     * Only a centred card stores its alignment, so the default normalises to itself.
+     *
+     * The target is purified on render too (link_href()'s second argument): nothing runs the purifier over a button's
+     * markup afterwards, as clean_inline() does over a link inside text.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array|null The node, or null to drop it.
+     */
+    private static function button(array $attrs): ?array {
+        // Trimmed again after the cut: a cut inside a run of spaces would leave one at the end, and a second
+        // normalise() would change it.
+        $text = trim(\core_text::substr(trim(self::clean_stored(self::text($attrs['text'] ?? null))), 0, self::BUTTON_TEXT_MAX));
+        $url = self::link_href(self::text($attrs['url'] ?? null), true);
+        if ($text === '' || $url === null) {
+            return null;
+        }
+        $out = ['text' => $text, 'url' => $url];
+        $align = self::text($attrs['align'] ?? null);
+        if (in_array($align, self::BUTTON_ALIGNMENTS, true) && $align !== self::BUTTON_ALIGNMENTS[0]) {
+            $out['align'] = $align;
+        }
+        return ['type' => 'button', 'attrs' => $out];
     }
 
     /**
@@ -989,16 +1028,17 @@ class document {
      * (U+E000, U+E001) are removed in both cases, since clean_inline() would expand them inside the attribute.
      *
      * @param string $href The submitted target.
+     * @param bool $purify Whether to run the purifier on render as well, for a target nothing else purifies (a button's).
      * @return string|null
      */
-    private static function link_href(string $href): ?string {
+    private static function link_href(string $href, bool $purify = false): ?string {
         // The highlight tokens of clean_inline() have no place in an attribute value: left in, they would expand
         // into a `mark` element inside href="...".
         $href = trim((string) preg_replace('~[\x{E000}\x{E001}]~u', '', $href));
         if ($href === '' || strlen($href) > 2048) {
             return null;
         }
-        if (!self::$run['clean']) {
+        if (!$purify && !self::$run['clean']) {
             return $href;
         }
         $cleaned = clean_text('<a href="' . htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">x</a>', FORMAT_HTML);
@@ -1313,6 +1353,12 @@ class document {
                     'title' => $caption !== '' ? $caption : embed::service_name($attrs['service']),
                     'caption' => $caption,
                     'hascaption' => $caption !== '',
+                ]);
+            case 'button':
+                return self::context('isbutton', [
+                    'text' => $attrs['text'],
+                    'url' => $attrs['url'],
+                    'align' => $attrs['align'] ?? self::BUTTON_ALIGNMENTS[0],
                 ]);
             case 'table':
                 return self::export_table($content);

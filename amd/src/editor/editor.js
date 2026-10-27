@@ -31,11 +31,13 @@
  */
 import {Editor, Placeholder, FileHandler} from 'local_ivblocks/libraries/tiptap';
 import {extensions} from 'local_ivblocks/editor/schema';
-import {blockPosition, frontCardAt, frontImageTransaction, leaveTitle, withBehaviour} from 'local_ivblocks/editor/nodes';
+import {
+    blockPosition, frontCardAt, frontImageTransaction, leaveTitle, openButton, withBehaviour,
+} from 'local_ivblocks/editor/nodes';
 import {capsOf, limitGuard} from 'local_ivblocks/editor/limits';
 import {chooseFile, focusWhenFree} from 'local_ivblocks/editor/images';
 import {EscapeKeys, createFullToolbar, escapeGuard, toolbarKeys} from 'local_ivblocks/editor/toolbar';
-import {MoveKeys} from 'local_ivblocks/editor/commands';
+import {MoveKeys, linkHref} from 'local_ivblocks/editor/commands';
 import {slashMenu} from 'local_ivblocks/editor/slash';
 import {linkKeys, rangeReference, selectionToolbar} from 'local_ivblocks/editor/bubble';
 import {tableToolbar} from 'local_ivblocks/editor/tablebar';
@@ -243,6 +245,8 @@ export const mount = (holder, options) => {
         typesetMath: options.typesetMath,
         notify: options.notify,
     });
+    // The button card's popover checks its link with the rule of the link popover (commands.js linkHref()).
+    const buttonContext = {host: holder, strings: strings.nodes || {}, caps, linkHref};
     const selection = selectionToolbar(() => editor, holder, strings, caps);
     const table = tableToolbar(() => editor, strings.table, caps);
     const handles = blockHandles(holder, strings);
@@ -260,6 +264,7 @@ export const mount = (holder, options) => {
                 messages,
                 refuse,
                 math,
+                button: buttonContext,
                 calloutTones: strings.callouttones || [],
                 pickEmoji: (reference, onPick) => openEmojiPicker(holder, reference, editor, strings.emoji || {}, {onPick}),
             }),
@@ -285,7 +290,14 @@ export const mount = (holder, options) => {
             slashMenu({
                 host: holder,
                 strings: strings.slash || {},
-                actions: {chooseImage, askVideo, importMarkdown, pickEmoji, editMath: (pos) => math.open(editor, pos)},
+                actions: {
+                    chooseImage,
+                    askVideo,
+                    importMarkdown,
+                    pickEmoji,
+                    editMath: (pos) => math.open(editor, pos),
+                    editButton: (pos) => openButton(editor, pos, buttonContext),
+                },
                 refuse,
             }),
             selection.extension,

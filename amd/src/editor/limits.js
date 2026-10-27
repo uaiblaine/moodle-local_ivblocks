@@ -27,6 +27,9 @@
  *   block between two cards starts a new one;
  * - toc: tables of contents in the document (document::TOC_MAX).
  *
+ * buttonText (document::BUTTON_TEXT_MAX), the longest text of a button card, is read here too and held by its popover
+ * (nodes.js).
+ *
  * mathLength (document::MATH_MAX), the longest TeX of a formula, is read here with the others but held where a
  * formula is written: the popover's text area, the typing rule and the selection's "Formula" (editor/math.js), and
  * the fit of a paste or an import (editor/fit.js).
@@ -65,7 +68,7 @@ export const limitsKey = new PluginKey('ivLimits');
 export const capsOf = (given) => {
     const caps = {};
     ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'tableRows', 'tableColumns', 'listDepth',
-        'listItems', 'mathLength']
+        'listItems', 'mathLength', 'buttonText']
         .forEach((name) => {
             const value = given ? Number(given[name]) : NaN;
             caps[name] = Number.isInteger(value) && value > 0 ? value : Infinity;

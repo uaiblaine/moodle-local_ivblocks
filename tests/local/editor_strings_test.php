@@ -85,11 +85,12 @@ final class editor_strings_test extends \advanced_testcase {
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'toc', 'table', 'image', 'moodleImage', 'embed', 'math', 'accordion', 'reveal', 'flipcard', 'callout', 'emoji',
-            'markdown',
+            'toc', 'table', 'image', 'moodleImage', 'embed', 'math', 'accordion', 'reveal', 'flipcard', 'callout', 'button',
+            'emoji', 'markdown',
             'paragraphDesc', 'heading2Desc', 'heading3Desc', 'heading4Desc', 'bulletListDesc', 'orderedListDesc', 'quoteDesc',
             'dividerDesc', 'tocDesc', 'tableDesc', 'imageDesc', 'moodleImageDesc', 'embedDesc', 'mathDesc', 'accordionDesc',
-            'revealDesc', 'flipcardDesc', 'calloutDesc', 'emojiDesc', 'markdownDesc',
+            'revealDesc', 'flipcardDesc', 'calloutDesc', 'buttonDesc', 'emojiDesc',
+            'markdownDesc',
         ], array_keys($config['slash']));
         $this->assertSame([
             'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'textColor', 'textColorNone',
@@ -122,7 +123,9 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(get_string('ed_toolemoji', 'local_ivblocks'), $config['full']['emoji']);
         $this->assertSame(get_string('ed_emojihelp', 'local_ivblocks'), $config['emoji']['help']);
         $this->assertSame([
-            'delete', 'callout', 'calloutTitle', 'calloutBody', 'calloutTone', 'calloutEmoji', 'calloutEmojiNone', 'accordion',
+            'delete', 'callout', 'calloutTitle', 'calloutBody', 'calloutTone', 'calloutEmoji', 'calloutEmojiNone',
+            'button', 'buttonText', 'buttonUrl', 'buttonInvalid', 'buttonAlign', 'buttonAlignLeft',
+            'buttonAlignCenter', 'ok', 'cancel', 'accordion',
             'exclusive', 'addPanel', 'panel', 'panelOpen', 'panelTitle', 'panelBody', 'reveal', 'revealLabel',
             'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
             'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed', 'toc',
@@ -297,6 +300,40 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The button card's controls have their texts, the link's refusal is the link popover's, and OK and Cancel are core's.
+     */
+    public function test_button_card_strings(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(get_string('ed_toolbutton', 'local_ivblocks'), $config['slash']['button']);
+        $this->assertSame(get_string('ed_slashdesc_button', 'local_ivblocks'), $config['slash']['buttonDesc']);
+        $expected = [
+            'button' => 'ed_toolbutton',
+            'buttonText' => 'ed_buttontext',
+            'buttonUrl' => 'ed_buttonurl',
+            'buttonInvalid' => 'ed_linkinvalid',
+            'buttonAlign' => 'ed_buttonalign',
+            'buttonAlignLeft' => 'ed_buttonalignleft',
+            'buttonAlignCenter' => 'ed_buttonaligncenter',
+        ];
+        foreach ($expected as $key => $string) {
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['nodes'][$key], $key);
+        }
+        $this->assertSame(get_string('ok'), $config['nodes']['ok']);
+        $this->assertSame(get_string('cancel'), $config['nodes']['cancel']);
+        $this->assertSame(
+            $config['link']['invalid'],
+            $config['nodes']['buttonInvalid'],
+            'The editor refuses what the link popover refuses.'
+        );
+        $en = $this->lang_file('en');
+        $ptbr = $this->lang_file('pt_br');
+        $this->assertSame('Button text', $en['ed_buttontext']);
+        $this->assertSame('Texto do botão', $ptbr['ed_buttontext']);
+        $this->assertSame('Botão', $ptbr['ed_toolbutton']);
+        $this->assertSame('Um chamado para ação com link', $ptbr['ed_slashdesc_button']);
+    }
+
+    /**
      * Every "/" entry has a description, a string of its own, in both language packs.
      */
     public function test_every_slash_entry_has_a_description(): void {
@@ -304,7 +341,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ptbr = $this->lang_file('pt_br');
         $entries = array_diff(array_keys($slash), ['label', 'empty']);
         $ids = array_filter($entries, fn(string $key): bool => substr($key, -4) !== 'Desc');
-        $this->assertCount(20, $ids);
+        $this->assertCount(21, $ids);
         foreach ($ids as $id) {
             $this->assertArrayHasKey($id . 'Desc', $slash, $id);
             $this->assertNotSame('', trim($slash[$id . 'Desc']), $id);

@@ -154,6 +154,8 @@ const IvDoc = Node.create({
  * - callout (tone, emoji), accordion (exclusive) of accordionPanel (open), reveal (label), flipcard (with an optional
  *   front image): the containers;
  * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render;
+ * - button: an atom block with a text, a URL and an alignment (left, or centre), drawn on the learner's page as the theme's
+ *   primary button (PLAN-v5, D3; document::button());
  * - tableOfContents: an atom with no attributes and no content, at the document's top level, at most one (the
  *   limits guard holds the number). It renders as an empty marker: the server lists the document's headings at
  *   render, and the node view draws the same list while editing;
@@ -196,6 +198,15 @@ const ownNodes = () => [
     Node.create({name: 'tableOfContents', group: 'toc', atom: true, selectable: true, draggable: true,
         parseHTML: () => [{tag: 'div[data-iv-toc]'}],
         renderHTML: () => ['div', {'data-iv-toc': ''}]}),
+    // A button card: an atom block with no content hole. Its target is checked by the server (document::button()).
+    Node.create({name: 'button', group: 'block', atom: true, selectable: true, draggable: true,
+        addAttributes: () => ({
+            text: dataAttribute('text', '', text),
+            url: dataAttribute('url', '', text),
+            align: dataAttribute('align', 'left', (value) => (value === 'center' ? 'center' : 'left')),
+        }),
+        parseHTML: () => [{tag: 'div[data-iv-button]'}],
+        renderHTML: ({HTMLAttributes}) => ['div', mergeAttributes(HTMLAttributes, {'data-iv-button': ''})]}),
     Node.create({name: 'inlineMath', group: 'inline', inline: true, atom: true, marks: '', selectable: true,
         addAttributes: () => ({latex: dataAttribute('latex', '', text)}),
         parseHTML: () => [{tag: 'span[data-iv-math]'}],

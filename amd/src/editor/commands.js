@@ -60,6 +60,7 @@ export const SLASH_ITEMS = [
     {id: 'reveal', icon: 'reveal', keys: 'reveal answer hidden toggle', kind: 'container'},
     {id: 'flipcard', icon: 'flipcard', keys: 'flipcard flip card', kind: 'container'},
     {id: 'callout', icon: 'callout', keys: 'callout warning note alert', kind: 'container'},
+    {id: 'button', icon: 'button', keys: 'button link call action cta', kind: 'button'},
     {id: 'emoji', icon: 'emoji', keys: 'emoji smiley icon', kind: 'emoji'},
     {id: 'markdown', icon: 'markdown', keys: 'markdown md import file', kind: 'markdown'},
 ];
@@ -468,9 +469,31 @@ export const insertNewContainer = (editor, type) => {
 /** @type {Object} A new block formula, as the "/" menu inserts it: no TeX yet, which its popover asks for. */
 const NEW_MATH = {type: 'blockMath', attrs: {latex: ''}};
 
+/** @type {Object} A new button card, as the "/" menu inserts it: no text or link yet, which its popover asks for. */
+const NEW_BUTTON = {type: 'button', attrs: {text: '', url: '', align: 'left'}};
+
 /**
- * Insert a block formula at the caret (insertBlock()) and open its popover. The formula is the block before the
- * caret's new line, or the selected node where a cap left no room for that line (insertBlockTransaction()).
+ * The position of the block of a type that insertBlock() has just inserted: the block before the caret's new line, or
+ * the selected node where a cap left no room for that line (insertBlockTransaction()).
+ *
+ * @param {Object} editor The editor.
+ * @param {string} name The node type.
+ * @returns {number|null}
+ */
+const insertedAt = (editor, name) => {
+    const {selection, doc} = editor.state;
+    if (selection instanceof NodeSelection) {
+        return selection.node.type.name === name ? selection.from : null;
+    }
+    if (selection.$from.depth > 0) {
+        const $line = doc.resolve(selection.$from.before());
+        return $line.nodeBefore && $line.nodeBefore.type.name === name ? $line.pos - $line.nodeBefore.nodeSize : null;
+    }
+    return null;
+};
+
+/**
+ * Insert a block formula at the caret (insertBlock()) and open its popover.
  *
  * @param {Object} editor The editor.
  * @param {Function} open (pos) => void: opens the formula popover (editor/math.js).
@@ -480,14 +503,25 @@ export const insertMath = (editor, open) => {
     if (!insertBlock(editor, NEW_MATH)) {
         return false;
     }
-    const {selection, doc} = editor.state;
-    let pos = null;
-    if (selection instanceof NodeSelection) {
-        pos = selection.node.type.name === 'blockMath' ? selection.from : null;
-    } else if (selection.$from.depth > 0) {
-        const $line = doc.resolve(selection.$from.before());
-        pos = $line.nodeBefore && $line.nodeBefore.type.name === 'blockMath' ? $line.pos - $line.nodeBefore.nodeSize : null;
+    const pos = insertedAt(editor, 'blockMath');
+    if (pos !== null) {
+        open(pos);
     }
+    return true;
+};
+
+/**
+ * Insert a button card at the caret (insertBlock()) and open its popover, which asks for its text and link.
+ *
+ * @param {Object} editor The editor.
+ * @param {Function} open (pos) => void: opens the button popover (editor/nodes.js openButton()).
+ * @returns {boolean} Whether it was inserted.
+ */
+export const insertButton = (editor, open) => {
+    if (!insertBlock(editor, NEW_BUTTON)) {
+        return false;
+    }
+    const pos = insertedAt(editor, 'button');
     if (pos !== null) {
         open(pos);
     }
@@ -542,6 +576,9 @@ export const slashRefusal = (editor, item, range = null) => {
             break;
         case 'math':
             tr = insertBlockTransaction(state, NEW_MATH);
+            break;
+        case 'button':
+            tr = insertBlockTransaction(state, NEW_BUTTON);
             break;
         case 'container':
             tr = containerTransaction(state, NEW_CONTAINERS[item.id]());

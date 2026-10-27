@@ -1336,6 +1336,165 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * A button card.
+     *
+     * @param array $attrs Its attributes.
+     * @return array The block.
+     */
+    private static function button(array $attrs): array {
+        return ['type' => 'button', 'attrs' => $attrs];
+    }
+
+    /**
+     * The text of a button is cleaned, trimmed and cut to BUTTON_TEXT_MAX characters (a label can be cut), and the
+     * result normalises to itself, also when the cut leaves a space at its end.
+     */
+    public function test_button_text_normalisation(): void {
+        $text = function ($value): ?string {
+            $out = document::normalise(self::doc(self::button(['text' => $value, 'url' => 'https://a.example/'])));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs']['text'] ?? null;
+        };
+        $this->assertSame(100, document::BUTTON_TEXT_MAX);
+        $this->assertSame('Enroll now', $text('  Enroll now '));
+        $this->assertSame(str_repeat('a', 100), $text(str_repeat('a', 100)), 'Exactly the cap stays whole.');
+        $this->assertSame(str_repeat('a', 100), $text(str_repeat('a', 101)), 'Over the cap it is cut, not dropped.');
+        $this->assertSame(str_repeat("\u{E9}", 100), $text(str_repeat("\u{E9}", 100) . 'x'), 'Characters, not bytes.');
+        $this->assertSame(str_repeat('a', 99), $text(str_repeat('a', 99) . '   b'), 'A cut inside spaces leaves none at the end.');
+        $this->assertSame('ab', $text("a\x01b\u{E000}"), 'Control characters and the highlight tokens go.');
+        $this->assertSame('1', $text(1));
+        foreach (['', '   ', "\x01", null, [], true, ['a']] as $empty) {
+            $this->assertNull($text($empty), 'Nothing to show: ' . json_encode($empty));
+        }
+    }
+
+    /**
+     * A button without a text or without a usable target is dropped, and the target is a link mark's href exactly: the
+     * purifier's schemes and spelling, relative links, at most 2048 characters.
+     */
+    public function test_button_url_is_the_link_rule(): void {
+        $this->resetAfterTest();
+        $mark = function (string $href): ?string {
+            $link = ['type' => 'link', 'attrs' => ['href' => $href]];
+            $marks = document::normalise(self::doc(self::p('x', [$link])))['content'][0]['content'][0]['marks'] ?? [];
+            return $marks[0]['attrs']['href'] ?? null;
+        };
+        $url = function ($value, string $text = 'Go'): ?string {
+            $out = document::normalise(self::doc(self::button(['text' => $text, 'url' => $value])));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs']['url'] ?? null;
+        };
+        $targets = [
+            'https://moodle.org/x?a=1&b=2', 'mailto:a@example.com', ' /course/view.php?id=2 ', 'https://a.example/ b',
+            'course/view.php', '#top', 'javascript:alert(1)', 'JaVaScRiPt:alert(1)', " java\tscript:alert(1)",
+            'data:text/html,<script>alert(1)</script>', 'vbscript:x', '', '   ', 'https://a.example/' . str_repeat('a', 2048),
+        ];
+        foreach ($targets as $href) {
+            $this->assertSame($mark($href), $url($href), 'Same as a link mark: ' . $href);
+        }
+        $this->assertSame('mailto:a@example.com', $url('mailto:a@example.com'));
+        $this->assertSame('/course/view.php?id=2', $url('/course/view.php?id=2'));
+        foreach (['javascript:alert(1)', 'data:text/html;base64,PHNjcmlwdD4=', '', null, ['https://a.example/']] as $bad) {
+            $this->assertNull($url($bad), 'Dropped: ' . json_encode($bad));
+        }
+        $dropped = fn(array $attrs): array => document::normalise(self::doc(self::button($attrs)))['content'];
+        $this->assertSame([], $dropped(['text' => '', 'url' => 'https://a.example/']));
+        $this->assertSame([], $dropped(['text' => 'Go', 'url' => '']));
+        $this->assertSame([], $dropped([]));
+        $this->assertSame([], $dropped(['text' => 'Go']));
+    }
+
+    /**
+     * A button keeps its three attributes and nothing else; the alignment is left or centre, and only the centre is stored.
+     */
+    public function test_button_alignment_and_attributes(): void {
+        $attrs = function ($align, array $extra = []): array {
+            $out = document::normalise(self::doc(self::button(
+                ['text' => 'Go', 'url' => 'https://a.example/', 'align' => $align] + $extra
+            )));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs'];
+        };
+        $this->assertSame(['left', 'center'], document::BUTTON_ALIGNMENTS);
+        $this->assertSame(['text' => 'Go', 'url' => 'https://a.example/', 'align' => 'center'], $attrs('center'));
+        $this->assertSame(['text' => 'Go', 'url' => 'https://a.example/'], $attrs('left'), 'The default is not stored.');
+        foreach (['right', 'CENTER', '', 'justify', null, 1, ['center'], true] as $bad) {
+            $this->assertSame(['text' => 'Go', 'url' => 'https://a.example/'], $attrs($bad), json_encode($bad));
+        }
+        $this->assertSame(
+            ['text' => 'Go', 'url' => 'https://a.example/'],
+            $attrs('left', ['class' => 'x', 'target' => '_blank', 'rel' => 'opener', 'onclick' => 'y']),
+            'Only text, url and align are kept.'
+        );
+    }
+
+    /**
+     * A button sits where blocks sit (the document, a container's body, a quote, a list item's blocks and a cell), is
+     * not blank, and counts as one block.
+     */
+    public function test_button_is_a_block(): void {
+        $this->resetAfterTest();
+        $button = self::button(['text' => 'Go', 'url' => 'https://a.example/']);
+        $this->assertContains('button', document::BLOCK_TYPES);
+        $doc = document::normalise(self::doc(
+            $button,
+            self::titled('callout', 't', [$button]),
+            ['type' => 'blockquote', 'content' => [$button]],
+            ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [$button]],
+            ]]]]
+        ));
+        $this->assertSame(['button', 'callout', 'blockquote', 'table'], array_column($doc['content'], 'type'));
+        $this->assertSame('button', $doc['content'][1]['content'][1]['content'][0]['type']);
+        $this->assertSame('button', $doc['content'][2]['content'][0]['type']);
+        $this->assertSame('button', $doc['content'][3]['content'][0]['content'][0]['content'][0]['type']);
+    }
+
+    /**
+     * The button renders as the theme's primary button in a paragraph, its text and target escaped, with no target
+     * attribute and rel="noopener"; the alignment is a class.
+     */
+    public function test_render_button(): void {
+        $this->resetAfterTest();
+        $html = $this->render(document::normalise(self::doc(self::button(['text' => 'Enroll', 'url' => 'https://a.example/x']))));
+        $this->assertStringContainsString(
+            '<p class="local-ivblocks-button local-ivblocks-align-left"><a class="btn btn-primary" '
+                . 'href="https://a.example/x" rel="noopener">Enroll</a></p>',
+            $html
+        );
+        $centred = $this->render(document::normalise(self::doc(
+            self::button(['text' => 'Enroll', 'url' => 'https://a.example/x', 'align' => 'center'])
+        )));
+        $this->assertStringContainsString('<p class="local-ivblocks-button local-ivblocks-align-center">', $centred);
+        $this->assertStringNotContainsString('target', $html);
+        $withquery = self::button(['text' => 'Go', 'url' => 'https://a.example/?a=1&b=2']);
+        $query = $this->render(document::normalise(self::doc($withquery)));
+        $this->assertStringContainsString(
+            'href="https://a.example/?a=1&amp;b=2"',
+            $query,
+            'The target is escaped as an attribute.'
+        );
+
+        $text = 'Say "hi" <b>& <script>x</script>';
+        $forged = $this->render(document::normalise(self::doc(self::button(
+            ['text' => $text, 'url' => 'https://a.example/?q="><script>alert(1)</script>&r=<b>']
+        ))));
+        $this->assertStringContainsString('>Say &quot;hi&quot; &lt;b&gt;&amp; &lt;script&gt;x&lt;/script&gt;</a>', $forged);
+        $this->assertStringNotContainsString('<script', $forged);
+        $this->assertStringNotContainsString('"><script', $forged);
+        $this->assertSame(1, substr_count($forged, '<a '));
+        $this->assertSame(1, substr_count($forged, 'href='));
+
+        // A row that never went through the form: the render purifies the target on its own and escapes the rest.
+        $row = $this->render(self::doc(self::button(['text' => 'Go', 'url' => 'javascript:alert(1)'])));
+        $this->assertStringNotContainsString('javascript', $row);
+        $this->assertStringNotContainsString('<a ', $row);
+        $odd = $this->render(self::doc(self::button(['text' => 'Go', 'url' => 'https://a.example/', 'align' => 'x" onclick="y'])));
+        $this->assertStringNotContainsString('onclick', $odd);
+        $this->assertStringContainsString('local-ivblocks-align-left', $odd);
+    }
+
+    /**
      * A callout stored by 0.5.0 (no attributes) normalises to itself and renders, byte for byte, as it did then
      * (tests/fixtures/callout-0.5.0.html, captured from that release's render).
      */

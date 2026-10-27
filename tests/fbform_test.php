@@ -457,6 +457,7 @@ final class fbform_test extends \advanced_testcase {
                 'flipcardRun' => document::FLIPCARD_RUN_MAX,
                 'toc' => document::TOC_MAX,
                 'mathLength' => document::MATH_MAX,
+                'buttonText' => document::BUTTON_TEXT_MAX,
                 'listDepth' => document::LIST_MAX_DEPTH,
                 'listItems' => document::LIST_MAX_ITEMS,
             ],

@@ -45,6 +45,7 @@ const PATHS = {
     reveal: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     flipcard: '<rect x="7" y="3" width="13" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/>',
     callout: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+    button: '<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M8 12h8"/>',
     bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
     italic: '<path d="M10 5h8M6 19h8M14 5l-4 14"/>',
     underline: '<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>',

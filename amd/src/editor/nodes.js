@@ -27,6 +27,8 @@
  *   container at the end of the document by the keyboard;
  * - a flip card's front is its title and an optional image, its back a body of blocks; an image pasted or dropped
  *   on the front becomes its front image (frontCardAt());
+ * - a button card is an atom drawn as the button it will be; a click on it, or a new one, opens a popover with its text,
+ *   link and alignment (openButton()), whose link is checked with the link popover's rule before it is kept;
  * - the table of contents is an atom at the top level, one at most: its view lists the headings that show on load
  *   (tocEntries()), as the learner page does, and a click on an entry moves the selection there.
  *
@@ -36,7 +38,9 @@
  */
 import {Extension, NodeSelection, TextSelection} from 'local_ivblocks/libraries/tiptap';
 import {isVideoId, playerUrl, serviceName} from 'local_ivblocks/editor/embed';
-import {button, checkbox, iconButton, labelled, menuButton, rovingToolbar, textInput} from 'local_ivblocks/editor/ui';
+import {
+    button, checkbox, floatAt, iconButton, labelled, menuButton, rovingToolbar, stopKey, textInput,
+} from 'local_ivblocks/editor/ui';
 
 /** @type {string} The tone of a callout that names none (the server's document::CALLOUT_DEFAULT_TONE). */
 const DEFAULT_TONE = 'warning';
@@ -469,13 +473,192 @@ const tocView = (node, getPos, editor, s) => {
     };
 };
 
+/** @type {Function} Closes the button popover that is open, if any: one at a time. */
+let closeButton = () => null;
+
+/**
+ * The popover of a button card: its text, its link and its alignment, with OK, Cancel and Delete. The link is
+ * checked with the rule the link popover uses (commands.js linkHref(), the server's), and what it returns is stored.
+ * Escape and Cancel close it without a change and never reach the modal; a card still empty when it closes, a new
+ * one, is removed.
+ *
+ * @param {Object} editor The editor.
+ * @param {number} pos The card's position.
+ * @param {Object} ctx {host: the editor's holder, strings: the tool config's `nodes` section, caps: limits.js
+ *     capsOf(), linkHref: commands.js linkHref}.
+ * @returns {Object|null} {element, close}, or null when the position holds no button card.
+ */
+export const openButton = (editor, pos, ctx) => {
+    closeButton();
+    const node = editor.state.doc.nodeAt(pos);
+    if (!node || node.type.name !== 'button') {
+        return null;
+    }
+    const s = ctx.strings;
+    const dom = editor.view.nodeDOM(pos);
+    const reference = dom && dom.querySelector ? dom.querySelector('button') || dom : editor.view.dom;
+    const box = document.createElement('div');
+    box.className = 'local-ivblocks-ed-popover local-ivblocks-ed-floating local-ivblocks-ed-buttonpopover';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', s.button);
+    const error = document.createElement('div');
+    error.className = 'local-ivblocks-ed-error';
+    error.setAttribute('aria-live', 'polite');
+    const clear = () => {
+        error.textContent = '';
+        box.querySelectorAll('[aria-invalid]').forEach((field) => field.removeAttribute('aria-invalid'));
+    };
+    const label = textInput(node.attrs.text, '', clear);
+    const max = ctx.caps.buttonText;
+    if (Number.isFinite(max)) {
+        label.maxLength = max;
+    }
+    const url = textInput(node.attrs.url, '', clear);
+    const align = document.createElement('select');
+    align.className = 'form-control form-control-sm';
+    [['left', s.buttonAlignLeft], ['center', s.buttonAlignCenter]].forEach(([value, name]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = name;
+        align.append(option);
+    });
+    align.value = node.attrs.align === 'center' ? 'center' : 'left';
+    let at = pos;
+    let stop = () => null;
+    let settled = false;
+    let armed = false;
+    const follow = ({transaction}) => {
+        at = transaction.mapping.map(at);
+    };
+    editor.on('transaction', follow);
+    const settle = (result) => {
+        if (settled) {
+            return;
+        }
+        settled = true;
+        closeButton = () => null;
+        stop();
+        editor.off('transaction', follow);
+        box.remove();
+        const current = editor.state.doc.nodeAt(at);
+        if (current && current.type.name === 'button') {
+            if (result && result.remove) {
+                removeNode(editor, at);
+            } else if (result) {
+                editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, {...current.attrs, ...result}));
+            } else if (current.attrs.text === '' && current.attrs.url === '') {
+                // A new card the author gave up on.
+                removeNode(editor, at);
+            }
+        }
+        editor.view.focus();
+    };
+    const invalid = (field, message) => {
+        error.textContent = message;
+        field.setAttribute('aria-invalid', 'true');
+        field.focus();
+    };
+    const apply = () => {
+        const text = Array.from(label.value.trim()).slice(0, Number.isFinite(max) ? max : undefined).join('');
+        if (text === '') {
+            invalid(label, '');
+            return;
+        }
+        const href = ctx.linkHref(url.value);
+        if (href === null) {
+            invalid(url, s.buttonInvalid);
+            return;
+        }
+        settle({text, url: href, align: align.value});
+    };
+    [label, url].forEach((field) => field.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            apply();
+        }
+    }));
+    box.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            stopKey(e);
+            settle(null);
+        }
+    });
+    box.addEventListener('focusout', (e) => {
+        if (armed && !box.contains(e.relatedTarget)) {
+            settle(null);
+        }
+    });
+    const row = document.createElement('div');
+    row.className = 'local-ivblocks-ed-popover-buttons';
+    row.append(
+        button(s.ok, apply, 'btn btn-sm btn-primary'),
+        button(s.cancel, () => settle(null), 'btn btn-sm btn-secondary'),
+        button(s.delete, () => settle({remove: true}), 'btn btn-sm btn-outline-danger')
+    );
+    box.append(labelled(s.buttonText, label), labelled(s.buttonUrl, url), labelled(s.buttonAlign, align), error, row);
+    ctx.host.append(box);
+    stop = floatAt(box, reference);
+    closeButton = () => settle(null);
+    label.focus();
+    // Tiptap's focus command, which the "/" menu runs before its entry, focuses the editor on the next frame: the
+    // first field takes the focus back then, and only from then does the focus leaving close the popover.
+    window.requestAnimationFrame(() => {
+        if (!settled && !box.contains(document.activeElement)) {
+            label.focus();
+        }
+        armed = true;
+    });
+    return {element: box, close: () => settle(null)};
+};
+
+/**
+ * The node view of a button card: the button as the learner will see it (the theme's primary button, its text, its
+ * alignment), which opens the popover on a click. A card without a text shows the node's name.
+ *
+ * @param {Object} node The node.
+ * @param {Function} getPos The position getter.
+ * @param {Object} editor The editor.
+ * @param {Object} ctx What openButton() takes.
+ * @returns {Object} The node view.
+ */
+const buttonView = (node, getPos, editor, ctx) => {
+    const dom = document.createElement('div');
+    dom.className = 'local-ivblocks-ed-node local-ivblocks-ed-button';
+    dom.contentEditable = 'false';
+    const shown = button('', () => {
+        const pos = getPos();
+        if (typeof pos === 'number') {
+            openButton(editor, pos, ctx);
+        }
+    }, 'btn btn-primary local-ivblocks-ed-buttoncard');
+    shown.setAttribute('aria-haspopup', 'dialog');
+    dom.append(shown);
+    const refresh = (updated) => {
+        shown.textContent = updated.attrs.text || ctx.strings.button;
+        dom.classList.toggle('local-ivblocks-ed-button-center', updated.attrs.align === 'center');
+    };
+    refresh(node);
+    return {
+        dom,
+        update: (updated) => {
+            if (updated.type !== node.type) {
+                return false;
+            }
+            refresh(updated);
+            return true;
+        },
+        stopEvent: (event) => event.type !== 'mousemove' && shown.contains(event.target),
+        ignoreMutation: () => true,
+    };
+};
+
 /**
  * The node views, by node type.
  *
  * @param {Object} options {strings: the `nodes` and `image` sections of the tool config, chooseImage: (source)
  *     => Promise of an image URL or null, where source is "upload" or "moodle"; caps: limits.js capsOf();
  *     messages: cap name => the text that names it; refuse: (cap name) => void, which tells the author; math:
- *     editor/math.js mathSupport(); calloutTones: the tool config's `callouttones`, a list of {name, label};
+ *     editor/math.js mathSupport(); button: what openButton() takes, or none for no view of a button card;
+ *     calloutTones: the tool config's `callouttones`, a list of {name, label};
  *     pickEmoji: (reference, onPick) => void, which opens the emoji grid and gives the chosen character to onPick}.
  * @returns {Object} Node type => node view constructor.
  */
@@ -607,6 +790,7 @@ const views = (options) => {
         image: ({node, getPos, editor}) => imageView(node, getPos, editor, s, options.chooseImage),
         embed: ({node, getPos, editor}) => embedView(node, getPos, editor, s),
         tableOfContents: ({node, getPos, editor}) => tocView(node, getPos, editor, s),
+        ...(options.button ? {button: ({node, getPos, editor}) => buttonView(node, getPos, editor, options.button)} : {}),
         // The formulas' views come from editor/math.js, which shares one context with their popover.
         ...(options.math ? options.math.views : {}),
     };

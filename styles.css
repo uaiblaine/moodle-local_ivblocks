@@ -693,6 +693,20 @@
     color: var(--local-ivblocks-ed-muted);
 }
 
+/* A button card in the editor (nodes.js buttonView): the button as it will look; a click opens its popover. */
+.local-ivblocks-editor .local-ivblocks-ed-button {
+    margin: 0 0 1rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-button.local-ivblocks-ed-button-center {
+    text-align: center;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-buttoncard {
+    max-width: 100%;
+    white-space: normal;
+}
+
 /* Formulas in the editor (amd/src/editor/math.js): the TeX in a monospace chip until MathJax's output replaces it. */
 .local-ivblocks-editor .local-ivblocks-ed-math {
     position: relative;
@@ -826,6 +840,16 @@
 
 .local-ivblocks-content .local-ivblocks-align-justify {
     text-align: justify;
+}
+
+/* A button card (document::button()): the theme's primary button in a paragraph of its own, aligned by the classes above. */
+.local-ivblocks-content .local-ivblocks-button {
+    margin: 0 0 1rem;
+}
+
+.local-ivblocks-content .local-ivblocks-button .btn {
+    max-width: 100%;
+    white-space: normal;
 }
 
 /* A list item holds paragraphs; the first one sits on the bullet's line, as a tight list. */

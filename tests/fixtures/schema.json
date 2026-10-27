@@ -225,6 +225,21 @@
       "atom": true,
       "attrs": {}
     },
+    "button": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "align": {
+          "default": "left"
+        },
+        "text": {
+          "default": ""
+        },
+        "url": {
+          "default": ""
+        }
+      }
+    },
     "inlineMath": {
       "group": "inline",
       "inline": true,

@@ -28,7 +28,7 @@
  */
 import {Extension, PluginKey, Suggestion as suggestion} from 'local_ivblocks/libraries/tiptap';
 import {
-    insertBlock, insertMath, insertNewContainer, insertToc, newTable, placeOf, slashItems, slashRefusal, turnInto,
+    insertBlock, insertButton, insertMath, insertNewContainer, insertToc, newTable, placeOf, slashItems, slashRefusal, turnInto,
 } from 'local_ivblocks/editor/commands';
 import {icon} from 'local_ivblocks/editor/icons';
 
@@ -43,7 +43,7 @@ let serial = 0;
  * @param {Object} actions {chooseImage: (source) => Promise of an image URL or null, askVideo: () => Promise of
  *     {service, id} or null, importMarkdown: () => void, which opens the Markdown import dialogue,
  *     pickEmoji: () => void, which opens the emoji picker at the caret, editMath: (pos) => void, which opens the formula
- *     popover on the formula at a position}.
+ *     popover on the formula at a position, editButton: (pos) => void, which opens the button popover on the card at one}.
  */
 export const runItem = (editor, item, actions) => {
     switch (item.kind) {
@@ -82,6 +82,9 @@ export const runItem = (editor, item, actions) => {
             break;
         case 'math':
             insertMath(editor, actions.editMath);
+            break;
+        case 'button':
+            insertButton(editor, actions.editButton);
             break;
         case 'emoji':
             actions.pickEmoji();
