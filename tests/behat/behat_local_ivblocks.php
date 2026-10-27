@@ -247,6 +247,31 @@ class behat_local_ivblocks extends behat_base {
     }
 
     /**
+     * Waits until an element exists and is shown. A menu of the editor opens over a frame or two, and a click sent
+     * as soon as the node exists can find it not yet interactable: cards.feature's tone menu failed that way on
+     * the first attempt on 3 of 15 legs.
+     *
+     * @When /^I wait until "(?P<element>(?:[^"]|\\")*)" "(?P<selector>[^"]*)" is visible$/
+     * @param string $element The element's locator.
+     * @param string $selector The selector type.
+     * @throws ExpectationException When no matching element is shown in time.
+     */
+    public function i_wait_until_is_visible(string $element, string $selector): void {
+        [$type, $locator] = $this->transform_selector($selector, $element);
+        $this->spin(function () use ($type, $locator): bool {
+            foreach ($this->getSession()->getPage()->findAll($type, $locator) as $node) {
+                if ($node->isVisible()) {
+                    return true;
+                }
+            }
+            return false;
+        }, [], behat_base::get_extended_timeout(), new ExpectationException(
+            'The "' . $element . '" ' . $selector . ' is not visible.',
+            $this->getSession()
+        ));
+    }
+
+    /**
      * Runs the paste cleaner (local_ivblocks/editor/officepaste) in the browser over every fixture that has a tree in
      * tests/fixtures/paste/expected-pm, and fails with the list of those whose source or clean HTML differ. The trees
      * themselves are pinned by the jsdom harness tests/js/paste.mjs and, on the server, by

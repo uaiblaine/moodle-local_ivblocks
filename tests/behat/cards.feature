@@ -46,6 +46,7 @@ Feature: The cards of the block editor: callout tones, a button, a gallery, a fi
     # The new callout takes the caret in its title.
     And I type "Well done"
     And I click on "//div[@data-region='local_ivblocks-holder']//div[contains(@class, 'local-ivblocks-ed-bar')]//button[normalize-space(.)='Tone']" "xpath_element"
+    And I wait until "//div[@role='menu'][@aria-label='Tone']//button[normalize-space(.)='Success']" "xpath_element" is visible
     And I click on "//div[@role='menu'][@aria-label='Tone']//button[normalize-space(.)='Success']" "xpath_element"
     And I click on "//div[@data-region='local_ivblocks-holder']//div[contains(@class, 'local-ivblocks-ed-bar')]//button[normalize-space(.)='Emoji']" "xpath_element"
     And I wait until ".local-ivblocks-ed-emoji" "css_element" exists
