@@ -59,6 +59,7 @@ export const SLASH_ITEMS = [
     {id: 'video', icon: 'video', keys: 'video movie clip mp4 upload', kind: 'media'},
     {id: 'moodleImage', icon: 'moodleImage', keys: 'image picture moodle files repository', kind: 'image'},
     {id: 'embed', icon: 'embed', keys: 'video youtube vimeo embed slides docs h5p geogebra', kind: 'embed'},
+    {id: 'bookmark', icon: 'bookmark', keys: 'bookmark link preview card url', kind: 'bookmark'},
     {id: 'math', icon: 'math', keys: 'math formula equation tex latex', kind: 'math'},
     {id: 'accordion', icon: 'accordion', keys: 'accordion collapse panel toggle', kind: 'container'},
     {id: 'reveal', icon: 'reveal', keys: 'reveal answer hidden toggle', kind: 'container'},
@@ -533,6 +534,26 @@ export const insertButton = (editor, open) => {
 };
 
 /**
+ * Insert a bookmark card at the caret (insertBlock()), then hand its position on: to the popover for a card without a
+ * link, to the preview's fill for one whose link the "/" query named (editor/bookmark.js).
+ *
+ * @param {Object} editor The editor.
+ * @param {string} url The card's link, or '' for none yet.
+ * @param {Function} then (pos) => void, called with the new card's position.
+ * @returns {boolean} Whether it was inserted.
+ */
+export const insertBookmark = (editor, url, then) => {
+    if (!insertBlock(editor, {type: 'bookmark', attrs: {url, title: '', description: '', publisher: '', thumbnail: ''}})) {
+        return false;
+    }
+    const pos = insertedAt(editor, 'bookmark');
+    if (pos !== null) {
+        then(pos);
+    }
+    return true;
+};
+
+/**
  * Insert the table of contents from a menu, at the top level (nodes.js tocTransaction()). A second one is refused
  * by the caps' guard, which tells the author.
  *
@@ -585,6 +606,9 @@ export const slashRefusal = (editor, item, range = null) => {
             break;
         case 'embed':
             tr = insertBlockTransaction(state, {type: 'embed'});
+            break;
+        case 'bookmark':
+            tr = insertBlockTransaction(state, {type: 'bookmark', attrs: {url: 'about:blank'}});
             break;
         case 'math':
             tr = insertBlockTransaction(state, NEW_MATH);

@@ -177,6 +177,18 @@ class document {
     public const TRACK_LANG_PATTERN = '/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/D';
 
     /**
+     * @var int Characters of a bookmark card's title (PLAN-v5, D7). The link preview service cuts what it reads from a
+     * page to the same cap (local\link_preview), and the editor holds it through data-limits (`bookmarkTitle`).
+     */
+    public const BOOKMARK_TITLE_MAX = 200;
+
+    /** @var int Characters of a bookmark card's description; data-limits `bookmarkDescription`. */
+    public const BOOKMARK_DESCRIPTION_MAX = 300;
+
+    /** @var int Characters of a bookmark card's publisher (the site's name); data-limits `bookmarkPublisher`. */
+    public const BOOKMARK_PUBLISHER_MAX = 100;
+
+    /**
      * @var int Characters a formula's TeX may hold (inlineMath, blockMath), counted after tex() has cleaned it. A longer
      * formula is dropped whole, never cut: a truncated formula is a wrong formula. The editor holds the same cap
      * (fbform::editor_limits(), `mathLength`), so only a document written without it reaches this one.
@@ -309,6 +321,7 @@ class document {
         'file' => ['src', 'title', 'caption', 'name', 'size'],
         'audio' => ['src', 'title'],
         'video' => ['src', 'poster', 'caption', 'loop', 'tracks'],
+        'bookmark' => ['url', 'title', 'description', 'publisher', 'thumbnail'],
         'inlineMath' => ['latex'],
         'blockMath' => ['latex'],
     ];
@@ -332,7 +345,7 @@ class document {
 
     /** @var string[] Block nodes (the schema's `block` group): they sit in the document, an ivBody, a quote, an item or a cell. */
     public const BLOCK_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'image',
-        'embed', 'table', 'blockMath', 'button', 'gallery', 'file', 'audio', 'video'];
+        'embed', 'table', 'blockMath', 'button', 'gallery', 'file', 'audio', 'video', 'bookmark'];
 
     /**
      * @var string[] The nodes holding an ivBody. They sit in the document only, since an ivBody holds blocks and
@@ -376,7 +389,7 @@ class document {
      */
     private const RENDER_FLAGS = ['isparagraph', 'isheading', 'isbulletlist', 'isorderedlist', 'isblockquote',
         'ishorizontalrule', 'isimage', 'isembed', 'istable', 'iscallout', 'isaccordion', 'isreveal', 'isflipcards', 'istoc',
-        'ismath', 'isbutton', 'isgallery', 'isfile', 'isaudio', 'isvideo'];
+        'ismath', 'isbutton', 'isgallery', 'isfile', 'isaudio', 'isvideo', 'isbookmark'];
 
     /** @var string Opens a highlight while clean_inline() runs the purifier: private-use characters, never text. */
     private const MARK_OPEN = "\u{E000}mark";
@@ -729,6 +742,8 @@ class document {
                 return self::audio($attrs);
             case 'video':
                 return self::video($attrs);
+            case 'bookmark':
+                return self::bookmark($attrs);
             case 'image':
                 $src = self::text($attrs['src'] ?? null);
                 if (!self::is_own_image($src, self::$run['contextid'], self::$run['itemid'])) {
@@ -1011,6 +1026,52 @@ class document {
             return null;
         }
         return ['src' => $src, 'lang' => $lang, 'label' => self::plain_field($track['label'] ?? null, self::TRACK_LABEL_MAX)];
+    }
+
+    /**
+     * A bookmark card (PLAN-v5, D7): a link drawn as a card with the page's title, description, publisher and an optional
+     * thumbnail, as the link preview service read them or the author wrote them.
+     *
+     * The link takes the rule of a button's (link_href(), purified on render too), narrowed to web links with a host:
+     * a card is a preview of a page, so a mailto: or a relative link drops it, as an empty one does. The texts are plain
+     * fields cut to their caps, and trimmed again after the cut so a second pass changes nothing. The thumbnail is a copy
+     * in the item's area (owner answer 7), never a hotlink: it passes an image block's own-file check, and one that fails
+     * is dropped alone ('' stored), as a video's poster is.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array|null The node, or null to drop it.
+     */
+    private static function bookmark(array $attrs): ?array {
+        $url = self::link_href(self::text($attrs['url'] ?? null), true);
+        if ($url === null || !self::is_web_url($url)) {
+            return null;
+        }
+        $thumbnail = self::text($attrs['thumbnail'] ?? null);
+        if ($thumbnail !== '' && !self::is_own_image($thumbnail, self::$run['contextid'], self::$run['itemid'])) {
+            $thumbnail = '';
+        }
+        return ['type' => 'bookmark', 'attrs' => [
+            'url' => $url,
+            'title' => trim(self::plain_field($attrs['title'] ?? null, self::BOOKMARK_TITLE_MAX)),
+            'description' => trim(self::plain_field($attrs['description'] ?? null, self::BOOKMARK_DESCRIPTION_MAX)),
+            'publisher' => trim(self::plain_field($attrs['publisher'] ?? null, self::BOOKMARK_PUBLISHER_MAX)),
+            'thumbnail' => $thumbnail,
+        ]];
+    }
+
+    /**
+     * Whether a link is a web address with a host: http or https, whatever the case of the scheme, and something
+     * between the `//` and the path.
+     *
+     * @param string $url The link.
+     * @return bool
+     */
+    public static function is_web_url(string $url): bool {
+        if (preg_match('~^https?://~i', $url) !== 1) {
+            return false;
+        }
+        $host = parse_url($url, PHP_URL_HOST);
+        return is_string($host) && $host !== '';
     }
 
     /**
@@ -1870,6 +1931,8 @@ class document {
                 ]);
             case 'video':
                 return self::export_video($attrs);
+            case 'bookmark':
+                return self::export_bookmark($attrs);
             case 'table':
                 return self::export_table($content);
             case 'callout':
@@ -2038,6 +2101,26 @@ class document {
     }
 
     /**
+     * The context of a bookmark card: the link, its title (the link itself when it has none, so the link always has a
+     * name), its description and publisher, and its thumbnail's pluginfile URL or false. The thumbnail is decorative
+     * (an empty alt): the title beside it names the link.
+     *
+     * @param array $attrs The normalised bookmark's attributes.
+     * @return array
+     */
+    private static function export_bookmark(array $attrs): array {
+        return self::context('isbookmark', [
+            'bookmarkurl' => $attrs['url'],
+            'bookmarktitle' => $attrs['title'] !== '' ? $attrs['title'] : $attrs['url'],
+            'bookmarkdescription' => $attrs['description'],
+            'hasbookmarkdescription' => $attrs['description'] !== '',
+            'bookmarkpublisher' => $attrs['publisher'],
+            'hasbookmarkpublisher' => $attrs['publisher'] !== '',
+            'thumbnailurl' => $attrs['thumbnail'] !== '' ? self::file_url($attrs['thumbnail']) : false,
+        ]);
+    }
+
+    /**
      * How many images each row of a gallery holds: rows of GALLERY_ROW_MAX in order, except that a count that would
      * leave one image alone in the last row (4, 7) ends in two rows of two, Koenig's rule. So 2 is [2], 4 is [2, 2],
      * 5 is [3, 2], 7 is [3, 2, 2] and 9 is [3, 3, 3].
@@ -2184,9 +2267,9 @@ class document {
 
     /**
      * The `src` of every file a tree names, nested ones included: an image's, a gallery's images', a file card's, an
-     * audio's, and a video's with its poster and its subtitle tracks. referenced_files() names the files a save keeps by
-     * it, so a file missing here would be pruned from the area; cli/migrate.php counts the images of an Editor.js row,
-     * which holds no other file, kept or dropped by it.
+     * audio's, a video's with its poster and its subtitle tracks, and a bookmark's thumbnail. referenced_files() names the
+     * files a save keeps by it, so a file missing here would be pruned from the area; cli/migrate.php counts the images
+     * of an Editor.js row, which holds no other file, kept or dropped by it.
      *
      * @param array $node A node, a document included.
      * @return string[]
@@ -2210,6 +2293,10 @@ class document {
             }
             // A video without a poster stores an empty one, which names no file.
             return array_values(array_filter($sources, fn(string $src): bool => $src !== ''));
+        }
+        if ($type === 'bookmark') {
+            $thumbnail = self::text($node['attrs']['thumbnail'] ?? null);
+            return $thumbnail !== '' ? [$thumbnail] : [];
         }
         $sources = [];
         foreach ($node['content'] ?? [] as $child) {

@@ -80,7 +80,7 @@ const strings = {
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
         heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
         table: 'Table', image: 'Image', gallery: 'Gallery', file: 'File', audio: 'Audio', video: 'Video file',
-        moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
+        moodleImage: 'Image from Moodle files', embed: 'Video', bookmark: 'Link preview', math: 'Formula (TeX)',
         accordion: 'Accordion', reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', button: 'Button', emoji: 'Emoji',
         markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
@@ -108,6 +108,9 @@ const strings = {
         flipcardImage: 'Front image', imageUpload: 'Upload', moodleImage: 'Moodle image', embed: 'Video',
         toc: 'Table of contents', tocEmpty: 'Headings you add (levels 2 to 4) are listed here.'},
     image: {image: 'Image', alt: 'Alt', caption: 'Caption', wide: 'Wide', replace: 'Replace image'},
+    bookmark: {bookmark: 'Link preview', url: 'Link address', fetch: 'Fetch preview', title: 'Title', description: 'Description',
+        publisher: 'Site', thumbRemove: 'Remove image', invalid: 'Use a web address', rateLimit: 'Too many previews',
+        blocked: 'Cannot be reached', failed: 'Could not be fetched', ok: 'OK', cancel: 'Cancel', delete: 'Delete'},
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
@@ -183,7 +186,7 @@ const caret = (editor) => {
 // 1. The "/" menu's entries and filter.
 const top = {inTitle: false, inBody: false, inCell: false};
 const ids = (items) => items.map((item) => item.id).join(',');
-check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 25);
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 26);
 check('the table of contents follows the divider, with its icon and keywords', ids(commands.slashItems(strings.slash, '', top))
     .includes('divider,toc,table') && ids(commands.slashItems(strings.slash, 'summary', top)) === 'toc'
     && ids(commands.slashItems(strings.slash, 'index', top)) === 'toc' && commands.SLASH_ITEMS.find((item) => item.id === 'toc').icon === 'toc');
@@ -194,11 +197,11 @@ check('"/h2" finds heading 2 by its short name', ids(commands.slashItems(strings
 check('accents fold: "/titulo" finds "Título 2"', ids(commands.slashItems(strings.slash, 'titulo', top)) === 'heading2');
 check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).length === 0);
 const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
-check('no container is offered inside a container body', inBody.length === 20
+check('no container is offered inside a container body', inBody.length === 21
     && !inBody.some((item) => item.kind === 'container'), ids(inBody));
 check('nor the table of contents, which sits at the top level only', !inBody.some((item) => item.id === 'toc'), ids(inBody));
 const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
-check('no container and no table inside a table cell', inCell.length === 19 && !inCell.some((item) => item.id === 'table'),
+check('no container and no table inside a table cell', inCell.length === 20 && !inCell.some((item) => item.id === 'table'),
     ids(inCell));
 check('nor the table of contents in a cell', !inCell.some((item) => item.id === 'toc'), ids(inCell));
 
@@ -1181,7 +1184,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
     editor.commands.insertContent('/');
     await tick();
     const rows = [...holder.querySelectorAll('[role="listbox"] [role="option"]')];
-    check('every option shows a description under its label', rows.length === 25 && rows.every((row) => {
+    check('every option shows a description under its label', rows.length === 26 && rows.every((row) => {
         const note = row.querySelector('.local-ivblocks-ed-optiondesc');
         return note && note.textContent.length > 0 && row.querySelector('.local-ivblocks-ed-optiontext').children[0].textContent !== note.textContent;
     }), rows.length);
@@ -1189,7 +1192,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
         const note = row.querySelector('.local-ivblocks-ed-optiondesc');
         return note.id && row.getAttribute('aria-describedby') === note.id && document.getElementById(note.id) === note;
     }));
-    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 25);
+    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 26);
     key(editor, 'Escape');
 }
 
@@ -1608,6 +1611,172 @@ check('from a list item it lands after the list, at the top level', outline(edit
     check('parsing keeps a name of the right shape only', animations().join() === ',slide-side', animations());
     delete window.HTMLElement.prototype.animate;
     delete window.matchMedia;
+}
+
+// 13i. The bookmark card (PLAN-v5, D7 and D9): "/bookmark <link>" inserts the card and fetches at once, a refusal is said,
+// the popover's fetch fills fields that stay editable, and the held submit waits for a running fetch.
+{
+    const bm = load('local_ivblocks/editor/bookmark');
+    const calls = [];
+    const notes = [];
+    let answer = () => Promise.resolve(null);
+    const fetchLinkPreview = (url) => {
+        calls.push(url);
+        return answer(url);
+    };
+    const thumb = 'http://x/draftfile.php/5/user/draft/1/bookmark.png';
+    const found = {ok: true, title: 'A page', description: 'About it', publisher: 'Example', thumbnail: thumb};
+    const limits = {tableRows: 50, tableColumns: 12, buttonText: 100, bookmarkTitle: 200, bookmarkDescription: 300,
+        bookmarkPublisher: 100};
+    const bookmarks = (ed) => ed.getJSON().content.filter((block) => block.type === 'bookmark').map((block) => block.attrs);
+    const options = () => [...holder.querySelectorAll('.local-ivblocks-ed-slash [role="option"]')].map((o) => o.textContent);
+    const popover = () => holder.querySelector('.local-ivblocks-ed-bookmarkpopover');
+    const press = (element) => element.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    const named = (root, text) => [...root.querySelectorAll('button')].find((element) => element.textContent === text);
+    const typeSlash = async(typed) => {
+        calls.length = 0;
+        notes.length = 0;
+        made = fresh(doc(p('')), {fetchLinkPreview, notify: (text) => notes.push(text), limits});
+        ({editor} = made);
+        editor.commands.focus();
+        editor.commands.insertContent(typed);
+        await tick();
+        return editor;
+    };
+
+    check('a bookmark takes a web address with a host, and nothing else', bm.webUrl('https://a.example/x') === 'https://a.example/x'
+        && bm.webUrl('www.a.example') === 'https://www.a.example' && bm.webUrl('mailto:a@b.example') === null
+        && bm.webUrl('/relative') === null && bm.webUrl('javascript:alert(1)') === null && bm.webUrl('https://') === null);
+    check('"/bookmark <link>" names its link; another word or scheme does not', bm.bookmarkFromQuery('bookmark https://a.example/')
+        === 'https://a.example/' && bm.bookmarkFromQuery('BOOKMARK   https://a.example/') === 'https://a.example/'
+        && bm.bookmarkFromQuery('bookmark ftp://a.example/') === null && bm.bookmarkFromQuery('bookmarks https://a.example/') === null);
+    check('the bookmark entry follows the embed, with its icon and keywords', ids(commands.slashItems(strings.slash, '', top))
+        .includes('embed,bookmark,math') && ids(commands.slashItems(strings.slash, 'preview', top)) === 'bookmark'
+        && commands.SLASH_ITEMS.find((item) => item.id === 'bookmark').icon === 'bookmark');
+    check('its pt_br label and description come from the lang pack', pt.bookmark === 'Prévia de link'
+        && pt.bookmarkDesc === 'Um link mostrado como cartão, com título e imagem', [pt.bookmark, pt.bookmarkDesc]);
+
+    answer = () => Promise.resolve(found);
+    let ed = await typeSlash('/bookmark https://a.example/page');
+    check('"/bookmark <link>" keeps the menu open on the bookmark entry alone', options().length === 1
+        && options()[0].startsWith('Link preview'), options());
+    key(ed, 'Enter');
+    await tick(20);
+    check('Enter inserts the card and asks for its preview at once, with no popover', calls.join() === 'https://a.example/page'
+        && popover() === null && !ed.state.doc.textContent.includes('/bookmark'), calls);
+    check('the preview fills the card', bookmarks(ed).length === 1 && bookmarks(ed)[0].url === 'https://a.example/page'
+        && bookmarks(ed)[0].title === 'A page' && bookmarks(ed)[0].description === 'About it'
+        && bookmarks(ed)[0].publisher === 'Example' && bookmarks(ed)[0].thumbnail === thumb, bookmarks(ed));
+    const card = holder.querySelector('.local-ivblocks-ed-bookmarkcard');
+    check('the card shows the image, title, description and site', card
+        && card.querySelector('.local-ivblocks-ed-bookmarktitle').textContent === 'A page'
+        && card.querySelector('.local-ivblocks-ed-bookmarkpublisher').textContent === 'Example'
+        && card.querySelector('img').getAttribute('src') === thumb && card.querySelector('img').alt === '');
+
+    ed = await typeSlash('/bookmark mailto:a@b.example');
+    check('"/bookmark" and a link that is no web address still offers the bookmark entry', options().length === 1
+        && options()[0].startsWith('Link preview'), options());
+    key(ed, 'Enter');
+    await tick(20);
+    check('and picking it opens the popover, asking nothing', popover() !== null && calls.length === 0
+        && bookmarks(ed).length === 1 && bookmarks(ed)[0].url === '');
+    popover().dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    await tick(20);
+    check('Escape on that new card without a link removes it', popover() === null && bookmarks(ed).length === 0);
+
+    const refusals = [['ratelimit', 'Too many previews'], ['blocked', 'Cannot be reached'], ['fetch', 'Could not be fetched'],
+        ['other', 'Could not be fetched']];
+    for (const [error, text] of refusals) {
+        answer = () => Promise.resolve({ok: false, error});
+        ed = await typeSlash('/bookmark https://b.example/');
+        key(ed, 'Enter');
+        await tick(20);
+        check(`a "${error}" refusal is said, and the card keeps its link with fields to fill by hand`, notes.join() === text
+            && bookmarks(ed).length === 1 && bookmarks(ed)[0].url === 'https://b.example/' && bookmarks(ed)[0].title === '', notes);
+    }
+    answer = () => Promise.reject(new Error('lost'));
+    ed = await typeSlash('/bookmark https://b.example/');
+    key(ed, 'Enter');
+    await tick(20);
+    check('a call that fails is a refusal like the others', notes.join() === 'Could not be fetched', notes);
+
+    let release = null;
+    answer = () => new Promise((resolve) => {
+        release = resolve;
+    });
+    ed = await typeSlash('/bookmark https://c.example/');
+    key(ed, 'Enter');
+    await tick(20);
+    let done = false;
+    made.settled().then(() => {
+        done = true;
+        return null;
+    }).catch(() => null);
+    await tick(20);
+    check('the held submit waits for a running fetch', release !== null && !done);
+    release(found);
+    await tick(20);
+    check('and goes on once it is in, with the preview in the card', done && bookmarks(ed)[0].title === 'A page', bookmarks(ed));
+
+    answer = () => Promise.resolve(found);
+    ed = await typeSlash('/bookmark');
+    key(ed, 'Enter');
+    await tick(20);
+    let box = popover();
+    check('"/bookmark" alone inserts a card and opens its popover, with no fetch', box !== null && bookmarks(ed).length === 1
+        && calls.length === 0 && box.getAttribute('aria-label') === 'Link preview');
+    let inputs = box.querySelectorAll('input');
+    check('its fields carry the server\'s caps', inputs[1].maxLength === 200 && inputs[2].maxLength === 300
+        && inputs[3].maxLength === 100);
+    inputs[0].value = 'mailto:a@b.example';
+    press(named(box, 'Fetch preview'));
+    await tick(20);
+    check('Fetch preview refuses a link that is not a web address, and asks nothing', calls.length === 0
+        && box.textContent.includes('Use a web address') && inputs[0].getAttribute('aria-invalid') === 'true');
+    inputs[0].value = 'https://d.example/';
+    press(named(box, 'Fetch preview'));
+    await tick(20);
+    check('Fetch preview fills the fields', calls.join() === 'https://d.example/' && inputs[1].value === 'A page'
+        && inputs[2].value === 'About it' && inputs[3].value === 'Example' && box.querySelector('img').getAttribute('src') === thumb);
+    inputs[1].value = 'My own title';
+    inputs[1].dispatchEvent(new window.Event('input', {bubbles: true}));
+    press(named(box, 'OK'));
+    await tick(20);
+    check('the fields stay editable: OK stores them as edited, with the image', popover() === null
+        && bookmarks(ed)[0].url === 'https://d.example/' && bookmarks(ed)[0].title === 'My own title'
+        && bookmarks(ed)[0].thumbnail === thumb, bookmarks(ed));
+
+    press(holder.querySelector('.local-ivblocks-ed-bookmarkcard'));
+    await tick(20);
+    box = popover();
+    inputs = box.querySelectorAll('input');
+    answer = () => Promise.resolve({ok: false, error: 'blocked'});
+    press(named(box, 'Fetch preview'));
+    await tick(20);
+    check('a click on the card opens it again; a refusal there is said and leaves the fields as they were',
+        box.textContent.includes('Cannot be reached') && inputs[1].value === 'My own title');
+    press(named(box, 'Remove image'));
+    press(named(box, 'OK'));
+    await tick(20);
+    check('Remove image takes the image off the card', bookmarks(ed)[0].thumbnail === '' && bookmarks(ed)[0].title === 'My own title',
+        bookmarks(ed));
+    press(holder.querySelector('.local-ivblocks-ed-bookmarkcard'));
+    await tick(20);
+    popover().dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    await tick(20);
+    check('Escape closes it without a change', popover() === null && bookmarks(ed).length === 1);
+    press(holder.querySelector('.local-ivblocks-ed-bookmarkcard'));
+    await tick(20);
+    press(named(popover(), 'Delete'));
+    await tick(20);
+    check('Delete removes the card', bookmarks(ed).length === 0);
+
+    ed = await typeSlash('/bookmark');
+    key(ed, 'Enter');
+    await tick(20);
+    press(named(popover(), 'Cancel'));
+    await tick(20);
+    check('Cancel on a new card without a link removes it', popover() === null && bookmarks(ed).length === 0);
 }
 
 // 14. Item 4 still opens whole.

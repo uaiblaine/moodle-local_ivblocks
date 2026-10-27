@@ -2603,4 +2603,166 @@ final class document_test extends \advanced_testcase {
         );
         $this->assertStringNotContainsString('<div class="local-ivblocks-anim', $html);
     }
+
+    /**
+     * A bookmark card.
+     *
+     * @param array $attrs Its attributes.
+     * @return array
+     */
+    private static function bookmark(array $attrs): array {
+        return ['type' => 'bookmark', 'attrs' => $attrs];
+    }
+
+    /**
+     * A bookmark's link takes a button's rule narrowed to web addresses with a host: http and https stay (the purifier's
+     * spelling), a mailto:, a relative, a javascript: or a hostless link drops the card, and so does no link at all.
+     */
+    public function test_bookmark_url_is_a_web_address(): void {
+        $url = function ($value): ?string {
+            $out = document::normalise(self::doc(self::bookmark(['url' => $value, 'title' => 'A page'])));
+            return $out['content'] ? $out['content'][0]['attrs']['url'] : null;
+        };
+        $this->assertSame('https://a.example/page?x=1&y=2', $url('https://a.example/page?x=1&y=2'));
+        $this->assertSame('http://a.example/', $url('  http://a.example/  '));
+        $this->assertNotNull($url('HTTPS://A.EXAMPLE/'), 'The scheme is read whatever its case.');
+        $refusals = ['mailto:a@b.example', '/relative/page', 'page.html', 'javascript:alert(1)', 'data:text/html,x',
+            'https://', 'ftp://a.example/', '', null, 12, ['https://a.example/']];
+        foreach ($refusals as $refused) {
+            $this->assertNull($url($refused), var_export($refused, true));
+        }
+        $this->assertNull($url('https://a.example/' . str_repeat('a', 2048)), 'Longer than a link may be.');
+        $kept = document::normalise(self::doc(self::bookmark(['url' => 'https://a.example/'])));
+        $this->assertSame(['bookmark'], self::types($kept));
+    }
+
+    /**
+     * A bookmark's texts are plain fields cut to their caps and trimmed after the cut, its other attributes are dropped,
+     * and normalise() is idempotent on it, through storage too.
+     */
+    public function test_bookmark_texts_and_idempotence(): void {
+        $node = self::bookmark([
+            'url' => 'https://a.example/',
+            'title' => "  A  title\u{0007} ",
+            'description' => str_repeat('d', document::BOOKMARK_DESCRIPTION_MAX - 1) . '  tail',
+            'publisher' => str_repeat('é', document::BOOKMARK_PUBLISHER_MAX + 5),
+            'thumbnail' => '',
+            'html' => '<script>x</script>',
+            'animate' => 'fade',
+        ]);
+        $once = document::normalise(self::doc($node));
+        $attrs = $once['content'][0]['attrs'];
+        $this->assertSame(['url', 'title', 'description', 'publisher', 'thumbnail', 'animate'], array_keys($attrs));
+        $this->assertSame('A  title', $attrs['title']);
+        $this->assertSame(str_repeat('d', document::BOOKMARK_DESCRIPTION_MAX - 1), $attrs['description'], 'Trimmed after the cut.');
+        $this->assertSame(str_repeat('é', document::BOOKMARK_PUBLISHER_MAX), $attrs['publisher']);
+        $this->assertSame(str_repeat('t', document::BOOKMARK_TITLE_MAX), document::normalise(self::doc(self::bookmark([
+            'url' => 'https://a.example/', 'title' => str_repeat('t', document::BOOKMARK_TITLE_MAX + 1),
+        ])))['content'][0]['attrs']['title']);
+        $this->assertSame($once, document::normalise($once));
+        $this->assertSame($once, document::normalise(document::decode(document::encode($once))));
+        $this->assertSame($once, document::normalise($once, 0, 0, false));
+        $this->assert_allowed_attributes($once);
+
+        $nested = document::normalise(self::doc(self::titled('callout', 't', [$node])));
+        $this->assertSame('bookmark', $nested['content'][0]['content'][1]['content'][0]['type'], 'A block, in a body too.');
+        $this->assertArrayNotHasKey('animate', $nested['content'][0]['content'][1]['content'][0]['attrs']);
+    }
+
+    /**
+     * A bookmark's thumbnail is a copy in the item's area: an own image file stays, and anything else (a hotlink, a draft
+     * URL, another item's file, a file that is not an image, a missing one) is dropped alone, the card kept. Without a
+     * context the check is structural.
+     */
+    public function test_bookmark_thumbnail_is_an_own_image(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        $this->store($contextid, 'thumb.png');
+        $this->store($contextid, 'notes.txt');
+        $this->store($contextid, 'other.png', 8);
+        $thumbnail = function (string $src) use ($contextid): ?string {
+            $node = self::bookmark(['url' => 'https://a.example/', 'thumbnail' => $src]);
+            $out = document::normalise(self::doc($node), $contextid, 7);
+            return $out['content'] ? $out['content'][0]['attrs']['thumbnail'] : null;
+        };
+        $this->assertSame('@@PLUGINFILE@@/thumb.png', $thumbnail('@@PLUGINFILE@@/thumb.png'));
+        $refusals = ['https://a.example/thumb.png', 'https://www.example.com/moodle/draftfile.php/5/user/draft/1/thumb.png',
+            '@@PLUGINFILE@@/other.png', '@@PLUGINFILE@@/notes.txt', '@@PLUGINFILE@@/missing.png', '@@PLUGINFILE@@/../thumb.png'];
+        foreach ($refusals as $refused) {
+            $this->assertSame('', $thumbnail($refused), $refused);
+        }
+        $structural = document::normalise(self::doc(self::bookmark([
+            'url' => 'https://a.example/', 'thumbnail' => '@@PLUGINFILE@@/missing.png',
+        ])));
+        $this->assertSame('@@PLUGINFILE@@/missing.png', $structural['content'][0]['attrs']['thumbnail']);
+    }
+
+    /**
+     * A bookmark's thumbnail is a file the document names, so a save keeps it; the card removed, the file is pruned.
+     */
+    public function test_bookmark_thumbnail_is_kept_by_pruning(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        $this->store($contextid, 'thumb.png');
+        $this->store($contextid, 'orphan.png');
+        $doc = document::normalise(self::doc(
+            self::bookmark(['url' => 'https://a.example/', 'thumbnail' => '@@PLUGINFILE@@/thumb.png']),
+            self::bookmark(['url' => 'https://b.example/'])
+        ), $contextid, 7);
+        $this->assertSame(['/thumb.png'], document::referenced_files($doc));
+        $this->assertSame(1, document::prune_files($doc, $contextid, 7));
+        $fs = get_file_storage();
+        $this->assertTrue($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', 'thumb.png'));
+        $this->assertFalse($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', 'orphan.png'));
+
+        $this->assertSame(1, document::prune_files(document::normalise(self::doc(self::p('gone')), $contextid, 7), $contextid, 7));
+        $this->assertFalse($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', 'thumb.png'));
+    }
+
+    /**
+     * A bookmark renders as one link with no target, its thumbnail decorative and lazy, then its title, description and
+     * site, every value escaped; a card without a title is named by its link, and the empty parts are left out.
+     */
+    public function test_render_bookmark(): void {
+        $this->resetAfterTest();
+        $html = $this->render(document::normalise(self::doc(self::bookmark([
+            'url' => 'https://a.example/?a=1&b=2',
+            'title' => 'Tom & <Jerry>',
+            'description' => 'x < y',
+            'publisher' => 'A "site"',
+            'thumbnail' => '@@PLUGINFILE@@/thumb.png',
+        ]))));
+        $this->assertStringContainsString(
+            '<a class="local-ivblocks-bookmark" href="https://a.example/?a=1&amp;b=2" rel="noopener">'
+                . '<img class="local-ivblocks-bookmark-thumb" src="https://www.example.com/moodle/pluginfile.php/1/mod_flexbook/'
+                . 'content/7/thumb.png" alt="" loading="lazy">'
+                . '<span class="local-ivblocks-bookmark-text">'
+                . '<span class="local-ivblocks-bookmark-title">Tom &amp; &lt;Jerry&gt;</span>'
+                . '<span class="local-ivblocks-bookmark-description">x &lt; y</span>'
+                . '<span class="local-ivblocks-bookmark-publisher">A &quot;site&quot;</span></span></a>',
+            $html
+        );
+        $this->assertStringNotContainsString('target=', $html);
+
+        $bare = $this->render(document::normalise(self::doc(self::bookmark(['url' => 'https://a.example/page']))));
+        $this->assertStringContainsString(
+            '<a class="local-ivblocks-bookmark" href="https://a.example/page" rel="noopener">'
+                . '<span class="local-ivblocks-bookmark-text">'
+                . '<span class="local-ivblocks-bookmark-title">https://a.example/page</span></span></a>',
+            $bare
+        );
+        $this->assertStringNotContainsString('<img', $bare);
+
+        $forged = $this->render(document::normalise(self::doc(self::bookmark([
+            'url' => 'https://a.example/?q="><script>alert(1)</script>&r=<b>',
+            'title' => '<script>x</script>',
+        ]))));
+        $this->assertStringNotContainsString('<script', $forged);
+        $this->assertSame(1, substr_count($forged, '<a '));
+        $this->assertSame(1, substr_count($forged, 'href='));
+        // A row that never went through the form: the render applies the link rule on its own.
+        $row = $this->render(self::doc(self::bookmark(['url' => 'javascript:alert(1)', 'title' => 'Go'])));
+        $this->assertStringNotContainsString('javascript', $row);
+        $this->assertStringNotContainsString('<a ', $row);
+    }
 }

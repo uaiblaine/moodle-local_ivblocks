@@ -34,8 +34,8 @@ import {icon} from 'local_ivblocks/editor/icons';
  * TOC_TYPES. tests/local/schema_lockstep_test.php checks the schema puts the attribute on exactly these.
  */
 export const TOP_LEVEL_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'image',
-    'embed', 'table', 'blockMath', 'button', 'gallery', 'file', 'audio', 'video', 'callout', 'accordion', 'reveal', 'flipcard',
-    'tableOfContents'];
+    'embed', 'table', 'blockMath', 'button', 'gallery', 'file', 'audio', 'video', 'bookmark', 'callout', 'accordion', 'reveal',
+    'flipcard', 'tableOfContents'];
 
 /** @type {RegExp} The shape of an animation's name: lower-case words joined by hyphens. The server checks the list. */
 const NAME = /^[a-z]+(-[a-z]+)*$/;

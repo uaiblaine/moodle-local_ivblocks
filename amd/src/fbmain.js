@@ -24,6 +24,7 @@
 import Base from 'mod_flexbook/type/base';
 import {notifyFilterContentUpdated as notifyFilter} from 'core_filters/events';
 import {getString} from 'core/str';
+import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import {add as addToast} from 'core/toast';
 import {addFullscreenToggle} from 'local_ivblocks/fullscreen';
@@ -94,6 +95,20 @@ const typeName = (mimetype) => mimetype.replace(/^image\//, '').toUpperCase();
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
+ * The text of a value the link preview service returns: its PARAM_TEXT fields come through format_string() without
+ * escaping, which still writes `<`, `>` and `&` as entities. A textarea's content is parsed as text, never as markup, so
+ * reading it back decodes the entities and runs nothing.
+ *
+ * @param {*} value The value.
+ * @returns {string}
+ */
+const decodeText = (value) => {
+    const area = document.createElement('textarea');
+    area.innerHTML = typeof value === 'string' ? value : '';
+    return area.value;
+};
+
+/**
  * Show an error to the author over the modal form: the page's notification area sits behind the modal.
  *
  * @param {Promise<string>|string} message The message, as HTML.
@@ -158,6 +173,7 @@ export default class Blocks extends Base {
         const contentInput = formElement.querySelector('input[name="content"]');
         const draftInput = formElement.querySelector('input[name="blocksdraftitemid"]');
         const contextInput = formElement.querySelector('input[name="contextid"]');
+        const cmidInput = formElement.querySelector('input[name="cmid"]');
 
         // Loaded here, not at the top: the learner's page loads this module to render, and never needs the bundle.
         const [{mount}, {pickFromMoodle}] = await Promise.all([
@@ -192,6 +208,8 @@ export default class Blocks extends Base {
             inform: (text) => addToast(escapeHtml(text), {type: 'info', autohide: false, closeButton: true}),
             // A formula's preview: the page's MathJax filter typesets the equation inside the container it is handed.
             typesetMath: (container) => notifyFilter([container]),
+            // A bookmark card's preview (local_ivblocks_link_preview), its thumbnail copied into this form's draft area.
+            fetchLinkPreview: (url) => this.fetchLinkPreview(url, cmidInput.value, draftInput.value),
             onContentError: (error, created) => {
                 window.console.error(error);
                 if (created) {
@@ -290,6 +308,29 @@ export default class Blocks extends Base {
             return null;
         }
         return this.storeDraft(file, name, draftitemid, contextid, 'fileuploadfailed');
+    }
+
+    /**
+     * Ask the link preview service for a page's title, description, site and thumbnail.
+     *
+     * @param {string} url The page.
+     * @param {string} cmid The flexbook's course module id.
+     * @param {string} draftitemid The form's draft item id, where the service copies the thumbnail.
+     * @returns {Promise<Object>} {ok, error, title, description, publisher, thumbnail}, the texts as plain text; a call
+     *     that fails (a lost connection, a refused parameter) is {ok: false, error: 'fetch'}.
+     */
+    fetchLinkPreview(url, cmid, draftitemid) {
+        return Ajax.call([{
+            methodname: 'local_ivblocks_link_preview',
+            args: {cmid: Number(cmid), url, draftitemid: Number(draftitemid)},
+        }])[0].then((result) => ({
+            ok: result.ok === true,
+            error: result.error || '',
+            title: decodeText(result.title),
+            description: decodeText(result.description),
+            publisher: decodeText(result.publisher),
+            thumbnail: typeof result.thumbnail === 'string' ? result.thumbnail : '',
+        })).catch(() => ({ok: false, error: 'fetch'}));
     }
 
     /**

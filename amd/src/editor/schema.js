@@ -251,6 +251,8 @@ const IvDoc = Node.create({
  *   audio(), video()). A file card has a title, a caption and the file's name and size, which the server reads from the
  *   stored file at save; an audio has a title; a video has an optional poster image, a caption, `loop` and its WebVTT
  *   subtitle tracks, a list of {src, lang, label} that travels as JSON in one data attribute, as a gallery's images do;
+ * - bookmark: an atom block holding a web link, the page's title, description and publisher, and an optional thumbnail, a
+ *   file of the item's area (PLAN-v5, D7; document::bookmark()), filled by the link preview service or by hand;
  * - tableOfContents: an atom with no attributes and no content, at the document's top level, at most one (the
  *   limits guard holds the number). It renders as an empty marker: the server lists the document's headings at
  *   render, and the node view draws the same list while editing;
@@ -339,6 +341,14 @@ const ownNodes = () => [
             parseHTML: (element) => parseTracks(element.getAttribute('data-tracks')),
             renderHTML: (attributes) => ({'data-tracks': JSON.stringify(tracksOf(attributes.tracks))}),
         },
+    })),
+    // A bookmark card (PLAN-v5, D7): a web link with the page's texts and a thumbnail copied into the item's area.
+    card('bookmark', () => ({
+        url: dataAttribute('url', '', text),
+        title: dataAttribute('title', '', text),
+        description: dataAttribute('description', '', text),
+        publisher: dataAttribute('publisher', '', text),
+        thumbnail: dataAttribute('thumbnail', '', text),
     })),
     Node.create({name: 'inlineMath', group: 'inline', inline: true, atom: true, marks: '', selectable: true,
         addAttributes: () => ({latex: dataAttribute('latex', '', text)}),

@@ -39,7 +39,8 @@ import {chooseFile, chooseFiles, focusWhenFree} from 'local_ivblocks/editor/imag
 import {galleryView} from 'local_ivblocks/editor/gallery';
 import {extensionsOf, fileRefusal, kindOf, mediaViews, newMedia, refusalText} from 'local_ivblocks/editor/media';
 import {EscapeKeys, createFullToolbar, escapeGuard, toolbarKeys} from 'local_ivblocks/editor/toolbar';
-import {MoveKeys, linkHref} from 'local_ivblocks/editor/commands';
+import {MoveKeys, insertBookmark, linkHref} from 'local_ivblocks/editor/commands';
+import {bookmarkViews, fillBookmark, openBookmark} from 'local_ivblocks/editor/bookmark';
 import {slashMenu} from 'local_ivblocks/editor/slash';
 import {linkKeys, rangeReference, selectionToolbar} from 'local_ivblocks/editor/bubble';
 import {tableToolbar} from 'local_ivblocks/editor/tablebar';
@@ -83,6 +84,8 @@ let serial = 0;
  *         (notify when absent);
  *     typesetMath: (container) => void, which asks the page's MathJax filter to typeset a container holding a
  *         `.filter_mathjaxloader_equation` (absent: formulas are never previewed, editor/math.js);
+ *     fetchLinkPreview: (url) => Promise of the link preview service's answer, {ok, error, title, description, publisher,
+ *         thumbnail} (absent: a bookmark card is filled by hand, editor/bookmark.js);
  *     onContentError: (error, created) => void.
  * @returns {Object} {editor, settled: () => a promise that resolves when no upload is running}.
  */
@@ -405,6 +408,15 @@ export const mount = (holder, options) => {
         uploadFile: uploadMedia,
         chooseImage: () => chooseImage('upload'),
     };
+    // The bookmark card asks the link preview service through fbmain.js; a fetch counts as running, as an upload does.
+    const bookmarkContext = {
+        host: holder,
+        strings: strings.bookmark || {},
+        caps,
+        fetch: options.fetchLinkPreview,
+        track,
+        notify: options.notify,
+    };
     const selection = selectionToolbar(() => editor, holder, strings, caps);
     const table = tableToolbar(() => editor, strings.table, caps);
     const handles = blockHandles(holder, strings);
@@ -425,6 +437,7 @@ export const mount = (holder, options) => {
                 button: buttonContext,
                 gallery: ({node, getPos, editor: view}) => galleryView(node, getPos, view, galleryContext),
                 media: mediaViews(mediaContext),
+                bookmark: bookmarkViews(bookmarkContext),
                 calloutTones: strings.callouttones || [],
                 pickEmoji: (reference, onPick) => openEmojiPicker(holder, reference, editor, strings.emoji || {}, {onPick}),
             }),
@@ -460,6 +473,9 @@ export const mount = (holder, options) => {
                     pickEmoji,
                     editMath: (pos) => math.open(editor, pos),
                     editButton: (pos) => openButton(editor, pos, buttonContext),
+                    insertBookmark: (url) => insertBookmark(editor, url, (pos) => (url
+                        ? fillBookmark(editor, pos, bookmarkContext)
+                        : openBookmark(editor, pos, bookmarkContext))),
                 },
                 refuse,
             }),

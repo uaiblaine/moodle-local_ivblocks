@@ -205,8 +205,8 @@ class fbform extends \mod_flexbook\form\base_form {
      * (amd/src/editor/tablebar.js), the block caps' guard (amd/src/editor/limits.js), which reads each name, and the
      * shaping of pasted and imported content (amd/src/editor/fit.js), the formula popover (amd/src/editor/math.js), the
      * button card's text (amd/src/editor/nodes.js), the gallery card's images (amd/src/editor/gallery.js), and a video's
-     * size and subtitle tracks and the fields of the file, audio and video cards (amd/src/editor/media.js). The context's
-     * own upload limit joins them in editor_context().
+     * size and subtitle tracks and the fields of the file, audio and video cards (amd/src/editor/media.js), and the fields
+     * of the bookmark card (amd/src/editor/bookmark.js). The context's own upload limit joins them in editor_context().
      *
      * @return array Cap name => the server's constant.
      */
@@ -228,6 +228,9 @@ class fbform extends \mod_flexbook\form\base_form {
             'mediaTitle' => document::MEDIA_TITLE_MAX,
             'fileCaption' => document::FILE_CAPTION_MAX,
             'trackLabel' => document::TRACK_LABEL_MAX,
+            'bookmarkTitle' => document::BOOKMARK_TITLE_MAX,
+            'bookmarkDescription' => document::BOOKMARK_DESCRIPTION_MAX,
+            'bookmarkPublisher' => document::BOOKMARK_PUBLISHER_MAX,
             'listDepth' => document::LIST_MAX_DEPTH,
             'listItems' => document::LIST_MAX_ITEMS,
         ];

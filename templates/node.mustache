@@ -65,13 +65,17 @@
     (trackurl, tracklang, tracklabel) under names of its own, because a missing one would be looked up in the video's
     context.
 
+    A bookmark card (isbookmark) is one link to a web page (`bookmarkurl`, a web address the server has purified,
+    document::bookmark()), with no target: an optional thumbnail (`thumbnailurl`, a copy in the item's area, or false),
+    decorative beside the title that names the link, then the page's title, description and publisher as plain text.
+
     Example context (json):
     {
         "isparagraph": true, "isheading": false, "isbulletlist": false, "isorderedlist": false,
         "isblockquote": false, "ishorizontalrule": false, "isimage": false, "isembed": false,
         "istable": false, "iscallout": false, "isaccordion": false, "isreveal": false, "isflipcards": false,
         "istoc": false, "ismath": false, "isbutton": false, "isgallery": false, "isfile": false, "isaudio": false,
-        "isvideo": false,
+        "isvideo": false, "isbookmark": false,
         "html": "Some <strong>bold</strong> text.", "align": "center"
     }
 }}
@@ -221,6 +225,16 @@
         }}{{#hasvideocaption}}<figcaption class="text-muted small mt-1">{{videocaption}}</figcaption>{{/hasvideocaption}}{{!
     }}</figure>
 {{/isvideo}}
+{{#isbookmark}}
+    <a class="local-ivblocks-bookmark" href="{{bookmarkurl}}" rel="noopener">{{!
+        }}{{#thumbnailurl}}<img class="local-ivblocks-bookmark-thumb" src="{{thumbnailurl}}" alt="" loading="lazy">{{/thumbnailurl}}{{!
+        }}<span class="local-ivblocks-bookmark-text">{{!
+            }}<span class="local-ivblocks-bookmark-title">{{bookmarktitle}}</span>{{!
+            }}{{#hasbookmarkdescription}}<span class="local-ivblocks-bookmark-description">{{bookmarkdescription}}</span>{{/hasbookmarkdescription}}{{!
+            }}{{#hasbookmarkpublisher}}<span class="local-ivblocks-bookmark-publisher">{{bookmarkpublisher}}</span>{{/hasbookmarkpublisher}}{{!
+        }}</span>{{!
+    }}</a>
+{{/isbookmark}}
 {{#istoc}}
     <nav class="local-ivblocks-toc" aria-labelledby="{{tocid}}">
         <p class="local-ivblocks-toc-title" id="{{tocid}}">{{toctitle}}</p>

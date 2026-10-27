@@ -783,6 +783,67 @@
     width: 100%;
 }
 
+/* A bookmark card in the editor (bookmark.js): the card as it will look, one button that opens its popover. */
+.local-ivblocks-editor .local-ivblocks-ed-bookmark {
+    max-width: 40rem;
+    margin: 0.75rem 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bookmarkcard {
+    display: flex;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.75rem;
+    color: inherit;
+    text-align: start;
+    background: transparent;
+    border: 1px solid var(--local-ivblocks-ed-border);
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bookmarkthumb {
+    flex: 0 0 auto;
+    width: 6rem;
+    height: auto;
+    object-fit: cover;
+    border-radius: 0.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bookmarktext {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bookmarktitle {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bookmarkdescription,
+.local-ivblocks-editor .local-ivblocks-ed-bookmarkpublisher {
+    color: var(--local-ivblocks-ed-muted);
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bookmarkpopover {
+    width: 24rem;
+    max-width: calc(100vw - 2rem);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bookmarklink,
+.local-ivblocks-editor .local-ivblocks-ed-bookmarkimage {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-bookmarklink .local-ivblocks-ed-labelled {
+    flex: 1 1 auto;
+}
+
 /* The file, audio and video cards in the editor (media.js): the player or the file's name, then the card's fields. */
 .local-ivblocks-editor .local-ivblocks-ed-media {
     max-width: 40rem;
@@ -1084,6 +1145,59 @@
 .local-ivblocks-content .local-ivblocks-file-size {
     flex: 0 0 auto;
     font-variant-numeric: tabular-nums;
+}
+
+/* A bookmark card (export_bookmark()): one link, a thumbnail beside the page's title, description and site. */
+.local-ivblocks-content .local-ivblocks-bookmark {
+    display: flex;
+    align-items: stretch;
+    gap: 0.75rem;
+    max-width: 40rem;
+    margin: 1rem 0;
+    padding: 0.75rem;
+    color: inherit;
+    text-decoration: none;
+    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-content .local-ivblocks-bookmark:hover,
+.local-ivblocks-content .local-ivblocks-bookmark:focus-visible {
+    border-color: var(--bs-primary, var(--primary, #0f6cbf));
+}
+
+.local-ivblocks-content .local-ivblocks-bookmark:focus-visible {
+    outline: 0.2rem solid var(--bs-primary, var(--primary, #0f6cbf));
+    outline-offset: 0.1rem;
+}
+
+.local-ivblocks-content .local-ivblocks-bookmark-thumb {
+    flex: 0 0 auto;
+    width: 8rem;
+    max-width: 35%;
+    height: auto;
+    object-fit: cover;
+    border-radius: 0.25rem;
+}
+
+.local-ivblocks-content .local-ivblocks-bookmark-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.local-ivblocks-content .local-ivblocks-bookmark-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-ivblocks-content .local-ivblocks-bookmark-description,
+.local-ivblocks-content .local-ivblocks-bookmark-publisher {
+    color: var(--bs-secondary-color, var(--secondary, #6c757d));
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
 }
 
 /* An audio or a video (export_video()): the player, drawn by the media filter when the site enables one, full width. */
