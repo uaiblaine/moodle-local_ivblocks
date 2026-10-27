@@ -29,7 +29,7 @@
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {Editor, Placeholder, FileHandler} from 'local_ivblocks/libraries/tiptap';
+import {Editor, Placeholder, FileHandler, NodeSelection} from 'local_ivblocks/libraries/tiptap';
 import {extensions} from 'local_ivblocks/editor/schema';
 import {
     blockPosition, frontCardAt, frontImageTransaction, leaveTitle, openButton, withBehaviour,
@@ -37,6 +37,7 @@ import {
 import {capsOf, limitGuard} from 'local_ivblocks/editor/limits';
 import {chooseFile, chooseFiles, focusWhenFree} from 'local_ivblocks/editor/images';
 import {galleryView} from 'local_ivblocks/editor/gallery';
+import {extensionsOf, fileRefusal, kindOf, mediaViews, newMedia, refusalText} from 'local_ivblocks/editor/media';
 import {EscapeKeys, createFullToolbar, escapeGuard, toolbarKeys} from 'local_ivblocks/editor/toolbar';
 import {MoveKeys, linkHref} from 'local_ivblocks/editor/commands';
 import {slashMenu} from 'local_ivblocks/editor/slash';
@@ -71,8 +72,10 @@ let serial = 0;
  *     content: a ProseMirror document;
  *     strings: editor_strings::tool_config();
  *     imageTypes: the image mimetypes this site can store (document::image_types());
+ *     fileTypes: the extensions of the file, audio and video cards and of a video's subtitles (document::media_types());
  *     limits: the server's caps (fbform::editor_context(); see limits.js capsOf());
- *     upload: (File) => Promise of the draft URL, or null when the upload failed and the author was told;
+ *     upload: (File, kind) => Promise of the draft URL, or null when the upload failed and the author was told; kind is
+ *         undefined for an image, else file, audio, video or track, which the editor has checked (editor/media.js);
  *     pickMoodle: () => Promise of the draft URL of a file chosen in core's file picker, or null;
  *     notify: (text) => void, which shows a short message (a toast), for a change refused at a cap;
  *     inform: (text) => void, which shows a note that stays until closed, for what a paste or an import left out
@@ -135,36 +138,117 @@ export const mount = (holder, options) => {
         return promise;
     };
 
+    // The `media` section and the file types may be absent (an older form): editor/media.js reads them defensively.
+    const media = strings.media;
+    const fileTypes = options.fileTypes;
+    const imageTypes = options.imageTypes || [];
+
     /**
-     * Upload files one after the other and insert each image, the first at a position (a drop) or at the caret.
-     * The first one dropped or pasted on a flip card's front (its title, or its image) becomes or replaces the
-     * card's front image, which holds one; the others are inserted as blocks, as anywhere else.
+     * Upload a file into a file, audio or video card, or a video's subtitles, unless the card would not keep it: a file
+     * of another type or past the upload limit is refused with a toast (editor/media.js fileRefusal()), as the save
+     * would drop it. The upload counts as running, so the submit waits for it.
+     *
+     * @param {File} file The file.
+     * @param {string} kind file, audio, video or track.
+     * @returns {Promise<string|null>} The draft URL, or null when it was refused or failed (the author was told).
+     */
+    const uploadMedia = (file, kind) => {
+        const refusal = fileRefusal(file, kind, fileTypes, caps);
+        if (refusal) {
+            if (options.notify) {
+                options.notify(refusalText(refusal, kind, media));
+            }
+            return Promise.resolve(null);
+        }
+        return track(options.upload(file, kind));
+    };
+
+    /**
+     * Put a block where a file went: the first at a position (a drop), the others at the caret, out of a title. An
+     * inserted card ends selected as a node, which the next insert at the caret would replace: the next goes after it.
+     *
+     * @param {Object} node The block as JSON.
+     * @param {number|undefined} pos Where it goes, or undefined for the caret.
+     */
+    const placeBlock = (node, pos) => {
+        if (pos !== undefined) {
+            editor.chain().insertContentAt(blockPosition(editor.state.doc, pos), node).focus().run();
+            return;
+        }
+        leaveTitle(editor);
+        const {selection} = editor.state;
+        if (selection instanceof NodeSelection) {
+            editor.chain().insertContentAt(selection.to, node).focus().run();
+        } else {
+            editor.chain().focus().insertContent(node).run();
+        }
+    };
+
+    /**
+     * Upload one dropped or pasted file and insert its image.
+     *
+     * The first one dropped or pasted on a flip card's front (its title, or its image) becomes or replaces the card's
+     * front image, which holds one; the others are inserted as blocks, as anywhere else.
+     *
+     * @param {File} file The file.
+     * @param {number|undefined} pos Where it goes, or undefined for the caret.
+     * @param {boolean} first Whether it is the first file of the drop or the paste.
+     * @returns {Promise<null>}
+     */
+    const insertImage = (file, pos, first) => options.upload(file).then((src) => {
+        if (!src) {
+            return null;
+        }
+        const card = first ? frontCardAt(editor.state.doc, pos === undefined ? editor.state.selection.from : pos) : null;
+        if (card !== null) {
+            editor.view.dispatch(frontImageTransaction(editor.state, card, src));
+            editor.view.focus();
+            return null;
+        }
+        placeBlock({type: 'image', attrs: {src, alt: '', caption: ''}}, first ? pos : undefined);
+        return null;
+    });
+
+    /**
+     * Upload one dropped or pasted file and insert it (insertFiles()).
+     *
+     * @param {File} file The file.
+     * @param {number|undefined} pos Where the first file goes, or undefined for the caret.
+     * @param {boolean} first Whether it is the first file.
+     * @returns {Promise<null>}
+     */
+    const insertFile = (file, pos, first) => {
+        const kind = imageTypes.includes(file.type) ? null : kindOf(file, fileTypes);
+        if (kind === null && !String(file.type || '').startsWith('image/')) {
+            if (options.notify) {
+                options.notify(refusalText('type', 'file', media));
+            }
+            return Promise.resolve(null);
+        }
+        if (kind === null) {
+            return insertImage(file, pos, first);
+        }
+        return uploadMedia(file, kind).then((src) => {
+            if (src) {
+                placeBlock(newMedia(kind, src, file), first ? pos : undefined);
+            }
+            return null;
+        });
+    };
+
+    /**
+     * Upload files one after the other and insert each, the first at a position (a drop) or at the caret: an image of a
+     * type the site stores as an image, any other file in the card its extension names (editor/media.js kindOf()). A
+     * file no card keeps is refused with a toast; an image of a type the site cannot store is refused by the upload,
+     * which names the types it can.
      *
      * @param {File[]} files The files.
      * @param {number|undefined} pos Where the first goes, or undefined for the caret.
      * @returns {Promise<void>}
      */
     const insertFiles = (files, pos) => {
-        const run = files.reduce((previous, file, index) => previous.then(() => options.upload(file)).then((src) => {
-            if (!src) {
-                return null;
-            }
-            const card = index === 0 ? frontCardAt(editor.state.doc, pos === undefined ? editor.state.selection.from : pos)
-                : null;
-            if (card !== null) {
-                editor.view.dispatch(frontImageTransaction(editor.state, card, src));
-                editor.view.focus();
-                return null;
-            }
-            const node = {type: 'image', attrs: {src, alt: '', caption: ''}};
-            if (index === 0 && pos !== undefined) {
-                editor.chain().insertContentAt(blockPosition(editor.state.doc, pos), node).focus().run();
-            } else {
-                leaveTitle(editor);
-                editor.chain().focus().insertContent(node).run();
-            }
-            return null;
-        }), Promise.resolve());
+        const run = files.reduce((previous, file, index) => previous.then(() => insertFile(file, pos, index === 0)),
+            Promise.resolve());
         return track(run).catch(() => null);
     };
 
@@ -181,7 +265,23 @@ export const mount = (holder, options) => {
                 return src;
             });
         }
-        return chooseFile(options.imageTypes || []).then((file) => track(options.upload(file)));
+        return chooseFile(imageTypes).then((file) => track(options.upload(file)));
+    };
+
+    /**
+     * A new file, audio or video card from the file dialogue, offered the card's extensions, once its file is in.
+     *
+     * @param {string} kind file, audio or video.
+     * @returns {Promise<Object|null>} The card as JSON, or null when the file was refused or failed.
+     */
+    const chooseMedia = (kind) => {
+        let chosen = null;
+        return chooseFile(extensionsOf(fileTypes, kind))
+            .then((file) => {
+                chosen = file;
+                return uploadMedia(file, kind);
+            })
+            .then((src) => (src ? newMedia(kind, src, chosen) : null));
     };
 
     /**
@@ -214,7 +314,7 @@ export const mount = (holder, options) => {
      *
      * @returns {Promise<string[]>}
      */
-    const chooseImages = () => chooseFiles(options.imageTypes || []).then((files) => uploadImages(files, caps.gallery));
+    const chooseImages = () => chooseFiles(imageTypes).then((files) => uploadImages(files, caps.gallery));
 
     /**
      * Ask for a video's link in a popover at the caret.
@@ -287,11 +387,21 @@ export const mount = (holder, options) => {
         refuse,
         full: messages.gallery,
         addFiles: uploadImages,
-        chooseFiles: () => chooseFiles(options.imageTypes || []),
+        chooseFiles: () => chooseFiles(imageTypes),
         pickMoodle: () => options.pickMoodle().then((src) => {
             focusWhenFree(editor.view);
             return src;
         }),
+    };
+    // The file, audio and video cards upload through the same checks and the same count of running uploads; a video's
+    // cover image is an image upload.
+    const mediaContext = {
+        strings: media,
+        nodes: strings.nodes,
+        caps,
+        chooseFile: (kind) => chooseFile(extensionsOf(fileTypes, kind)),
+        uploadFile: uploadMedia,
+        chooseImage: () => chooseImage('upload'),
     };
     const selection = selectionToolbar(() => editor, holder, strings, caps);
     const table = tableToolbar(() => editor, strings.table, caps);
@@ -312,6 +422,7 @@ export const mount = (holder, options) => {
                 math,
                 button: buttonContext,
                 gallery: ({node, getPos, editor: view}) => galleryView(node, getPos, view, galleryContext),
+                media: mediaViews(mediaContext),
                 calloutTones: strings.callouttones || [],
                 pickEmoji: (reference, onPick) => openEmojiPicker(holder, reference, editor, strings.emoji || {}, {onPick}),
             }),
@@ -323,7 +434,7 @@ export const mount = (holder, options) => {
                 includeChildren: true,
                 emptyNodeClass: ({hasAnchor}) => (hasAnchor ? 'is-empty local-ivblocks-ed-caret' : 'is-empty'),
             }),
-            // No allowedMimeTypes: an image of a type the site cannot store reaches upload(), which tells the author.
+            // No allowedMimeTypes: insertFiles() routes each file to an image or a card, and tells the author of a refusal.
             FileHandler.configure({
                 onPaste: (instance, files, html) => {
                     // Office puts a picture of the copied range beside its HTML: the HTML is the content.
@@ -340,6 +451,7 @@ export const mount = (holder, options) => {
                 actions: {
                     chooseImage,
                     chooseImages,
+                    chooseMedia,
                     galleryMin: caps.galleryMin,
                     askVideo,
                     importMarkdown,

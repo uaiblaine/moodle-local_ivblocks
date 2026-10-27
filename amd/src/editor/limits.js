@@ -32,6 +32,11 @@
  * buttonText (document::BUTTON_TEXT_MAX), the longest text of a button card, is read here too and held by its popover
  * (nodes.js).
  *
+ * maxBytes (the context's upload limit, document::upload_max_bytes()), videoBytes (document::VIDEO_MAX_BYTES) and
+ * videoTracks (document::VIDEO_TRACKS_MAX) are read here too and held where a file is chosen or a track added, and
+ * mediaTitle, fileCaption and trackLabel (document::MEDIA_TITLE_MAX, FILE_CAPTION_MAX, TRACK_LABEL_MAX) by the cards'
+ * fields (editor/media.js).
+ *
  * mathLength (document::MATH_MAX), the longest TeX of a formula, is read here with the others but held where a
  * formula is written: the popover's text area, the typing rule and the selection's "Formula" (editor/math.js), and
  * the fit of a paste or an import (editor/fit.js).
@@ -70,7 +75,8 @@ export const limitsKey = new PluginKey('ivLimits');
 export const capsOf = (given) => {
     const caps = {};
     ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'tableRows', 'tableColumns', 'listDepth',
-        'listItems', 'mathLength', 'buttonText', 'gallery', 'galleryMin']
+        'listItems', 'mathLength', 'buttonText', 'gallery', 'galleryMin', 'maxBytes', 'videoBytes', 'videoTracks',
+        'mediaTitle', 'fileCaption', 'trackLabel']
         .forEach((name) => {
             const value = given ? Number(given[name]) : NaN;
             caps[name] = Number.isInteger(value) && value > 0 ? value : Infinity;

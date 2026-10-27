@@ -54,6 +54,9 @@ export const SLASH_ITEMS = [
     {id: 'table', icon: 'table', keys: 'table grid', kind: 'table'},
     {id: 'image', icon: 'image', keys: 'image picture photo upload', kind: 'image'},
     {id: 'gallery', icon: 'gallery', keys: 'gallery images photos album', kind: 'gallery'},
+    {id: 'file', icon: 'file', keys: 'file document pdf download attachment', kind: 'media'},
+    {id: 'audio', icon: 'audio', keys: 'audio sound music podcast mp3', kind: 'media'},
+    {id: 'video', icon: 'video', keys: 'video movie clip mp4 upload', kind: 'media'},
     {id: 'moodleImage', icon: 'moodleImage', keys: 'image picture moodle files repository', kind: 'image'},
     {id: 'embed', icon: 'embed', keys: 'video youtube vimeo embed', kind: 'embed'},
     {id: 'math', icon: 'math', keys: 'math formula equation tex latex', kind: 'math'},
@@ -575,6 +578,10 @@ export const slashRefusal = (editor, item, range = null) => {
         case 'gallery':
             // An image block when one file is chosen: the same one block in the same spot.
             tr = insertBlockTransaction(state, {type: 'gallery', attrs: {images: [], caption: ''}});
+            break;
+        case 'media':
+            // The entry's id is the card's node type: file, audio or video.
+            tr = insertBlockTransaction(state, {type: item.id, attrs: {src: 'about:blank'}});
             break;
         case 'embed':
             tr = insertBlockTransaction(state, {type: 'embed'});

@@ -252,6 +252,60 @@
         }
       }
     },
+    "file": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "caption": {
+          "default": ""
+        },
+        "name": {
+          "default": ""
+        },
+        "size": {
+          "default": null
+        },
+        "src": {
+          "default": ""
+        },
+        "title": {
+          "default": ""
+        }
+      }
+    },
+    "audio": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "src": {
+          "default": ""
+        },
+        "title": {
+          "default": ""
+        }
+      }
+    },
+    "video": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "caption": {
+          "default": ""
+        },
+        "loop": {
+          "default": false
+        },
+        "poster": {
+          "default": ""
+        },
+        "src": {
+          "default": ""
+        },
+        "tracks": {
+          "default": []
+        }
+      }
+    },
     "inlineMath": {
       "group": "inline",
       "inline": true,

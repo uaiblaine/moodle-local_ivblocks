@@ -22,18 +22,20 @@
     colours, JSON built by \local_ivblocks\local\editor_strings::tool_config() in the current language;
     filepicker the options of core's file picker, JSON built by \local_ivblocks\fbform::filepicker_options();
     imagetypes the image mimetypes this site can store, a JSON list from
-    \local_ivblocks\local\document::image_types().
+    \local_ivblocks\local\document::image_types(); filetypes the extensions of the file, audio and video cards and of
+    a video's subtitles, a JSON object from \local_ivblocks\local\document::media_types().
     limits the server's caps the editor enforces as a courtesy (amd/src/editor/limits.js), JSON built by
-    \local_ivblocks\fbform::editor_limits().
+    \local_ivblocks\fbform::editor_limits() with the context's upload limit added.
 
     Example context (json):
     {
         "toolconfig": "{\"label\": \"Conteúdo\", \"selection\": {\"bold\": \"Negrito\"} }",
         "filepicker": "{\"client_id\": \"abc\", \"env\": \"editor\"}",
         "imagetypes": "[\"image/png\", \"image/jpeg\"]",
+        "filetypes": "{\"file\": [\".pdf\"], \"audio\": [\".mp3\"], \"video\": [\".mp4\"], \"track\": [\".vtt\"]}",
         "limits": "{\"tableRows\": 50, \"tableColumns\": 12, \"maxBlocks\": 500 }"
     }
 }}
 <div class="local-ivblocks-editor border rounded p-2" data-region="local_ivblocks-holder"
     data-toolconfig="{{toolconfig}}" data-filepicker="{{filepicker}}" data-imagetypes="{{imagetypes}}"
-    data-limits="{{limits}}"></div>
+    data-filetypes="{{filetypes}}" data-limits="{{limits}}"></div>

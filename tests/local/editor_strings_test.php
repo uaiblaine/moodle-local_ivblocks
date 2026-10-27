@@ -79,16 +79,17 @@ final class editor_strings_test extends \advanced_testcase {
         $config = editor_strings::tool_config(\context_system::instance());
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones'],
+                'media', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'toc', 'table', 'image', 'gallery', 'moodleImage', 'embed', 'math', 'accordion', 'reveal', 'flipcard', 'callout',
-            'button', 'emoji', 'markdown',
+            'toc', 'table', 'image', 'gallery', 'file', 'audio', 'video', 'moodleImage', 'embed', 'math', 'accordion', 'reveal',
+            'flipcard', 'callout', 'button', 'emoji', 'markdown',
             'paragraphDesc', 'heading2Desc', 'heading3Desc', 'heading4Desc', 'bulletListDesc', 'orderedListDesc', 'quoteDesc',
-            'dividerDesc', 'tocDesc', 'tableDesc', 'imageDesc', 'galleryDesc', 'moodleImageDesc', 'embedDesc', 'mathDesc',
+            'dividerDesc', 'tocDesc', 'tableDesc', 'imageDesc', 'galleryDesc', 'fileDesc', 'audioDesc', 'videoDesc',
+            'moodleImageDesc', 'embedDesc', 'mathDesc',
             'accordionDesc', 'revealDesc', 'flipcardDesc', 'calloutDesc', 'buttonDesc', 'emojiDesc',
             'markdownDesc',
         ], array_keys($config['slash']));
@@ -372,6 +373,61 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The file, audio and video cards have their texts in a section of their own, the video's caption is the image's,
+     * and the refusals name the context's upload limit in core's display_size(), a video's the smaller of that limit and
+     * document::VIDEO_MAX_BYTES.
+     */
+    public function test_media_strings(): void {
+        $this->resetAfterTest();
+        $context = \context_system::instance();
+        $config = editor_strings::tool_config($context);
+        foreach (['file' => 'ed_toolfile', 'audio' => 'ed_toolaudio', 'video' => 'ed_toolvideo'] as $key => $string) {
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['slash'][$key], $key);
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['media'][$key], $key);
+            $this->assertSame(get_string('ed_slashdesc_' . $key, 'local_ivblocks'), $config['slash'][$key . 'Desc'], $key);
+        }
+        $expected = [
+            'title' => 'ed_filetitle',
+            'caption' => 'ed_filecaption',
+            'videoCaption' => 'ed_imagecaption',
+            'loop' => 'ed_videoloop',
+            'poster' => 'ed_videoposter',
+            'posterRemove' => 'ed_videoposterremove',
+            'tracks' => 'ed_videotracks',
+            'trackAdd' => 'ed_videotrackadd',
+            'trackLang' => 'ed_videotracklang',
+            'trackLabel' => 'ed_videotracklabel',
+            'trackRemove' => 'ed_videotrackremove',
+            'type' => 'ed_filetype',
+        ];
+        foreach ($expected as $key => $string) {
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['media'][$key], $key);
+        }
+        $this->assertSame(
+            ['file', 'audio', 'video', 'title', 'caption', 'videoCaption', 'loop', 'poster', 'posterRemove', 'tracks', 'trackAdd',
+                'trackLang', 'trackLabel', 'trackRemove', 'type', 'tooLarge', 'videoTooLarge'],
+            array_keys($config['media'])
+        );
+        $max = document::upload_max_bytes((int) $context->id);
+        $this->assertSame(get_string('ed_filetoolarge', 'local_ivblocks', display_size($max)), $config['media']['tooLarge']);
+        $this->assertSame(
+            get_string('ed_filetoolarge', 'local_ivblocks', display_size(min($max, document::VIDEO_MAX_BYTES))),
+            $config['media']['videoTooLarge']
+        );
+        set_config('maxbytes', 2048);
+        $small = editor_strings::tool_config($context)['media'];
+        $this->assertSame(get_string('ed_filetoolarge', 'local_ivblocks', display_size(2048)), $small['tooLarge']);
+        $this->assertSame($small['tooLarge'], $small['videoTooLarge'], 'Below the video cap, the site\'s limit is the video\'s.');
+
+        $en = $this->lang_file('en');
+        $ptbr = $this->lang_file('pt_br');
+        $this->assertSame('This type of file cannot be added here.', $en['ed_filetype']);
+        $this->assertSame('O arquivo é maior que {$a}.', $ptbr['ed_filetoolarge']);
+        $this->assertSame('Adicionar legenda (.vtt)', $ptbr['ed_videotrackadd']);
+        $this->assertSame('Um vídeo com player e legendas', $ptbr['ed_slashdesc_video']);
+    }
+
+    /**
      * Every "/" entry has a description, a string of its own, in both language packs.
      */
     public function test_every_slash_entry_has_a_description(): void {
@@ -379,7 +435,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ptbr = $this->lang_file('pt_br');
         $entries = array_diff(array_keys($slash), ['label', 'empty']);
         $ids = array_filter($entries, fn(string $key): bool => substr($key, -4) !== 'Desc');
-        $this->assertCount(22, $ids);
+        $this->assertCount(25, $ids);
         foreach ($ids as $id) {
             $this->assertArrayHasKey($id . 'Desc', $slash, $id);
             $this->assertNotSame('', trim($slash[$id . 'Desc']), $id);
@@ -406,7 +462,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ids = array_merge($matches[1], ['contenterror', 'insertfailed', 'imagetypeunsupported', 'imageuploadfailed',
             'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns',
             'ed_limitblocks', 'ed_limitcontainer', 'ed_limitpanels', 'ed_limitflipcards', 'ed_markdownfiletoolarge',
-            'ed_mathtoolong', 'ed_limitgallery',
+            'ed_mathtoolong', 'ed_limitgallery', 'ed_filetoolarge', 'fileuploadfailed',
             'ed_pasteimagesskipped', 'ed_pasteimagespending', 'ed_pasteblocksdropped', 'ed_pastecolumnsdropped',
             'ed_pastetablesplit', 'ed_pastelistsplit', 'ed_pastelistflattened', 'cli_migratehelp', 'cli_migratebadfilter',
             'cli_migratebothmodes', 'cli_migrateempty', 'cli_migratefailed', 'cli_migrateheadingdryrun',

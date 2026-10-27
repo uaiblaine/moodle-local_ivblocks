@@ -46,6 +46,7 @@ let serial = 0;
  *     pickEmoji: () => void, which opens the emoji picker at the caret, editMath: (pos) => void, which opens the formula
  *     popover on the formula at a position, editButton: (pos) => void, which opens the button popover on the card at one,
  *     chooseImages: () => Promise of the URLs of the images chosen and uploaded, in order, at most the gallery cap of them;
+ *     chooseMedia: (kind) => Promise of a new file, audio or video card as JSON once its file is in, or null;
  *     galleryMin: the fewest images of a gallery (limits.js caps.galleryMin)}.
  */
 export const runItem = (editor, item, actions) => {
@@ -71,6 +72,15 @@ export const runItem = (editor, item, actions) => {
             // One file chosen makes an image block, as the server makes one of a gallery of one.
             actions.chooseImages().then((sources) => {
                 const block = newGallery(sources || [], actions.galleryMin);
+                if (block) {
+                    insertBlock(editor, block);
+                }
+                return null;
+            }).catch(() => null);
+            break;
+        case 'media':
+            // The entry's id is the card's kind: file, audio or video.
+            actions.chooseMedia(item.id).then((block) => {
                 if (block) {
                     insertBlock(editor, block);
                 }

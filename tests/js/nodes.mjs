@@ -895,5 +895,261 @@ check('an editor refuses a table of contents inside a body at the schema', (() =
     }
 }
 
+// 13. The file, audio and video cards (PLAN-v5, D5 and D6): routing, refusals, the cards' fields, the video's poster and
+// tracks, the held submit.
+{
+    const media = load('local_ivblocks/editor/media');
+    const mediaStrings = {...strings, media: {file: 'File', audio: 'Audio', video: 'Video', title: 'Title',
+        caption: 'Description', videoCaption: 'Caption', loop: 'Loop', poster: 'Cover image', posterRemove: 'Remove cover image',
+        tracks: 'Subtitles', trackAdd: 'Add subtitles (.vtt)', trackLang: 'Language', trackLabel: 'Label',
+        trackRemove: 'Remove subtitles', type: 'This type of file cannot be added here.', tooLarge: 'The file is larger than 5 KB.',
+        videoTooLarge: 'The file is larger than 2 KB.'}};
+    const TYPES = {file: ['.pdf', '.docx', '.txt'], audio: ['.mp3', '.ogg'], video: ['.mp4', '.webm'], track: ['.vtt']};
+    const mediaLimits = {...LIMITS, maxBytes: 5000, videoBytes: 2000, videoTracks: 2, mediaTitle: 200, fileCaption: 250,
+        trackLabel: 50};
+    const file = (name, size = 10, type = '') => new window.File([new Uint8Array(size)], name, {type});
+    let uploads = [];
+    const open = (content, extra = {}) => {
+        uploads = [];
+        return fresh(content, {strings: mediaStrings, limits: mediaLimits, fileTypes: TYPES, imageTypes: ['image/png'],
+            upload: async(f, kind) => {
+                uploads.push(`${f.name}:${kind || 'image'}`);
+                return `http://x/draftfile.php/5/user/draft/1/${f.name}`;
+            }, ...extra});
+    };
+    const types = (editor) => editor.getJSON().content.map((block) => block.type).join(',');
+    const click = (element) => element.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    const caps = limits.capsOf(mediaLimits);
+    // The browser's file dialogue, answered with the given files: chooseFile() reads the input's change.
+    const answerChooser = (files) => {
+        const original = window.HTMLInputElement.prototype.click;
+        let accept = null;
+        window.HTMLInputElement.prototype.click = function() {
+            if (this.type === 'file') {
+                accept = this.accept;
+                Object.defineProperty(this, 'files', {value: files});
+                this.dispatchEvent(new window.Event('change'));
+            }
+        };
+        return () => {
+            window.HTMLInputElement.prototype.click = original;
+            return accept;
+        };
+    };
+
+    check('kindOf() routes by the name\'s extension, case aside', media.kindOf(file('A.PDF'), TYPES) === 'file'
+        && media.kindOf(file('a.mp3'), TYPES) === 'audio' && media.kindOf(file('a.webm'), TYPES) === 'video'
+        && media.kindOf(file('a.exe'), TYPES) === null && media.kindOf(file('pdf'), TYPES) === null
+        && media.kindOf(file('a.vtt'), TYPES) === null);
+    check('fileRefusal(): the type, then the upload limit, a video\'s the smaller of it and the video cap',
+        media.fileRefusal(file('a.exe'), 'file', TYPES, caps) === 'type'
+        && media.fileRefusal(file('a.mp3'), 'file', TYPES, caps) === 'type'
+        && media.fileRefusal(file('a.pdf', 5000), 'file', TYPES, caps) === null
+        && media.fileRefusal(file('a.pdf', 5001), 'file', TYPES, caps) === 'size'
+        && media.fileRefusal(file('a.mp4', 2000), 'video', TYPES, caps) === null
+        && media.fileRefusal(file('a.mp4', 2001), 'video', TYPES, caps) === 'size'
+        && media.fileRefusal(file('a.mp3', 2001), 'audio', TYPES, caps) === null
+        && media.fileRefusal(file('a.vtt', 5001), 'track', TYPES, caps) === 'size'
+        && media.fileRefusal(file('a.pdf', 10 ** 9), 'file', TYPES, limits.capsOf({})) === null);
+    check('limits.js reads the media caps', caps.maxBytes === 5000 && caps.videoBytes === 2000 && caps.videoTracks === 2
+        && caps.mediaTitle === 200 && caps.fileCaption === 250 && caps.trackLabel === 50);
+    check('the language rule is the server\'s', ['en', 'pt-BR', 'zh-Hant', 'pt-br'].every((l) => media.LANG_PATTERN.test(l))
+        && !['pt_br', 'EN', '', 'english', 'en-'].some((l) => media.LANG_PATTERN.test(l)));
+    check('newMedia() makes each card', JSON.stringify(media.newMedia('file', 'u', file('a.pdf', 12)))
+        === '{"type":"file","attrs":{"src":"u","title":"","caption":"","name":"a.pdf","size":12}}'
+        && media.newMedia('audio', 'u', file('a.mp3')).attrs.title === ''
+        && JSON.stringify(media.newMedia('video', 'u', file('a.mp4')).attrs)
+        === '{"src":"u","poster":"","caption":"","loop":false,"tracks":[]}');
+
+    // Drops: each file goes to its card, an image to an image, the rest refused.
+    let made = open(doc(p('a'), p('b')));
+    let {editor} = made;
+    fileHandler(editor).options.onDrop(editor, [file('notes.pdf', 100), file('talk.mp3'), file('clip.mp4'),
+        file('pic.png', 10, 'image/png'), file('tool.exe', 10, 'application/x-msdownload')], 3);
+    await made.settled();
+    await tick(30);
+    check('dropped files land in their cards, an image as an image', types(editor) === 'paragraph,file,audio,video,image,paragraph',
+        types(editor));
+    check('each upload names its card', uploads.join() === 'notes.pdf:file,talk.mp3:audio,clip.mp4:video,pic.png:image', uploads);
+    check('a file no card keeps is refused with the type note', toasts.join() === 'This type of file cannot be added here.', toasts);
+    const fileNode = editor.state.doc.child(1);
+    check('the file card holds the browser\'s name and size until the save reads the stored file',
+        fileNode.attrs.name === 'notes.pdf' && fileNode.attrs.size === 100
+        && fileNode.attrs.src === 'http://x/draftfile.php/5/user/draft/1/notes.pdf');
+
+    // Size refusals, before any upload.
+    made = open(doc(p('a')));
+    ({editor} = made);
+    fileHandler(editor).options.onDrop(editor, [file('big.pdf', 5001), file('long.mp4', 2001)], 1);
+    await made.settled();
+    await tick(20);
+    check('files past the limits are refused before they upload', uploads.length === 0 && types(editor) === 'paragraph'
+        && toasts.join('|') === 'The file is larger than 5 KB.|The file is larger than 2 KB.', [uploads, toasts]);
+    fileHandler(editor).options.onPaste(editor, [file('paste.ogg')], '');
+    await made.settled();
+    await tick(20);
+    check('a pasted audio file becomes an audio card', types(editor).includes('audio') && uploads.join() === 'paste.ogg:audio',
+        [types(editor), uploads]);
+
+    // The file card's view.
+    made = open(doc({type: 'file', attrs: {src: 'http://x/pluginfile.php/1/c/7/n%C3%A3o.pdf', title: 'T', caption: '',
+        name: '', size: 2048}}, p('after')));
+    ({editor} = made);
+    let cardDom = holder.querySelector('.local-ivblocks-ed-filecard');
+    check('a stored file card opens with no content error', made.errors.length === 0 && cardDom !== null, made.errors);
+    check('it shows the name from the URL when none is stored, and the size',
+        cardDom.querySelector('.local-ivblocks-ed-filename').textContent === 'não.pdf'
+        && /2/.test(cardDom.querySelector('.local-ivblocks-ed-filesize').textContent),
+        cardDom.querySelector('.local-ivblocks-ed-fileinfo').textContent);
+    let inputs = cardDom.querySelectorAll('input');
+    check('its fields carry the server\'s caps', inputs[0].maxLength === 200 && inputs[1].maxLength === 250);
+    inputs[1].value = 'Read first';
+    inputs[1].dispatchEvent(new window.Event('input'));
+    check('the description field writes the caption', editor.state.doc.child(0).attrs.caption === 'Read first'
+        && editor.state.doc.child(0).attrs.title === 'T');
+    check('a field keeps its node while typing (no redraw)', holder.querySelectorAll('.local-ivblocks-ed-filecard input')[1]
+        === inputs[1]);
+    click(cardDom.querySelector('.local-ivblocks-ed-delete'));
+    check('Delete removes the card', types(editor) === 'paragraph', types(editor));
+
+    // The audio card's view.
+    made = open(doc({type: 'audio', attrs: {src: 'http://x/a.mp3', title: 'Talk'}}));
+    ({editor} = made);
+    cardDom = holder.querySelector('.local-ivblocks-ed-audiocard');
+    check('the audio card shows its player and its title', cardDom.querySelector('audio').getAttribute('src') === 'http://x/a.mp3'
+        && cardDom.querySelector('audio').controls && cardDom.querySelector('input').value === 'Talk');
+
+    // The video card: caption, loop, poster, tracks.
+    document.documentElement.setAttribute('lang', 'pt-br');
+    made = open(doc({type: 'video', attrs: {src: 'http://x/clip.mp4', poster: '', caption: '', loop: false, tracks: []}}, p('z')));
+    ({editor} = made);
+    cardDom = holder.querySelector('.local-ivblocks-ed-videocard');
+    const video = () => editor.state.doc.child(0).attrs;
+    const named = (label) => [...cardDom.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent)
+        === label);
+    check('the video card shows its player', cardDom.querySelector('video').getAttribute('src') === 'http://x/clip.mp4'
+        && named('Remove cover image').hidden === true);
+    const loopBox = cardDom.querySelector('input[type="checkbox"]');
+    loopBox.checked = true;
+    loopBox.dispatchEvent(new window.Event('change'));
+    check('the loop box sets loop', video().loop === true && cardDom.querySelector('video').loop === true);
+    let restore = answerChooser([file('cover.png', 10, 'image/png')]);
+    click(named('Cover image'));
+    await made.settled();
+    await tick(20);
+    let accept = restore();
+    check('the cover image is an image upload, offered the image types', video().poster.endsWith('/cover.png')
+        && accept === 'image/png' && uploads.join() === 'cover.png:image', [video().poster, accept, uploads]);
+    check('the player shows it, and it can be removed', cardDom.querySelector('video').getAttribute('poster').endsWith('cover.png')
+        && named('Remove cover image').hidden === false);
+    click(named('Remove cover image'));
+    check('Remove cover image clears it', video().poster === '' && !cardDom.querySelector('video').hasAttribute('poster'));
+
+    restore = answerChooser([file('en.vtt')]);
+    click(named('Add subtitles (.vtt)'));
+    await made.settled();
+    await tick(20);
+    accept = restore();
+    check('a subtitle file is offered and uploaded as a track, in the page\'s language', accept === '.vtt'
+        && JSON.stringify(video().tracks) === '[{"src":"http://x/draftfile.php/5/user/draft/1/en.vtt","lang":"pt-br","label":""}]',
+        [accept, video().tracks]);
+    const row = () => cardDom.querySelectorAll('.local-ivblocks-ed-track');
+    let fields = row()[0].querySelectorAll('input');
+    fields[0].value = 'pt_br';
+    fields[0].dispatchEvent(new window.Event('input'));
+    check('a language the server would refuse is marked invalid', video().tracks[0].lang === 'pt_br'
+        && row()[0].querySelectorAll('input')[0].getAttribute('aria-invalid') === 'true');
+    fields[0].value = 'en';
+    fields[0].dispatchEvent(new window.Event('input'));
+    fields[1].value = 'English';
+    fields[1].dispatchEvent(new window.Event('input'));
+    check('the language and label fields write the track', video().tracks[0].lang === 'en' && video().tracks[0].label === 'English'
+        && row()[0].querySelectorAll('input')[0].getAttribute('aria-invalid') === 'false' && fields[1].maxLength === 50);
+    check('the player carries the track', cardDom.querySelectorAll('video track').length === 1);
+    restore = answerChooser([file('notes.txt')]);
+    click(named('Add subtitles (.vtt)'));
+    await made.settled();
+    await tick(20);
+    restore();
+    check('a file that is no WebVTT is refused as a track', video().tracks.length === 1
+        && toasts.includes('This type of file cannot be added here.'), toasts);
+    restore = answerChooser([file('pt.vtt')]);
+    click(named('Add subtitles (.vtt)'));
+    await made.settled();
+    await tick(20);
+    restore();
+    check('a second track joins', video().tracks.length === 2 && row().length === 2);
+    check('at the server\'s track cap the add is unavailable', named('Add subtitles (.vtt)').getAttribute('aria-disabled') === 'true');
+    restore = answerChooser([file('fr.vtt')]);
+    click(named('Add subtitles (.vtt)'));
+    await tick(20);
+    restore();
+    check('…and adds nothing', video().tracks.length === 2);
+    click(row()[0].querySelector('[aria-label="Remove subtitles"]'));
+    check('Remove subtitles takes one track out', video().tracks.length === 1 && video().tracks[0].src.endsWith('pt.vtt')
+        && row().length === 1 && named('Add subtitles (.vtt)').getAttribute('aria-disabled') === 'false');
+    document.documentElement.removeAttribute('lang');
+
+    // The held submit waits for a non-image upload, and for a track's.
+    let release = null;
+    made = open(doc(p('a')), {upload: () => new Promise((resolve) => {
+        release = () => resolve('http://x/draftfile.php/5/user/draft/1/late.mp4');
+    })});
+    ({editor} = made);
+    fileHandler(editor).options.onDrop(editor, [file('late.mp4')], 1);
+    let settled = false;
+    made.settled().then(() => {
+        settled = true;
+        return null;
+    }).catch(() => null);
+    await tick(20);
+    check('while a video uploads, settled() waits', settled === false && !types(editor).includes('video'));
+    release();
+    await made.settled();
+    await tick(10);
+    check('once it is in, settled() resolves and the card is there', settled === true && types(editor).includes('video'),
+        types(editor));
+    made = open(doc({type: 'video', attrs: {src: 'http://x/clip.mp4', tracks: []}}), {upload: () => new Promise((resolve) => {
+        release = () => resolve('http://x/draftfile.php/5/user/draft/1/late.vtt');
+    })});
+    ({editor} = made);
+    cardDom = holder.querySelector('.local-ivblocks-ed-videocard');
+    restore = answerChooser([file('late.vtt')]);
+    click([...cardDom.querySelectorAll('button')].find((b) => b.textContent === 'Add subtitles (.vtt)'));
+    restore();
+    // The dialogue's change starts the upload in the same task, before the author can press save.
+    await tick(0);
+    settled = false;
+    made.settled().then(() => {
+        settled = true;
+        return null;
+    }).catch(() => null);
+    await tick(20);
+    check('while a track uploads, settled() waits', settled === false && editor.state.doc.child(0).attrs.tracks.length === 0);
+    release();
+    await made.settled();
+    await tick(10);
+    check('then the track is in', settled === true && editor.state.doc.child(0).attrs.tracks.length === 1);
+
+    // Copy and paste inside the editor: the data attributes carry every field.
+    made = open(doc(p('x')));
+    ({editor} = made);
+    const stored = [
+        {type: 'file', attrs: {src: 'http://x/a.pdf', title: 'A "t"', caption: 'c', name: 'a.pdf', size: 12}},
+        {type: 'audio', attrs: {src: 'http://x/a.mp3', title: 'T'}},
+        {type: 'video', attrs: {src: 'http://x/a.mp4', poster: 'http://x/p.png', caption: 'C', loop: true,
+            tracks: [{src: 'http://x/en.vtt', lang: 'en', label: 'E <b>'}]}},
+    ];
+    editor.commands.setContent(doc(...stored));
+    editor.commands.setContent(editor.getHTML());
+    check('the HTML round trip keeps the three cards whole', JSON.stringify(editor.getJSON().content.slice(0, 3))
+        === JSON.stringify(stored), editor.getJSON().content);
+    editor.commands.setContent('<div data-iv-video="" data-src="http://x/v.mp4" data-tracks="[{&quot;src&quot;:2},{&quot;src&quot;:'
+        + '&quot;http://x/t.vtt&quot;,&quot;lang&quot;:5}]"></div><div data-iv-file="" data-src="http://x/f.pdf" data-size="-3"></div>');
+    const parsed = editor.getJSON().content;
+    check('foreign data attributes parse to clean values', JSON.stringify(parsed[0].attrs.tracks)
+        === '[{"src":"http://x/t.vtt","lang":"","label":""}]' && parsed[1].attrs.size === null, parsed);
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

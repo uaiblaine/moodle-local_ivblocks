@@ -52,12 +52,23 @@
     the link when the image has no alternative text (false otherwise), and `width` and `height` are the stored intrinsic
     size or false: the browser reserves the proportions from them, so no style attribute is built from stored data.
 
+    A file card (isfile) is one download link to a file of the item's area: core's icon for its extension (`fileicon`, a
+    pix key the server picks, decorative), its title or name (`filelabel`), its caption and core's display of its size
+    (`filesize`, false when none is stored).
+
+    An audio (isaudio) and a video (isvideo) are plain `audio` and `video` elements with the file's pluginfile URL; the
+    page's media filter turns them into Moodle's player when format_text() runs. A video carries its `mimetype` (false
+    when core knows none), an optional `posterurl`, `loop` and its WebVTT `tracks`, each with every key read here
+    (trackurl, tracklang, tracklabel) under names of its own, because a missing one would be looked up in the video's
+    context.
+
     Example context (json):
     {
         "isparagraph": true, "isheading": false, "isbulletlist": false, "isorderedlist": false,
         "isblockquote": false, "ishorizontalrule": false, "isimage": false, "isembed": false,
         "istable": false, "iscallout": false, "isaccordion": false, "isreveal": false, "isflipcards": false,
-        "istoc": false, "ismath": false, "isbutton": false, "isgallery": false,
+        "istoc": false, "ismath": false, "isbutton": false, "isgallery": false, "isfile": false, "isaudio": false,
+        "isvideo": false,
         "html": "Some <strong>bold</strong> text.", "align": "center"
     }
 }}
@@ -183,6 +194,31 @@
         {{#hasgallerycaption}}<figcaption class="local-ivblocks-gallery-caption text-muted small mt-1">{{gallerycaption}}</figcaption>{{/hasgallerycaption}}
     </figure>
 {{/isgallery}}
+{{#isfile}}
+    <a class="local-ivblocks-file" href="{{url}}" download>{{!
+        }}{{#pix}}{{fileicon}}, core{{/pix}}{{!
+        }}<span class="local-ivblocks-file-text">{{!
+            }}<span class="local-ivblocks-file-title">{{filelabel}}</span>{{!
+            }}{{#hasfilecaption}}<span class="local-ivblocks-file-caption text-muted small">{{filecaption}}</span>{{/hasfilecaption}}{{!
+        }}</span>{{!
+        }}{{#filesize}}<span class="local-ivblocks-file-size text-muted small">{{filesize}}</span>{{/filesize}}{{!
+    }}</a>
+{{/isfile}}
+{{#isaudio}}
+    <figure class="local-ivblocks-audio">{{!
+        }}<audio controls preload="metadata" src="{{url}}"></audio>{{!
+        }}{{#hasaudiotitle}}<figcaption class="text-muted small mt-1">{{audiotitle}}</figcaption>{{/hasaudiotitle}}{{!
+    }}</figure>
+{{/isaudio}}
+{{#isvideo}}
+    <figure class="local-ivblocks-video">{{!
+        }}<video controls preload="metadata"{{#posterurl}} poster="{{posterurl}}"{{/posterurl}}{{#loop}} loop{{/loop}}>{{!
+            }}<source src="{{url}}"{{#mimetype}} type="{{mimetype}}"{{/mimetype}}>{{!
+            }}{{#tracks}}<track kind="subtitles" src="{{trackurl}}" srclang="{{tracklang}}" label="{{tracklabel}}">{{/tracks}}{{!
+        }}</video>{{!
+        }}{{#hasvideocaption}}<figcaption class="text-muted small mt-1">{{videocaption}}</figcaption>{{/hasvideocaption}}{{!
+    }}</figure>
+{{/isvideo}}
 {{#istoc}}
     <nav class="local-ivblocks-toc" aria-labelledby="{{tocid}}">
         <p class="local-ivblocks-toc-title" id="{{tocid}}">{{toctitle}}</p>

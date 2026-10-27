@@ -184,18 +184,19 @@ class fbform extends \mod_flexbook\form\base_form {
      *
      * @return array toolconfig (every text of the editor, the highlight colours, and whether the activity's context
      *     draws formulas), filepicker (core's file
-     *     picker options), imagetypes (the image mimetypes this site can store) and limits (the caps the editor
-     *     enforces so the author learns of them, which normalise() applies again), each as JSON.
+     *     picker options), imagetypes (the image mimetypes this site can store), filetypes (the extensions the file,
+     *     audio and video cards and a video's subtitles accept, document::media_types()) and limits (the caps the editor
+     *     enforces so the author learns of them, which normalise() applies again, with `maxBytes`, the largest file the
+     *     draft upload takes in this context), each as JSON.
      */
     protected function editor_context(): array {
+        $context = $this->get_context_for_dynamic_submission();
         return [
-            'toolconfig' => json_encode(
-                editor_strings::tool_config($this->get_context_for_dynamic_submission()),
-                JSON_UNESCAPED_UNICODE
-            ),
+            'toolconfig' => json_encode(editor_strings::tool_config($context), JSON_UNESCAPED_UNICODE),
             'filepicker' => json_encode($this->filepicker_options(), JSON_UNESCAPED_UNICODE),
             'imagetypes' => json_encode(array_keys(document::image_types())),
-            'limits' => json_encode(self::editor_limits()),
+            'filetypes' => json_encode(document::media_types()),
+            'limits' => json_encode(self::editor_limits() + ['maxBytes' => document::upload_max_bytes((int) $context->id)]),
         ];
     }
 
@@ -203,7 +204,9 @@ class fbform extends \mod_flexbook\form\base_form {
      * The caps of document::normalise() that the editor enforces before a save would cut there: the table toolbar
      * (amd/src/editor/tablebar.js), the block caps' guard (amd/src/editor/limits.js), which reads each name, and the
      * shaping of pasted and imported content (amd/src/editor/fit.js), the formula popover (amd/src/editor/math.js), the
-     * button card's text (amd/src/editor/nodes.js) and the gallery card's images (amd/src/editor/gallery.js).
+     * button card's text (amd/src/editor/nodes.js), the gallery card's images (amd/src/editor/gallery.js), and a video's
+     * size and subtitle tracks and the fields of the file, audio and video cards (amd/src/editor/media.js). The context's
+     * own upload limit joins them in editor_context().
      *
      * @return array Cap name => the server's constant.
      */
@@ -220,6 +223,11 @@ class fbform extends \mod_flexbook\form\base_form {
             'buttonText' => document::BUTTON_TEXT_MAX,
             'gallery' => document::GALLERY_MAX,
             'galleryMin' => document::GALLERY_MIN,
+            'videoBytes' => document::VIDEO_MAX_BYTES,
+            'videoTracks' => document::VIDEO_TRACKS_MAX,
+            'mediaTitle' => document::MEDIA_TITLE_MAX,
+            'fileCaption' => document::FILE_CAPTION_MAX,
+            'trackLabel' => document::TRACK_LABEL_MAX,
             'listDepth' => document::LIST_MAX_DEPTH,
             'listItems' => document::LIST_MAX_ITEMS,
         ];

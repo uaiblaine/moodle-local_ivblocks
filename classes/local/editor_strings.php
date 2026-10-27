@@ -50,6 +50,9 @@ class editor_strings {
      * - full: the small toolbar shown at full screen (amd/src/editor/toolbar.js);
      * - nodes and image: the controls of our node views (amd/src/editor/nodes.js, amd/src/editor/gallery.js); a gallery's
      *   images reuse the image section's alternative text and caption;
+     * - media: the file, audio and video cards (amd/src/editor/media.js), and what the editor says when it refuses a file
+     *   of a type the card does not keep or past the context's upload limit (a video's is the smaller of that limit and
+     *   document::VIDEO_MAX_BYTES), each limit in core's display_size() in its text;
      * - markdown: the Markdown import dialogue (amd/src/editor/markdown.js);
      * - paste: the note on what a paste or an import left out or changed (amd/src/editor/paste.js NOTICES), each text
      *   with `{count}` where the editor puts its number, and the server's caps in it;
@@ -100,6 +103,9 @@ class editor_strings {
                 'table' => self::str('ed_tooltable'),
                 'image' => self::str('ed_toolimage'),
                 'gallery' => self::str('ed_toolgallery'),
+                'file' => self::str('ed_toolfile'),
+                'audio' => self::str('ed_toolaudio'),
+                'video' => self::str('ed_toolvideo'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
                 'embed' => self::str('ed_toolembed'),
                 'math' => self::str('ed_toolmath'),
@@ -122,6 +128,9 @@ class editor_strings {
                 'tableDesc' => self::str('ed_slashdesc_table'),
                 'imageDesc' => self::str('ed_slashdesc_image'),
                 'galleryDesc' => self::str('ed_slashdesc_gallery'),
+                'fileDesc' => self::str('ed_slashdesc_file'),
+                'audioDesc' => self::str('ed_slashdesc_audio'),
+                'videoDesc' => self::str('ed_slashdesc_video'),
                 'moodleImageDesc' => self::str('ed_slashdesc_moodleimage'),
                 'embedDesc' => self::str('ed_slashdesc_embed'),
                 'mathDesc' => self::str('ed_slashdesc_math'),
@@ -258,6 +267,7 @@ class editor_strings {
                 'galleryMoveRight' => self::str('ed_gallerymoveright'),
                 'galleryCaption' => self::str('ed_gallerycaption'),
             ],
+            'media' => self::media($context),
             'image' => [
                 'image' => self::str('ed_toolimage'),
                 'alt' => self::str('ed_imagealt'),
@@ -298,6 +308,37 @@ class editor_strings {
             'highlights' => $highlights,
             'textColours' => $textcolours,
             'callouttones' => $callouttones,
+        ];
+    }
+
+    /**
+     * The section of the file, audio and video cards.
+     *
+     * @param \context $context The activity's module context, whose upload limit (document::upload_max_bytes()) the
+     *     refusals name.
+     * @return array Key => text.
+     */
+    private static function media(\context $context): array {
+        $max = document::upload_max_bytes((int) $context->id);
+        $videomax = $max > 0 ? min($max, document::VIDEO_MAX_BYTES) : document::VIDEO_MAX_BYTES;
+        return [
+            'file' => self::str('ed_toolfile'),
+            'audio' => self::str('ed_toolaudio'),
+            'video' => self::str('ed_toolvideo'),
+            'title' => self::str('ed_filetitle'),
+            'caption' => self::str('ed_filecaption'),
+            'videoCaption' => self::str('ed_imagecaption'),
+            'loop' => self::str('ed_videoloop'),
+            'poster' => self::str('ed_videoposter'),
+            'posterRemove' => self::str('ed_videoposterremove'),
+            'tracks' => self::str('ed_videotracks'),
+            'trackAdd' => self::str('ed_videotrackadd'),
+            'trackLang' => self::str('ed_videotracklang'),
+            'trackLabel' => self::str('ed_videotracklabel'),
+            'trackRemove' => self::str('ed_videotrackremove'),
+            'type' => self::str('ed_filetype'),
+            'tooLarge' => get_string('ed_filetoolarge', 'local_ivblocks', display_size($max)),
+            'videoTooLarge' => get_string('ed_filetoolarge', 'local_ivblocks', display_size($videomax)),
         ];
     }
 

@@ -793,6 +793,8 @@ const views = (options) => {
         tableOfContents: ({node, getPos, editor}) => tocView(node, getPos, editor, s),
         ...(options.button ? {button: ({node, getPos, editor}) => buttonView(node, getPos, editor, options.button)} : {}),
         ...(options.gallery ? {gallery: options.gallery} : {}),
+        // The file, audio and video cards' views come from editor/media.js.
+        ...(options.media || {}),
         // The formulas' views come from editor/math.js, which shares one context with their popover.
         ...(options.math ? options.math.views : {}),
     };

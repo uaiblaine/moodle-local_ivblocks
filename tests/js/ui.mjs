@@ -79,7 +79,8 @@ const strings = {
     label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
         heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
-        table: 'Table', image: 'Image', gallery: 'Gallery', moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
+        table: 'Table', image: 'Image', gallery: 'Gallery', file: 'File', audio: 'Audio', video: 'Video file',
+        moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
         accordion: 'Accordion', reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', button: 'Button', emoji: 'Emoji',
         markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
@@ -180,7 +181,7 @@ const caret = (editor) => {
 // 1. The "/" menu's entries and filter.
 const top = {inTitle: false, inBody: false, inCell: false};
 const ids = (items) => items.map((item) => item.id).join(',');
-check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 22);
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 25);
 check('the table of contents follows the divider, with its icon and keywords', ids(commands.slashItems(strings.slash, '', top))
     .includes('divider,toc,table') && ids(commands.slashItems(strings.slash, 'summary', top)) === 'toc'
     && ids(commands.slashItems(strings.slash, 'index', top)) === 'toc' && commands.SLASH_ITEMS.find((item) => item.id === 'toc').icon === 'toc');
@@ -191,11 +192,11 @@ check('"/h2" finds heading 2 by its short name', ids(commands.slashItems(strings
 check('accents fold: "/titulo" finds "Título 2"', ids(commands.slashItems(strings.slash, 'titulo', top)) === 'heading2');
 check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).length === 0);
 const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
-check('no container is offered inside a container body', inBody.length === 17
+check('no container is offered inside a container body', inBody.length === 20
     && !inBody.some((item) => item.kind === 'container'), ids(inBody));
 check('nor the table of contents, which sits at the top level only', !inBody.some((item) => item.id === 'toc'), ids(inBody));
 const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
-check('no container and no table inside a table cell', inCell.length === 16 && !inCell.some((item) => item.id === 'table'),
+check('no container and no table inside a table cell', inCell.length === 19 && !inCell.some((item) => item.id === 'table'),
     ids(inCell));
 check('nor the table of contents in a cell', !inCell.some((item) => item.id === 'toc'), ids(inCell));
 
@@ -1178,7 +1179,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
     editor.commands.insertContent('/');
     await tick();
     const rows = [...holder.querySelectorAll('[role="listbox"] [role="option"]')];
-    check('every option shows a description under its label', rows.length === 22 && rows.every((row) => {
+    check('every option shows a description under its label', rows.length === 25 && rows.every((row) => {
         const note = row.querySelector('.local-ivblocks-ed-optiondesc');
         return note && note.textContent.length > 0 && row.querySelector('.local-ivblocks-ed-optiontext').children[0].textContent !== note.textContent;
     }), rows.length);
@@ -1186,7 +1187,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
         const note = row.querySelector('.local-ivblocks-ed-optiondesc');
         return note.id && row.getAttribute('aria-describedby') === note.id && document.getElementById(note.id) === note;
     }));
-    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 22);
+    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 25);
     key(editor, 'Escape');
 }
 
@@ -1327,7 +1328,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
     const {runItem} = load('local_ivblocks/editor/slash');
     const entry = commands.SLASH_ITEMS.find((i) => i.id === 'gallery');
     check('"/" has a Gallery entry after the image, with its icon, keywords and description',
-        ids(commands.slashItems(strings.slash, '', top)).includes('image,gallery,moodleImage') && entry.icon === 'gallery'
+        ids(commands.slashItems(strings.slash, '', top)).includes('image,gallery,file') && entry.icon === 'gallery'
         && ids(commands.slashItems(strings.slash, 'album', top)) === 'gallery'
         && ids(commands.slashItems(strings.slash, 'photos', top)) === 'gallery'
         && pt.gallery === 'Galeria' && pt.galleryDesc === 'De duas a nove imagens em linhas');
@@ -1358,6 +1359,61 @@ check('from a list item it lands after the list, at the top level', outline(edit
     check('no image chosen inserts nothing', !types(ed).includes('gallery') && !types(ed).includes('image'), types(ed));
     ed = await run(['http://x/one.png', 'http://x/two.png'], undefined);
     check('without the server\'s galleryMin, two images still make a gallery', types(ed).includes('gallery'), types(ed));
+}
+
+// 13f. The file, audio and video "/" entries (PLAN-v5, D5 and D6): each after the gallery, each opening its own chooser.
+{
+    const {runItem} = load('local_ivblocks/editor/slash');
+    const entries = ['file', 'audio', 'video'].map((id) => commands.SLASH_ITEMS.find((i) => i.id === id));
+    check('"/" lists file, audio and video right after the gallery', ids(commands.slashItems(strings.slash, '', top))
+        .includes('image,gallery,file,audio,video,moodleImage'));
+    check('each has its icon, its kind and its pt_br label and description', entries.every((entry) => entry.kind === 'media'
+        && load('local_ivblocks/editor/icons').icon(entry.icon).startsWith('<svg'))
+        && pt.file === 'Arquivo' && pt.audio === 'Áudio' && pt.video === 'Vídeo'
+        && pt.fileDesc === 'Um documento para baixar' && pt.audioDesc === 'Um arquivo de áudio com player'
+        && pt.videoDesc === 'Um vídeo com player e legendas');
+    check('keywords find them', ids(commands.slashItems(strings.slash, 'pdf', top)) === 'file'
+        && ids(commands.slashItems(strings.slash, 'podcast', top)) === 'audio'
+        && ids(commands.slashItems(strings.slash, 'mp4', top)) === 'video');
+    check('they are offered in a body and in a cell, as an image is',
+        ids(commands.slashItems(strings.slash, 'audio', {...top, inBody: true})) === 'audio'
+        && ids(commands.slashItems(strings.slash, 'audio', {...top, inCell: true})) === 'audio');
+    const types = (ed) => ed.getJSON().content.map((block) => block.type).join(',');
+    for (const entry of entries) {
+        made = fresh(doc(p('a'), p('')));
+        ({editor} = made);
+        caretIn(editor, '', 0);
+        check(`slashRefusal lets a ${entry.id} card in`, commands.slashRefusal(editor, entry) === null);
+        const asked = [];
+        runItem(editor, entry, {chooseMedia: async(kind) => {
+            asked.push(kind);
+            return {type: kind, attrs: {src: `http://x/draftfile.php/5/user/draft/1/a.${kind}`}};
+        }});
+        await tick(20);
+        check(`"/${entry.id}" asks for its own kind and inserts the card`, asked.join() === entry.id
+            && types(editor).startsWith(`paragraph,${entry.id}`), [asked, types(editor)]);
+        made = fresh(doc(p('a'), p('')));
+        ({editor} = made);
+        caretIn(editor, '', 0);
+        runItem(editor, entry, {chooseMedia: async() => null});
+        await tick(20);
+        check(`a refused or failed ${entry.id} inserts nothing`, !types(editor).includes(entry.id), types(editor));
+    }
+    // The chooser offers the card's extensions only: the dialogue's input carries them in `accept`.
+    made = fresh(doc(p('')), {fileTypes: {file: ['.pdf', '.docx'], audio: ['.mp3'], video: ['.mp4'], track: ['.vtt']}});
+    ({editor} = made);
+    let accepted = null;
+    const click = window.HTMLInputElement.prototype.click;
+    window.HTMLInputElement.prototype.click = function() {
+        accepted = this.type === 'file' ? this.accept : accepted;
+    };
+    editor.commands.focus();
+    editor.commands.insertContent('/pdf');
+    await tick();
+    key(editor, 'Enter');
+    await tick();
+    window.HTMLInputElement.prototype.click = click;
+    check('"/file" opens the file chooser filtered by the card\'s extensions', accepted === '.pdf,.docx', accepted);
 }
 
 // 14. Item 4 still opens whole.
