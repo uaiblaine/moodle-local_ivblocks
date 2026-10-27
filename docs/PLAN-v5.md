@@ -191,7 +191,7 @@ needs:
 Added by the owner on 2026-10-26, while S2 was being built: "animações de entrada que acompanham o viewport, só
 anima ao chegar no campo de visão". Tiptap has no extension for this (an npm search found none), and it would
 not help: the learner reads our server render, not the editor. The choices below were made for the owner, who
-was away, and are marked for review (owner question 12).
+was away; the owner confirmed them as written on 2026-10-27 (question 12).
 
 - **Attribute.** A top-level block or container may carry `animate`, one name from `document::ANIMATIONS`:
   `fade`, `slide-up`, `slide-side`, `zoom`.
@@ -224,7 +224,7 @@ was away, and are marked for review (owner question 12).
     top-level blocks only.
   - An animated block shows a small marker in the editor and plays its animation once when it is chosen, so the
     author sees it. Reduced motion is respected there too.
-- **Cap.** None in this round. The owner may ask for one (question 12).
+- **Cap.** None, confirmed by the owner (question 12).
 - **Gates:**
   - any animation name kept;
   - the attribute kept below the top level;
@@ -284,7 +284,7 @@ The owner accepted the proposals as written:
 11. **Code block:** still out.
 12. **Entrance animations** (added the same night, D11): asked for as "only when it reaches the field of view".
     The vocabulary (fade, slide up, slide from the side, zoom), the 600 ms timing, the top-level-only rule and
-    "no cap" were chosen for the owner and are to be confirmed. They ship in 0.6.0 (S6b).
+    "no cap" were chosen for the owner and confirmed as written on 2026-10-27. They ship in 0.6.0 (S6b).
 
 ## Owner questions, as asked
 
