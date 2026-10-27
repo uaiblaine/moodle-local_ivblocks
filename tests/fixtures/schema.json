@@ -369,6 +369,30 @@
         }
       }
     },
+    "bookmark": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "animate": {
+          "default": null
+        },
+        "description": {
+          "default": ""
+        },
+        "publisher": {
+          "default": ""
+        },
+        "thumbnail": {
+          "default": ""
+        },
+        "title": {
+          "default": ""
+        },
+        "url": {
+          "default": ""
+        }
+      }
+    },
     "inlineMath": {
       "group": "inline",
       "inline": true,

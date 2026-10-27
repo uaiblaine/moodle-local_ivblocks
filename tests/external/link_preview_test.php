@@ -1,0 +1,266 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_ivblocks\external;
+
+use core_external\external_api;
+use local_ivblocks\canned_curl;
+use local_ivblocks\testable_link_preview;
+
+/**
+ * Tests for the link preview web service (PLAN-v5, D7): who may call it, into which draft area it writes, its rate
+ * limit, its link rules, a blocked host, and an answer that passes its own return allowlist. Core's \curl answers a
+ * blocked host before it connects; every other answer comes from a canned_curl, so nothing reaches the network.
+ *
+ * The plugin supports Moodle 4.5, whose moodle-cs cannot read PHPUnit attributes, so the coverage stays in this
+ * docblock.
+ *
+ * @package    local_ivblocks
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_ivblocks\external\link_preview
+ */
+final class link_preview_test extends \advanced_testcase {
+    /** @var string A page on a host the tests block. */
+    private const BLOCKED = 'https://blocked.example/page';
+
+    /**
+     * Load the canned \curl and the service that uses it.
+     */
+    public static function setUpBeforeClass(): void {
+        global $CFG;
+        parent::setUpBeforeClass();
+        require_once($CFG->libdir . '/filelib.php');
+        require_once(__DIR__ . '/../fixtures/canned_curl.php');
+        require_once(__DIR__ . '/../fixtures/testable_link_preview.php');
+    }
+
+    /**
+     * A course with a flexbook, a teacher who edits it and a student, the blocked host set, the teacher logged in.
+     *
+     * @return array {course, cm, teacher, student}
+     */
+    private function setup_flexbook(): array {
+        $this->resetAfterTest();
+        set_config('curlsecurityblockedhosts', 'blocked.example');
+        set_config('curlsecurityallowedport', "443\n80");
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $flexbook = $generator->create_module('flexbook', ['course' => $course->id]);
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($teacher);
+        return ['course' => $course, 'cm' => (int) $flexbook->cmid, 'teacher' => $teacher, 'student' => $student];
+    }
+
+    /**
+     * Call the service through the web service layer, as the editor's AJAX call does.
+     *
+     * @param int $cmid The flexbook's course module id.
+     * @param string $url The page.
+     * @param int $draftitemid The draft item.
+     * @return array The response: {error: bool, exception or data}.
+     */
+    private static function call(int $cmid, string $url, int $draftitemid): array {
+        $_POST['sesskey'] = sesskey();
+        return external_api::call_external_function('local_ivblocks_link_preview', [
+            'cmid' => $cmid,
+            'url' => $url,
+            'draftitemid' => $draftitemid,
+        ], true);
+    }
+
+    /**
+     * The service is registered for AJAX as a read, behind mod/flexbook:edit.
+     */
+    public function test_service_definition(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $function = $DB->get_record('external_functions', ['name' => 'local_ivblocks_link_preview'], '*', MUST_EXIST);
+        $this->assertSame(link_preview::class, ltrim($function->classname, '\\'));
+        $info = external_api::external_function_info('local_ivblocks_link_preview');
+        $this->assertTrue($info->allowed_from_ajax);
+        $this->assertSame('read', $info->type);
+        $this->assertSame('mod/flexbook:edit', $info->capabilities);
+    }
+
+    /**
+     * An editor gets an answer; a student of the same course, who may view but not edit the flexbook, is refused, and
+     * nothing is asked of any host for them.
+     */
+    public function test_capability_is_required(): void {
+        $setup = $this->setup_flexbook();
+        $answer = self::call($setup['cm'], self::BLOCKED, file_get_unused_draft_itemid());
+        $this->assertFalse($answer['error'], json_encode($answer));
+        $this->assertSame('blocked', $answer['data']['error']);
+        // Core's url_blocked event says so to developers every time.
+        $this->assertDebuggingCalled();
+
+        $this->setUser($setup['student']);
+        $answer = self::call($setup['cm'], self::BLOCKED, file_get_unused_draft_itemid());
+        $this->assertTrue($answer['error']);
+        $this->assertSame('nopermissions', $answer['exception']->errorcode);
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * A guest is refused even where guest access lets them into the course.
+     */
+    public function test_guest_is_refused(): void {
+        global $DB;
+        $setup = $this->setup_flexbook();
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_ENABLED, ['courseid' => $setup['course']->id, 'enrol' => 'guest']);
+        $this->setGuestUser();
+        try {
+            link_preview::execute($setup['cm'], self::BLOCKED, 123456);
+            $this->fail('A guest got an answer.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('noguest', $e->errorcode);
+        }
+    }
+
+    /**
+     * The thumbnail goes into the caller's own draft area only: an item id another user's draft area holds is refused,
+     * and so is none; a fresh one of the caller's, or one their own draft area already holds, is fine.
+     */
+    public function test_draft_item_of_another_user_is_refused(): void {
+        $setup = $this->setup_flexbook();
+        $fs = get_file_storage();
+        $other = $this->getDataGenerator()->create_user();
+        $foreign = 987654;
+        $fs->create_file_from_string([
+            'contextid' => \context_user::instance((int) $other->id)->id, 'component' => 'user', 'filearea' => 'draft',
+            'itemid' => $foreign, 'filepath' => '/', 'filename' => 'theirs.png',
+        ], 'x');
+        $own = 456789;
+        $fs->create_file_from_string([
+            'contextid' => \context_user::instance((int) $setup['teacher']->id)->id, 'component' => 'user',
+            'filearea' => 'draft', 'itemid' => $own, 'filepath' => '/', 'filename' => 'mine.png',
+        ], 'x');
+
+        foreach ([$foreign, 0, -5] as $refused) {
+            $answer = self::call($setup['cm'], self::BLOCKED, $refused);
+            $this->assertTrue($answer['error'], (string) $refused);
+            $this->assertSame('invalidparameter', $answer['exception']->errorcode, (string) $refused);
+        }
+        foreach ([$own, file_get_unused_draft_itemid()] as $kept) {
+            $answer = self::call($setup['cm'], self::BLOCKED, $kept);
+            $this->assertFalse($answer['error'], (string) $kept);
+            $this->assertDebuggingCalled();
+        }
+    }
+
+    /**
+     * Thirty previews a minute per user: the 31st is refused as `ratelimit`, never asked of the host, and never thrown;
+     * another user has a count of their own.
+     */
+    public function test_rate_limit(): void {
+        $setup = $this->setup_flexbook();
+        $draftitemid = file_get_unused_draft_itemid();
+        for ($i = 1; $i <= link_preview::RATE_LIMIT; $i++) {
+            $answer = self::call($setup['cm'], self::BLOCKED, $draftitemid);
+            $this->assertFalse($answer['error']);
+            $this->assertSame('blocked', $answer['data']['error'], "Call {$i}.");
+            $this->assertDebuggingCalled();
+        }
+        $this->assertSame(30, link_preview::RATE_LIMIT);
+        $answer = self::call($setup['cm'], self::BLOCKED, $draftitemid);
+        $this->assertDebuggingNotCalled();
+        $this->assertFalse($answer['error'], 'Never thrown.');
+        $this->assertSame(['ok' => false, 'error' => 'ratelimit', 'url' => '', 'title' => '', 'description' => '',
+            'publisher' => '', 'thumbnail' => ''], $answer['data']);
+
+        $colleague = $this->getDataGenerator()->create_and_enrol($setup['course'], 'editingteacher');
+        $this->setUser($colleague);
+        $answer = self::call($setup['cm'], self::BLOCKED, file_get_unused_draft_itemid());
+        $this->assertSame('blocked', $answer['data']['error'], 'Another user\'s count is their own.');
+        $this->assertDebuggingCalled();
+    }
+
+    /**
+     * A link the service does not fetch is an answer, `url`, never a request: another scheme, no scheme, a user name and
+     * password, a link past 2048 characters. One PARAM_URL itself refuses is an invalid parameter.
+     */
+    public function test_link_rules(): void {
+        $setup = $this->setup_flexbook();
+        $draftitemid = file_get_unused_draft_itemid();
+        foreach (['ftp://site.example/file', 'site.example/page', 'https://site.example/' . str_repeat('a', 2048)] as $url) {
+            $answer = self::call($setup['cm'], $url, $draftitemid);
+            $this->assertFalse($answer['error'], $url);
+            $this->assertFalse($answer['data']['ok'], $url);
+            $this->assertSame('url', $answer['data']['error'], $url);
+        }
+        foreach (['javascript:alert(1)', 'https://user:pass@site.example/'] as $url) {
+            $answer = self::call($setup['cm'], $url, $draftitemid);
+            $this->assertTrue($answer['error'], $url);
+            $this->assertSame('invalidparameter', $answer['exception']->errorcode, $url);
+        }
+    }
+
+    /**
+     * A host the site blocks is refused by core's \curl before it connects, and said as `blocked`.
+     */
+    public function test_blocked_host(): void {
+        $setup = $this->setup_flexbook();
+        $answer = self::call($setup['cm'], self::BLOCKED, file_get_unused_draft_itemid());
+        $this->assertFalse($answer['error']);
+        $this->assertFalse($answer['data']['ok']);
+        $this->assertSame('blocked', $answer['data']['error']);
+        $this->assertDebuggingCalled();
+    }
+
+    /**
+     * A page read whole passes the service's own return allowlist: a title with a bare `<`, entities and tags comes back
+     * as text with no bare `<` (format_string() first), and the thumbnail is a copy in the caller's draft area.
+     */
+    public function test_answer_passes_the_return_allowlist(): void {
+        global $USER;
+        $setup = $this->setup_flexbook();
+        $draftitemid = file_get_unused_draft_itemid();
+        $image = imagecreatetruecolor(2, 2);
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+        $page = 'https://site.example/a';
+        $curl = new canned_curl();
+        $curl->pages = [
+            $page => ['type' => 'text/html', 'body' => '<html><head><title>a < b &amp; <i>c</i></title>'
+                . '<meta property="og:description" content="x &lt;y"><meta property="og:site_name" content="Site <3">'
+                . '<meta property="og:image" content="/t.png"></head></html>'],
+            'https://site.example/t.png' => ['type' => 'image/png', 'body' => $png],
+        ];
+        testable_link_preview::$curl = $curl;
+        $result = testable_link_preview::execute($setup['cm'], $page, $draftitemid);
+        $clean = external_api::clean_returnvalue(link_preview::execute_returns(), $result);
+        $this->assertTrue($clean['ok']);
+        $this->assertArrayNotHasKey('error', $clean);
+        $this->assertSame($page, $clean['url']);
+        $this->assertSame($result, $clean, 'Nothing was cleaned away.');
+        foreach (['title', 'description', 'publisher'] as $field) {
+            $this->assertDoesNotMatchRegularExpression('~<[a-z/!?]~i', $clean[$field], $field);
+            $this->assertNotSame('', $clean[$field], $field);
+        }
+        $this->assertStringStartsWith('a ', $clean['title']);
+        $this->assertStringContainsString('c', $clean['title'], 'A tag of the title goes, its text stays.');
+        $usercontextid = \context_user::instance((int) $USER->id)->id;
+        $this->assertSame(
+            "https://www.example.com/moodle/draftfile.php/{$usercontextid}/user/draft/{$draftitemid}/bookmark.png",
+            $clean['thumbnail']
+        );
+        testable_link_preview::$curl = null;
+    }
+}

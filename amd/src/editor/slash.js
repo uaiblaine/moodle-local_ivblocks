@@ -30,6 +30,7 @@ import {Extension, PluginKey, Suggestion as suggestion} from 'local_ivblocks/lib
 import {
     insertBlock, insertButton, insertMath, insertNewContainer, insertToc, newTable, placeOf, slashItems, slashRefusal, turnInto,
 } from 'local_ivblocks/editor/commands';
+import {bookmarkFromQuery} from 'local_ivblocks/editor/bookmark';
 import {icon} from 'local_ivblocks/editor/icons';
 import {newGallery} from 'local_ivblocks/editor/gallery';
 import {embedFromQuery} from 'local_ivblocks/editor/embed';
@@ -48,6 +49,8 @@ let serial = 0;
  *     popover on the formula at a position, editButton: (pos) => void, which opens the button popover on the card at one,
  *     chooseImages: () => Promise of the URLs of the images chosen and uploaded, in order, at most the gallery cap of them;
  *     chooseMedia: (kind) => Promise of a new file, audio or video card as JSON once its file is in, or null;
+ *     insertBookmark: (url) => void, which inserts a bookmark card, fetching its preview at once when the url is given
+ *     and opening its popover when it is '';
  *     galleryMin: the fewest images of a gallery (limits.js caps.galleryMin)}.
  */
 export const runItem = (editor, item, actions) => {
@@ -102,6 +105,10 @@ export const runItem = (editor, item, actions) => {
                 }
                 return null;
             }).catch(() => null);
+            break;
+        case 'bookmark':
+            // "/bookmark <link>" names the page already: the card goes in and its preview is fetched at once.
+            actions.insertBookmark(item.direct ? item.direct.url : '');
             break;
         case 'container':
             insertNewContainer(editor, item.id);
@@ -262,10 +269,11 @@ const renderer = (strings, refuse) => {
  * Where a "/query" ends at the caret (Suggestion's findSuggestionMatch).
  *
  * Suggestion's own rule ends a query at the first space or slash, which is right for a block's name and wrong for
- * a link. Two more shapes keep a space or slashes in the query, and only these: "/embed" followed by spaces and a
- * link ("/embed https://..."), and a link typed right after the "/" ("/https://..."). The "/" must start the line or
- * follow a space, as it always had to. The text is read from the whole block, so a link mark on a pasted address
- * does not cut it in two, and an inline node (a line break, a formula) counts as a line start, as before.
+ * a link. Three more shapes keep a space or slashes in the query, and only these: "/embed" or "/bookmark" followed by
+ * spaces and a link ("/embed https://...", "/bookmark https://..."), and a link typed right after the "/"
+ * ("/https://..."). The "/" must start the line or follow a space, as it always had to. The text is read from the whole
+ * block, so a link mark on a pasted address does not cut it in two, and an inline node (a line break, a formula) counts
+ * as a line start, as before.
  *
  * @param {Object} props The match context.
  * @param {Object} props.$position The caret's resolved position.
@@ -273,7 +281,7 @@ const renderer = (strings, refuse) => {
  */
 export const findSlashMatch = ({$position}) => {
     const text = $position.parent.textBetween(0, $position.parentOffset, undefined, '\n');
-    const found = text.match(/(?:^|[ \n])(\/(?:embed +\S*|https?:\/\/\S*|[^\s/]*))$/i);
+    const found = text.match(/(?:^|[ \n])(\/(?:(?:embed|bookmark) +\S*|https?:\/\/\S*|[^\s/]*))$/i);
     if (!found) {
         return null;
     }
@@ -282,17 +290,28 @@ export const findSlashMatch = ({$position}) => {
 };
 
 /**
- * The entries a "/query" offers: the block entries it filters, or only the embed when the query names a link.
+ * The entries a "/query" offers: the block entries it filters, only the embed when the query names a link of an accepted
+ * service, or only the bookmark after "/bookmark ".
  *
  * @param {Object} strings The tool config's `slash` section.
  * @param {string} query What follows the "/".
  * @param {Object} place Where the caret is (commands.js placeOf()).
- * @returns {Object[]} The entries; the embed's carries `direct`, {service, id}, when the link is one of an accepted service.
+ * @returns {Object[]} The entries; the embed's carries `direct`, {service, id}, when the link is one of an accepted
+ *     service, and the bookmark's `direct`, {url}, when "/bookmark" is followed by a web address.
  */
 export const queryItems = (strings, query, place) => {
     const direct = embedFromQuery(query);
     if (direct) {
         return slashItems(strings, 'embed', place).filter((item) => item.kind === 'embed').map((item) => ({...item, direct}));
+    }
+    const url = bookmarkFromQuery(query);
+    if (url) {
+        return slashItems(strings, 'bookmark', place).filter((item) => item.kind === 'bookmark')
+            .map((item) => ({...item, direct: {url}}));
+    }
+    // "/bookmark" and something that is not a web address: the bookmark entry stays, and picking it opens the popover.
+    if (/^bookmark\s/i.test(query)) {
+        return slashItems(strings, 'bookmark', place).filter((item) => item.kind === 'bookmark');
     }
     // "/embed" and something that is not an accepted link: the embed entry stays, and picking it opens the prompt.
     return slashItems(strings, /^embed\s/i.test(query) ? 'embed' : query, place);

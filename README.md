@@ -30,6 +30,10 @@ Blocks
 - **Quote**, **divider**, **table** (up to 50 rows by 12 columns, an optional heading row, merged cells;
   a cell holds lists and images as well as text) and **callout**.
 - **Embed**: YouTube and Vimeo videos only, framed from the video's link.
+- **Link preview** ("Link preview" in the "/" menu, or type `/bookmark` and a web address): a link to a web page shown
+  as a card with the page's title, description, site name and image. "Fetch preview" reads them from the page through
+  the plugin's web service, and every field stays editable by hand. The image is copied into the interaction, so
+  learners' browsers never call the other site; the link itself opens the page.
 - **Accordion**: titled panels that open and close (up to 30), optionally with one panel open at a time.
 - **Reveal**: a question and a button that shows a hidden answer.
 - **Flip card**: a front of text, an image or both (the image's alternative text is the front text, or a
@@ -144,8 +148,26 @@ The plugin has no database tables, capabilities or settings of its own; it relie
   uploaded file, each records the user who uploaded it. Their backup, restore, deletion and privacy
   handling are `mod_flexbook`'s.
 
+- The link preview's rate limit keeps, in the Moodle cache definition `linkpreview` (an application cache), the times
+  of each user's previews within the last minute, keyed by the user id. Entries expire after two minutes; nothing else
+  is kept per user.
+
 The plugin itself stores no personal data. Embedded YouTube and Vimeo videos load from those services,
 which then receive the learner's IP address and browser details.
+
+The link preview makes requests from the Moodle server to the page a teacher names, and to that page's image: the
+other site sees the server's address, never the teacher's or a learner's. The requests go through Moodle's own HTTP
+client, so the site's blocked hosts and allowed ports apply (Site administration > General > Security > HTTP
+security), with a 5-second timeout, at most three redirects, 1 MB of page and 2 MB of image.
+
+
+Web services
+------------
+
+- `local_ivblocks_link_preview` (AJAX, read): the title, description, site name and image of a web page, for the
+  editor's link preview card. It answers only a user who may edit the Flexbook activity (`mod/flexbook:edit`), never
+  a guest, at most 30 times a minute per user, and copies the image into that user's own draft area for the edit
+  form. It logs nothing of its own beyond core's web service log.
 
 
 Third-party libraries

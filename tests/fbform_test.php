@@ -600,8 +600,8 @@ final class fbform_test extends \advanced_testcase {
         $config = $attribute('toolconfig');
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'media', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones',
-                'animations'],
+                'media', 'bookmark', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours',
+                'callouttones', 'animations'],
             array_keys($config)
         );
         // The formula flags are the activity's: its filters, and its filter settings for a user who may change them.
@@ -646,6 +646,9 @@ final class fbform_test extends \advanced_testcase {
                 'mediaTitle' => document::MEDIA_TITLE_MAX,
                 'fileCaption' => document::FILE_CAPTION_MAX,
                 'trackLabel' => document::TRACK_LABEL_MAX,
+                'bookmarkTitle' => document::BOOKMARK_TITLE_MAX,
+                'bookmarkDescription' => document::BOOKMARK_DESCRIPTION_MAX,
+                'bookmarkPublisher' => document::BOOKMARK_PUBLISHER_MAX,
                 'listDepth' => document::LIST_MAX_DEPTH,
                 'listItems' => document::LIST_MAX_ITEMS,
                 'maxBytes' => document::upload_max_bytes((int) $context->id),

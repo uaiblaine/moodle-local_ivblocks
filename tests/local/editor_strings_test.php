@@ -79,18 +79,18 @@ final class editor_strings_test extends \advanced_testcase {
         $config = editor_strings::tool_config(\context_system::instance());
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'media', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones',
+                'media', 'bookmark', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones',
                 'animations'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'toc', 'table', 'image', 'gallery', 'file', 'audio', 'video', 'moodleImage', 'embed', 'math', 'accordion', 'reveal',
-            'flipcard', 'callout', 'button', 'emoji', 'markdown',
+            'toc', 'table', 'image', 'gallery', 'file', 'audio', 'video', 'moodleImage', 'embed', 'bookmark', 'math', 'accordion',
+            'reveal', 'flipcard', 'callout', 'button', 'emoji', 'markdown',
             'paragraphDesc', 'heading2Desc', 'heading3Desc', 'heading4Desc', 'bulletListDesc', 'orderedListDesc', 'quoteDesc',
             'dividerDesc', 'tocDesc', 'tableDesc', 'imageDesc', 'galleryDesc', 'fileDesc', 'audioDesc', 'videoDesc',
-            'moodleImageDesc', 'embedDesc', 'mathDesc',
+            'moodleImageDesc', 'embedDesc', 'bookmarkDesc', 'mathDesc',
             'accordionDesc', 'revealDesc', 'flipcardDesc', 'calloutDesc', 'buttonDesc', 'emojiDesc',
             'markdownDesc',
         ], array_keys($config['slash']));
@@ -449,6 +449,32 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The bookmark card's strings (PLAN-v5, D7): its "/" entry and description, and its popover's fields, buttons and
+     * the messages of the link preview service's refusals, in both language packs.
+     */
+    public function test_bookmark_strings(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(get_string('ed_toolbookmark', 'local_ivblocks'), $config['slash']['bookmark']);
+        $this->assertSame(get_string('ed_slashdesc_bookmark', 'local_ivblocks'), $config['slash']['bookmarkDesc']);
+        $this->assertSame(
+            ['bookmark', 'url', 'fetch', 'title', 'description', 'publisher', 'thumbRemove', 'invalid', 'rateLimit', 'blocked',
+                'failed', 'ok', 'cancel', 'delete'],
+            array_keys($config['bookmark'])
+        );
+        $this->assertSame(get_string('ed_bookmarkratelimit', 'local_ivblocks'), $config['bookmark']['rateLimit']);
+        $this->assertSame(get_string('ed_bookmarkblocked', 'local_ivblocks'), $config['bookmark']['blocked']);
+        $this->assertSame(get_string('ed_bookmarkfailed', 'local_ivblocks'), $config['bookmark']['failed']);
+
+        $en = $this->lang_file('en');
+        $ptbr = $this->lang_file('pt_br');
+        $this->assertSame('Link preview', $en['ed_toolbookmark']);
+        $this->assertSame('Prévia de link', $ptbr['ed_toolbookmark']);
+        $this->assertSame('Muitas prévias em um minuto. Tente de novo em instantes.', $ptbr['ed_bookmarkratelimit']);
+        $this->assertSame('Link preview rate limit', $en['cachedef_linkpreview']);
+        $this->assertSame('Limite de prévias de link', $ptbr['cachedef_linkpreview']);
+    }
+
+    /**
      * Every "/" entry has a description, a string of its own, in both language packs.
      */
     public function test_every_slash_entry_has_a_description(): void {
@@ -456,7 +482,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ptbr = $this->lang_file('pt_br');
         $entries = array_diff(array_keys($slash), ['label', 'empty']);
         $ids = array_filter($entries, fn(string $key): bool => substr($key, -4) !== 'Desc');
-        $this->assertCount(25, $ids);
+        $this->assertCount(26, $ids);
         foreach ($ids as $id) {
             $this->assertArrayHasKey($id . 'Desc', $slash, $id);
             $this->assertNotSame('', trim($slash[$id . 'Desc']), $id);

@@ -53,6 +53,8 @@ class editor_strings {
      * - media: the file, audio and video cards (amd/src/editor/media.js), and what the editor says when it refuses a file
      *   of a type the card does not keep or past the context's upload limit (a video's is the smaller of that limit and
      *   document::VIDEO_MAX_BYTES), each limit in core's display_size() in its text;
+     * - bookmark: the bookmark card and its popover (amd/src/editor/bookmark.js), and what the author is told when the
+     *   link preview service refuses (its rate limit, a host the site blocks, any other failure);
      * - markdown: the Markdown import dialogue (amd/src/editor/markdown.js);
      * - paste: the note on what a paste or an import left out or changed (amd/src/editor/paste.js NOTICES), each text
      *   with `{count}` where the editor puts its number, and the server's caps in it;
@@ -114,6 +116,7 @@ class editor_strings {
                 'video' => self::str('ed_toolvideo'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
                 'embed' => self::str('ed_toolembed'),
+                'bookmark' => self::str('ed_toolbookmark'),
                 'math' => self::str('ed_toolmath'),
                 'accordion' => self::str('ed_toolaccordion'),
                 'reveal' => self::str('ed_toolreveal'),
@@ -139,6 +142,7 @@ class editor_strings {
                 'videoDesc' => self::str('ed_slashdesc_video'),
                 'moodleImageDesc' => self::str('ed_slashdesc_moodleimage'),
                 'embedDesc' => self::str('ed_slashdesc_embed'),
+                'bookmarkDesc' => self::str('ed_slashdesc_bookmark'),
                 'mathDesc' => self::str('ed_slashdesc_math'),
                 'accordionDesc' => self::str('ed_slashdesc_accordion'),
                 'revealDesc' => self::str('ed_slashdesc_reveal'),
@@ -277,6 +281,22 @@ class editor_strings {
                 'galleryCaption' => self::str('ed_gallerycaption'),
             ],
             'media' => self::media($context),
+            'bookmark' => [
+                'bookmark' => self::str('ed_toolbookmark'),
+                'url' => self::str('ed_linkurl'),
+                'fetch' => self::str('ed_bookmarkfetch'),
+                'title' => self::str('ed_bookmarktitle'),
+                'description' => self::str('ed_bookmarkdescription'),
+                'publisher' => self::str('ed_bookmarkpublisher'),
+                'thumbRemove' => self::str('ed_bookmarkthumbremove'),
+                'invalid' => self::str('ed_bookmarkinvalid'),
+                'rateLimit' => self::str('ed_bookmarkratelimit'),
+                'blocked' => self::str('ed_bookmarkblocked'),
+                'failed' => self::str('ed_bookmarkfailed'),
+                'ok' => get_string('ok'),
+                'cancel' => get_string('cancel'),
+                'delete' => self::str('ed_delete'),
+            ],
             'image' => [
                 'image' => self::str('ed_toolimage'),
                 'alt' => self::str('ed_imagealt'),

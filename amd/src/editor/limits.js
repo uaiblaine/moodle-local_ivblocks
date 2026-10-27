@@ -35,7 +35,8 @@
  * maxBytes (the context's upload limit, document::upload_max_bytes()), videoBytes (document::VIDEO_MAX_BYTES) and
  * videoTracks (document::VIDEO_TRACKS_MAX) are read here too and held where a file is chosen or a track added, and
  * mediaTitle, fileCaption and trackLabel (document::MEDIA_TITLE_MAX, FILE_CAPTION_MAX, TRACK_LABEL_MAX) by the cards'
- * fields (editor/media.js).
+ * fields (editor/media.js). bookmarkTitle, bookmarkDescription and bookmarkPublisher (document::BOOKMARK_TITLE_MAX,
+ * BOOKMARK_DESCRIPTION_MAX, BOOKMARK_PUBLISHER_MAX) are held by the bookmark popover's fields (editor/bookmark.js).
  *
  * mathLength (document::MATH_MAX), the longest TeX of a formula, is read here with the others but held where a
  * formula is written: the popover's text area, the typing rule and the selection's "Formula" (editor/math.js), and
@@ -76,7 +77,7 @@ export const capsOf = (given) => {
     const caps = {};
     ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'tableRows', 'tableColumns', 'listDepth',
         'listItems', 'mathLength', 'buttonText', 'gallery', 'galleryMin', 'maxBytes', 'videoBytes', 'videoTracks',
-        'mediaTitle', 'fileCaption', 'trackLabel']
+        'mediaTitle', 'fileCaption', 'trackLabel', 'bookmarkTitle', 'bookmarkDescription', 'bookmarkPublisher']
         .forEach((name) => {
             const value = given ? Number(given[name]) : NaN;
             caps[name] = Number.isInteger(value) && value > 0 ? value : Infinity;

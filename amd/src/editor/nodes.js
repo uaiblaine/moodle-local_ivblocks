@@ -660,7 +660,9 @@ const buttonView = (node, getPos, editor, ctx) => {
  *     editor/math.js mathSupport(); button: what openButton() takes, or none for no view of a button card;
  *     calloutTones: the tool config's `callouttones`, a list of {name, label};
  *     pickEmoji: (reference, onPick) => void, which opens the emoji grid and gives the chosen character to onPick;
- *     gallery: the gallery card's node view constructor (editor/gallery.js galleryView(), bound by editor.js), or none}.
+ *     gallery: the gallery card's node view constructor (editor/gallery.js galleryView(), bound by editor.js), or none;
+ *     media: the file, audio and video cards' views (editor/media.js mediaViews()); bookmark: the bookmark card's view
+ *     (editor/bookmark.js bookmarkViews()), or none}.
  * @returns {Object} Node type => node view constructor.
  */
 const views = (options) => {
@@ -795,6 +797,8 @@ const views = (options) => {
         ...(options.gallery ? {gallery: options.gallery} : {}),
         // The file, audio and video cards' views come from editor/media.js.
         ...(options.media || {}),
+        // The bookmark card's view comes from editor/bookmark.js, which shares one context with its popover.
+        ...(options.bookmark || {}),
         // The formulas' views come from editor/math.js, which shares one context with their popover.
         ...(options.math ? options.math.views : {}),
     };
