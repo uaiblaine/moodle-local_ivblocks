@@ -28,6 +28,10 @@ namespace local_ivblocks\local;
  * an image of such a type, within IMAGE_MAX_BYTES. The page is parsed by DOMDocument without the network, and no
  * script of it runs: only meta elements and the title are read, as text.
  *
+ * Residual risks: the rate limit is per minute, not per concurrent request, so each call can hold a worker for up to the
+ * timeouts; and protection against internal hosts rests on the site's `curlsecurityblockedhosts` and allowed ports and on
+ * its proxy settings, which \curl honours, not on this class.
+ *
  * Who may call it, how often, and into which draft area it writes are the web service's to check
  * (\local_ivblocks\external\link_preview): this class writes into $USER's own draft area only.
  *

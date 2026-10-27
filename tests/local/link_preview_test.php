@@ -334,4 +334,21 @@ final class link_preview_test extends \advanced_testcase {
         $this->assertSame('', $result['thumbnail'], 'The image of a blocked host is not fetched.');
         $this->assertSame([], self::draft_files($draftitemid));
     }
+
+    /**
+     * Redirects are core's: the previewer asks \curl for at most three, sets no handle option of its own that would
+     * follow them, and core's \curl performs them in PHP, each hop checked by the security helper
+     * (check_securityhelper_blocklist() in filelib.php). A canned_curl never connects, so the per-hop check itself
+     * rests on core; this pins what the plugin leaves to it.
+     */
+    public function test_redirects_are_left_to_core(): void {
+        [$previewer, $curl] = self::previewer([self::PAGE => self::html('<title>T</title>')]);
+        $previewer->preview(self::PAGE, 1);
+        $options = $curl->asked[0]['options'];
+        $this->assertSame(3, $options['CURLOPT_MAXREDIRS']);
+        $this->assertSame(link_preview::MAX_REDIRECTS, $options['CURLOPT_MAXREDIRS']);
+        $this->assertArrayNotHasKey('CURLOPT_REDIR_PROTOCOLS', $options);
+        $this->assertArrayNotHasKey('CURLOPT_URL', $options);
+        $this->assertTrue((new \curl())->emulateredirects, 'Core follows redirects in PHP and checks each hop.');
+    }
 }

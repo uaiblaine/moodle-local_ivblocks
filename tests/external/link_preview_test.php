@@ -263,4 +263,111 @@ final class link_preview_test extends \advanced_testcase {
         );
         testable_link_preview::$curl = null;
     }
+
+    /**
+     * A remote text is not run through the site's filters: with the email protection filter on for the context, which
+     * rewrites an address into character references in a string, an address in the title and description
+     * comes back as typed. (The emoticon filter does nothing in format_string() without an original format, so it
+     * cannot prove this.)
+     */
+    public function test_remote_text_is_not_filtered(): void {
+        global $CFG;
+        $setup = $this->setup_flexbook();
+        $CFG->filterall = 1;
+        filter_set_global_state('emailprotect', TEXTFILTER_ON);
+        filter_set_applies_to_strings('emailprotect', 1);
+        \filter_manager::reset_caches();
+        $context = \context_module::instance($setup['cm']);
+        $this->assertStringContainsString(
+            '&#109;',
+            format_string('Mail me@example.org', true, ['context' => $context]),
+            'Precondition: the filter is active for strings.'
+        );
+
+        $page = 'https://site.example/a';
+        $curl = new canned_curl();
+        $curl->pages = [$page => ['type' => 'text/html', 'body' => '<html><head><title>Mail me@example.org</title>'
+            . '<meta property="og:description" content="Desc me@example.org"></head></html>']];
+        testable_link_preview::$curl = $curl;
+        $result = testable_link_preview::execute($setup['cm'], $page, file_get_unused_draft_itemid());
+        testable_link_preview::$curl = null;
+        $this->assertTrue($result['ok']);
+        $this->assertSame('Mail me@example.org', $result['title']);
+        $this->assertSame('Desc me@example.org', $result['description']);
+    }
+
+    /**
+     * An unused draft item id passes, and the thumbnail lands in the caller's own user context: no file of that item
+     * exists in any other context.
+     */
+    public function test_thumbnail_lands_in_the_callers_user_context(): void {
+        global $DB, $USER;
+        $setup = $this->setup_flexbook();
+        $other = $this->getDataGenerator()->create_user();
+        $draftitemid = 765432;
+        $image = imagecreatetruecolor(2, 2);
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+        $page = 'https://site.example/a';
+        $curl = new canned_curl();
+        $curl->pages = [
+            $page => ['type' => 'text/html', 'body' => '<html><head><title>T</title>'
+                . '<meta property="og:image" content="/t.png"></head></html>'],
+            'https://site.example/t.png' => ['type' => 'image/png', 'body' => $png],
+        ];
+        testable_link_preview::$curl = $curl;
+        $result = testable_link_preview::execute($setup['cm'], $page, $draftitemid);
+        testable_link_preview::$curl = null;
+        $this->assertNotSame('', $result['thumbnail']);
+
+        $rows = $DB->get_records_select(
+            'files',
+            "component = 'user' AND filearea = 'draft' AND itemid = :itemid AND filename <> '.'",
+            ['itemid' => $draftitemid]
+        );
+        $this->assertCount(1, $rows);
+        $this->assertSame((int) \context_user::instance((int) $USER->id)->id, (int) reset($rows)->contextid);
+        $this->assertSame((int) $USER->id, (int) reset($rows)->userid);
+        $this->assertNotSame((int) \context_user::instance((int) $other->id)->id, (int) reset($rows)->contextid);
+    }
+
+    /**
+     * A course module of another type is not a flexbook: it throws, and nothing is asked of any host.
+     */
+    public function test_other_module_type_is_refused(): void {
+        $setup = $this->setup_flexbook();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $setup['course']->id]);
+        $curl = new canned_curl();
+        testable_link_preview::$curl = $curl;
+        try {
+            testable_link_preview::execute((int) $page->cmid, 'https://site.example/a', file_get_unused_draft_itemid());
+            $this->fail('A page module got an answer.');
+        } catch (\dml_missing_record_exception $e) {
+            $this->assertSame([], $curl->asked);
+        } finally {
+            testable_link_preview::$curl = null;
+        }
+    }
+
+    /**
+     * A user who is not enrolled in the flexbook's course is refused and nothing is asked of any host.
+     */
+    public function test_user_outside_the_course_is_refused(): void {
+        $setup = $this->setup_flexbook();
+        $outsider = $this->getDataGenerator()->create_user();
+        $this->setUser($outsider);
+        $curl = new canned_curl();
+        testable_link_preview::$curl = $curl;
+        try {
+            testable_link_preview::execute($setup['cm'], 'https://site.example/a', file_get_unused_draft_itemid());
+            $this->fail('A user outside the course got an answer.');
+        } catch (\moodle_exception $e) {
+            $this->assertContains($e->errorcode, ['nopermissions', 'requireloginerror', 'notenrolled']);
+            $this->assertSame([], $curl->asked);
+        } finally {
+            testable_link_preview::$curl = null;
+        }
+    }
 }

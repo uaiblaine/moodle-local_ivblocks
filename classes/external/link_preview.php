@@ -27,8 +27,10 @@ use local_ivblocks\local\link_preview as previewer;
  *
  * The service makes outbound requests on a teacher's behalf, so it answers only an editor of the flexbook named by
  * `cmid` (mod/flexbook:edit in that module's context, never a guest), at most RATE_LIMIT times a minute per user (owner
- * answer 7), and writes the thumbnail only into the caller's own draft area, under an item id no other user's draft area
- * holds. The fetch itself, through \curl and its security helper, is \local_ivblocks\local\link_preview's.
+ * answer 7), and writes the thumbnail only into the caller's own user context (the draft area of $USER). The isolation is
+ * that destination, which no parameter chooses; refusing a draft item id another user's draft area already holds is a
+ * guard against reusing that id, not what keeps the file out of another user's area. The fetch itself, through \curl and its
+ * security helper, is \local_ivblocks\local\link_preview's.
  *
  * A refusal the author can act on (the limit, a link that is not a web address, a blocked host, a failed fetch) is an
  * answer with `ok` false and its reason, never an exception: the editor keeps the fields editable by hand. It is a read:
@@ -66,7 +68,8 @@ class link_preview extends external_api {
      * @param string $url The page.
      * @param int $draftitemid The form's draft item.
      * @return array See execute_returns().
-     * @throws \moodle_exception When the caller is a guest, may not edit the flexbook, or names another user's draft item.
+     * @throws \moodle_exception When the caller is a guest, may not edit the flexbook, or names a draft item id that already
+     *     exists in another user's draft area.
      */
     public static function execute(int $cmid, string $url, int $draftitemid): array {
         global $USER;
@@ -95,8 +98,13 @@ class link_preview extends external_api {
         if (!$preview['ok']) {
             return ['ok' => false, 'error' => $preview['error']] + $empty;
         }
-        // A bare `<` in a PARAM_TEXT value fails the whole response: the texts go through format_string() first.
-        $text = fn(string $value): string => format_string($value, true, ['context' => $context, 'escape' => false]);
+        // A bare `<` in a PARAM_TEXT value fails the whole response: the texts go through format_string() first. Filters
+        // are off because the text is a remote site's: a site filter (emoticons, glossary) must not inject markup into it.
+        $text = fn(string $value): string => format_string($value, true, [
+            'context' => $context,
+            'escape' => false,
+            'filter' => false,
+        ]);
         return [
             'ok' => true,
             'url' => $params['url'],
@@ -141,7 +149,9 @@ class link_preview extends external_api {
 
     /**
      * Whether another user's draft area holds files under a draft item id. Draft item ids are drawn per user
-     * (file_get_unused_draft_itemid()), so one in use elsewhere is not this form's.
+     * (file_get_unused_draft_itemid()), so one in use elsewhere is not this form's. This refuses only an id that already
+     * exists in another user's draft area; an unused id passes, and the thumbnail still lands in the caller's own user
+     * context, which is the real isolation.
      *
      * @param int $draftitemid The draft item id.
      * @param int $usercontextid The caller's user context id.
