@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.7.0 (2026-10-27), BETA
+
+The link preview card (`docs/PLAN-v5.md`, D7), the one extra of v5 that reaches the network.
+
+### Upgrading
+
+- A web service, `local_ivblocks_link_preview`, and a cache definition, `linkpreview`, are added: run the upgrade.
+- Fetching a preview sends a request from the Moodle server to the linked site and, for its image, to wherever
+  the page's `og:image` points. Moodle's own HTTP security settings apply (`curlsecurityblockedhosts`, allowed
+  ports, the proxy); review them before enabling the editor on a site whose server can reach internal hosts.
+- No database table, no new capability: the service requires `mod/flexbook:edit` on the activity.
+
+### Added
+
+- **Link preview:**
+  - a link shown as a card with its title, description, site name and image;
+  - the editor fetches them on demand ("/bookmark" followed by a link, or the card's "Fetch preview"), and every
+    field stays editable by hand;
+  - the image is stored as a copy in the interaction's own file area, so learners' browsers never call the
+    other site;
+  - the service answers at most 30 previews a minute per user, reads only HTML pages of at most 1 MB and images
+    of at most 2 MB, and never runs the page's scripts.
+
 ## 0.6.0 (2026-10-27), BETA
 
 Cards in the spirit of Ghost's editor (`docs/PLAN-v5.md`), rebuilt as the plugin's own nodes on the same Tiptap
