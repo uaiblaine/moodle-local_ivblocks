@@ -128,6 +128,37 @@ class document {
     public const TEXT_COLOURS = ['blue', 'red', 'green', 'grey'];
 
     /**
+     * @var string[] The callout tones, the first being no choice at all: `warning` is what a callout stored before
+     * tones existed is, so it is the default and is never stored. A tone is a name; the page draws it through a
+     * Bootstrap alert class from CALLOUT_CLASSES, never from the stored string. Keep in step with the editor
+     * (editor_strings::tool_config() `callouttones`).
+     */
+    public const CALLOUT_TONES = ['info', 'success', 'warning', 'danger', 'neutral'];
+
+    /** @var string The tone of a callout that names none, or one not listed. */
+    public const CALLOUT_DEFAULT_TONE = 'warning';
+
+    /**
+     * @var int Bytes kept for a callout's emoji, after it is cut to its first grapheme cluster. The longest
+     * sequences Unicode lists (a couple with skin tones) take 35 bytes; the cap stops a cluster of endless
+     * combining marks.
+     */
+    public const CALLOUT_EMOJI_MAX_BYTES = 64;
+
+    /**
+     * @var string[] Tone => the classes of the callout's box. The warning keeps the class of the box it always was,
+     * so a theme's rules for it still match; the other tones carry the callout classes. The alert class pairs the
+     * background and the text colour itself, on Bootstrap 4 and 5.
+     */
+    private const CALLOUT_CLASSES = [
+        'info' => 'local-ivblocks-callout local-ivblocks-callout-info alert alert-info',
+        'success' => 'local-ivblocks-callout local-ivblocks-callout-success alert alert-success',
+        'warning' => 'local-ivblocks-warning alert alert-warning',
+        'danger' => 'local-ivblocks-callout local-ivblocks-callout-danger alert alert-danger',
+        'neutral' => 'local-ivblocks-callout local-ivblocks-callout-neutral alert alert-secondary',
+    ];
+
+    /**
      * @var array Every node type a stored document may hold => the attributes kept on it. The schema's other
      * attributes are dropped; schema_lockstep_test names them. Keep in step with amd/src/editor/schema.js.
      */
@@ -148,7 +179,7 @@ class document {
         'tableRow' => [],
         'tableCell' => ['colspan', 'rowspan'],
         'tableHeader' => ['colspan', 'rowspan'],
-        'callout' => [],
+        'callout' => ['tone', 'emoji'],
         'accordion' => ['exclusive'],
         'accordionPanel' => ['open'],
         'reveal' => ['label'],
@@ -730,12 +761,59 @@ class document {
             return null;
         }
         $out = ['type' => $type];
+        if ($type === 'callout') {
+            // Only what differs from the default is stored, so a callout of 0.5.0 normalises to itself.
+            $own = self::callout_attrs($attrs);
+            if ($own) {
+                $out['attrs'] = $own;
+            }
+        }
         if ($type === 'reveal') {
             // The label is text, never markup: it becomes the button's text.
             $out['attrs'] = ['label' => self::plain_field($attrs['label'] ?? null, self::REVEAL_LABEL_MAX)];
         }
         $out['content'] = $parts['content'];
         return $out;
+    }
+
+    /**
+     * A callout's attributes that differ from the default: its tone when it is not the default, its emoji when it has one.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array
+     */
+    private static function callout_attrs(array $attrs): array {
+        $out = [];
+        $tone = \core_text::strtolower(trim(self::text($attrs['tone'] ?? null)));
+        if (in_array($tone, self::CALLOUT_TONES, true) && $tone !== self::CALLOUT_DEFAULT_TONE) {
+            $out['tone'] = $tone;
+        }
+        $emoji = self::emoji($attrs['emoji'] ?? null);
+        if ($emoji !== '') {
+            $out['emoji'] = $emoji;
+        }
+        return $out;
+    }
+
+    /**
+     * One emoji from a submitted value: the first grapheme cluster of the cleaned, trimmed text, kept only when it
+     * is a picture (it holds an Extended_Pictographic character), a flag (two regional indicators) or a keycap,
+     * and at most CALLOUT_EMOJI_MAX_BYTES long. Anything else is the empty string.
+     *
+     * @param mixed $value The submitted value.
+     * @return string
+     */
+    private static function emoji($value): string {
+        $text = trim(self::clean_stored(self::text($value)));
+        if ($text === '') {
+            return '';
+        }
+        $first = grapheme_extract($text, 1);
+        if (!is_string($first) || $first === '' || strlen($first) > self::CALLOUT_EMOJI_MAX_BYTES) {
+            return '';
+        }
+        $picture = preg_match('/\p{Extended_Pictographic}|^\p{Regional_Indicator}{2}$|^[0-9#*]\x{FE0F}?\x{20E3}$/u', $first);
+        return $picture === 1 ? $first : '';
     }
 
     /**
@@ -1241,6 +1319,9 @@ class document {
             case 'callout':
                 $title = self::plain_text($content[0]);
                 return self::context('iscallout', [
+                    'calloutclasses' => self::CALLOUT_CLASSES[$attrs['tone'] ?? self::CALLOUT_DEFAULT_TONE],
+                    'emoji' => $attrs['emoji'] ?? '',
+                    'hasemoji' => ($attrs['emoji'] ?? '') !== '',
                     'title' => $title,
                     'hastitle' => trim($title) !== '',
                     'children' => self::export_blocks(end($content)['content']),

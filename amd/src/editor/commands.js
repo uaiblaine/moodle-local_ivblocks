@@ -146,7 +146,8 @@ const matchRank = (item, words) => {
  * inside a container's body or a table cell they would land outside the block the author is writing in, so they are
  * not offered there; and a table is not offered inside a table.
  *
- * @param {Object} strings The tool config's `slash` section: id => name.
+ * @param {Object} strings The tool config's `slash` section: id => name, and `<id>Desc` => the one-line description.
+ * The description is shown, not searched: words in it would add matches of rank 2 and reorder the tie-break.
  * @param {string} query What follows the "/".
  * @param {Object} place What placeOf() returns for the caret.
  * @returns {Array} The entries, each with its `label`.
@@ -156,7 +157,7 @@ export const slashItems = (strings, query, place) => {
     return SLASH_ITEMS
         .filter((item) => !(['container', 'toc'].includes(item.kind) && (place.inBody || place.inCell)))
         .filter((item) => !(item.kind === 'table' && place.inCell))
-        .map((item) => ({...item, label: strings[item.id] || item.id}))
+        .map((item) => ({...item, label: strings[item.id] || item.id, description: strings[`${item.id}Desc`] || ''}))
         .map((item, order) => ({item, order, rank: matchRank(item, words)}))
         .filter((found) => found.rank !== null)
         .sort((a, b) => (a.rank - b.rank) || (words.length ? a.item.label.length - b.item.label.length : 0) || (a.order - b.order))

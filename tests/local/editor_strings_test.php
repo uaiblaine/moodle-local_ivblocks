@@ -79,7 +79,7 @@ final class editor_strings_test extends \advanced_testcase {
         $config = editor_strings::tool_config(\context_system::instance());
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours'],
+                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
@@ -87,6 +87,9 @@ final class editor_strings_test extends \advanced_testcase {
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
             'toc', 'table', 'image', 'moodleImage', 'embed', 'math', 'accordion', 'reveal', 'flipcard', 'callout', 'emoji',
             'markdown',
+            'paragraphDesc', 'heading2Desc', 'heading3Desc', 'heading4Desc', 'bulletListDesc', 'orderedListDesc', 'quoteDesc',
+            'dividerDesc', 'tocDesc', 'tableDesc', 'imageDesc', 'moodleImageDesc', 'embedDesc', 'mathDesc', 'accordionDesc',
+            'revealDesc', 'flipcardDesc', 'calloutDesc', 'emojiDesc', 'markdownDesc',
         ], array_keys($config['slash']));
         $this->assertSame([
             'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'textColor', 'textColorNone',
@@ -119,8 +122,9 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(get_string('ed_toolemoji', 'local_ivblocks'), $config['full']['emoji']);
         $this->assertSame(get_string('ed_emojihelp', 'local_ivblocks'), $config['emoji']['help']);
         $this->assertSame([
-            'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
-            'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
+            'delete', 'callout', 'calloutTitle', 'calloutBody', 'calloutTone', 'calloutEmoji', 'calloutEmojiNone', 'accordion',
+            'exclusive', 'addPanel', 'panel', 'panelOpen', 'panelTitle', 'panelBody', 'reveal', 'revealLabel',
+            'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
             'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed', 'toc',
             'tocEmpty',
         ], array_keys($config['nodes']));
@@ -271,6 +275,44 @@ final class editor_strings_test extends \advanced_testcase {
         }
         $this->assertSame(get_string('ed_highlightyellow', 'local_ivblocks'), editor_strings::colour_name('yellow'));
         $this->assertSame('purple', editor_strings::colour_name('purple'), 'An unknown colour keeps its key.');
+    }
+
+    /**
+     * The callout tones are exactly the server's list, in its order, each with a name of its own; the callout's
+     * controls have their texts.
+     */
+    public function test_callout_tones_are_the_server_list(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(document::CALLOUT_TONES, array_column($config['callouttones'], 'name'));
+        $labels = array_column($config['callouttones'], 'label');
+        $this->assertSame(count($labels), count(array_unique($labels)), 'Every tone has a name of its own.');
+        foreach ($config['callouttones'] as $tone) {
+            $this->assertNotSame($tone['name'], $tone['label'], 'A lang string, not the fallback.');
+            $this->assertSame(['name', 'label'], array_keys($tone));
+        }
+        $this->assertSame('purple', editor_strings::tone_name('purple'), 'An unknown tone keeps its key.');
+        $this->assertSame(get_string('ed_callouttone', 'local_ivblocks'), $config['nodes']['calloutTone']);
+        $this->assertSame(get_string('ed_calloutemoji', 'local_ivblocks'), $config['nodes']['calloutEmoji']);
+        $this->assertSame(get_string('ed_calloutemojinone', 'local_ivblocks'), $config['nodes']['calloutEmojiNone']);
+    }
+
+    /**
+     * Every "/" entry has a description, a string of its own, in both language packs.
+     */
+    public function test_every_slash_entry_has_a_description(): void {
+        $slash = editor_strings::tool_config(\context_system::instance())['slash'];
+        $ptbr = $this->lang_file('pt_br');
+        $entries = array_diff(array_keys($slash), ['label', 'empty']);
+        $ids = array_filter($entries, fn(string $key): bool => substr($key, -4) !== 'Desc');
+        $this->assertCount(20, $ids);
+        foreach ($ids as $id) {
+            $this->assertArrayHasKey($id . 'Desc', $slash, $id);
+            $this->assertNotSame('', trim($slash[$id . 'Desc']), $id);
+            $string = 'ed_slashdesc_' . strtolower($id);
+            $this->assertTrue(get_string_manager()->string_exists($string, 'local_ivblocks'), $string);
+            $this->assertNotSame('', trim($ptbr[$string]), $string);
+            $this->assertNotSame($slash[$id], $slash[$id . 'Desc'], 'The description says more than the name.');
+        }
     }
 
     /**

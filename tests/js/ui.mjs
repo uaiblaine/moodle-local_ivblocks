@@ -96,7 +96,8 @@ const strings = {
         merge: 'Merge', split: 'Split', delete: 'Delete table', maxRows: 'At most 50 rows.', maxColumns: 'At most 12 columns.'},
     full: {label: 'Editor actions', undo: 'Undo', redo: 'Redo', emoji: 'Emoji', markdown: 'Import Markdown'},
     emoji: {grid: 'Emoji', help: 'Your system has a fuller picker: Windows key + . or Control + Command + Space.'},
-    nodes: {delete: 'Delete', callout: 'Callout', calloutTitle: 'Title', calloutBody: 'Message', accordion: 'Accordion',
+    nodes: {delete: 'Delete', callout: 'Callout', calloutTitle: 'Title', calloutBody: 'Message', calloutTone: 'Tone',
+        calloutEmoji: 'Emoji', calloutEmojiNone: 'No emoji', accordion: 'Accordion',
         exclusive: 'One open', addPanel: 'Add panel', panel: 'Panel', panelOpen: 'Open', panelTitle: 'Panel title',
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
         revealPrompt: 'Prompt', revealBody: 'Answer', flipcard: 'Flip card', flipcardFront: 'Front', flipcardBack: 'Back',
@@ -108,6 +109,8 @@ const strings = {
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
     textColours: [{name: 'blue', label: 'Blue'}, {name: 'red', label: 'Red'}, {name: 'green', label: 'Green'},
         {name: 'grey', label: 'Grey'}],
+    callouttones: [{name: 'info', label: 'Information'}, {name: 'success', label: 'Success'}, {name: 'warning', label: 'Warning'},
+        {name: 'danger', label: 'Danger'}, {name: 'neutral', label: 'Neutral'}],
 };
 
 const {mount} = load('local_ivblocks/editor/editor');
@@ -1088,6 +1091,100 @@ check('from a list item it lands after the list, at the top level', outline(edit
     check('when it has not answered in time the source stays, titled "not previewed"', quiet.title === mathStrings.noPreview
         && quiet.querySelector('.local-ivblocks-ed-mathsource').hidden === false);
     renders = true;
+}
+
+// 13b. The callout's tone and emoji (PLAN-v5, D2).
+{
+    const box = () => holder.querySelector('.local-ivblocks-ed-callout');
+    const barButton = (label) => [...box().querySelectorAll('.local-ivblocks-ed-bar button')].find((b) => b.textContent === label);
+    const calloutAttrs = () => editor.getJSON().content[0].attrs;
+    const click = (element) => element.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    made = fresh(doc(titled('callout', 'T', [p('x')])));
+    ({editor} = made);
+    check('a callout without a tone draws as the warning, on the same alert class the page uses',
+        box().classList.contains('alert') && box().classList.contains('alert-warning'), box().className);
+    const entries = [...box().querySelectorAll('.local-ivblocks-ed-menu-list [role^="menuitem"]')];
+    check('the tone menu lists the five tones by name', entries.map((e) => e.textContent).join() === 'Information,Success,Warning,Danger,Neutral',
+        entries.map((e) => e.textContent));
+    check('the menu button is named "Tone"', barButton('Tone') !== undefined && barButton('Tone').getAttribute('aria-haspopup') === 'menu');
+    click(barButton('Tone'));
+    const checkedTone = () => [...box().querySelectorAll('[role="menuitemradio"][aria-checked="true"]')].map((e) => e.textContent).join();
+    check('the current tone is marked', checkedTone() === 'Warning', checkedTone());
+    click(entries[3]);
+    check('Danger sets the attribute and the box\'s class', calloutAttrs().tone === 'danger' && box().classList.contains('alert-danger')
+        && !box().classList.contains('alert-warning'), [calloutAttrs(), box().className]);
+    click(entries[4]);
+    check('Neutral draws as alert-secondary, as the page does', calloutAttrs().tone === 'neutral'
+        && box().classList.contains('alert-secondary') && !box().classList.contains('alert-danger'), box().className);
+    check('the mark follows the attribute', checkedTone() === 'Neutral', checkedTone());
+    check('the title and body are untouched by a tone change', outline(editor.getJSON()) === 'callout(ivTitle(T),ivBody(paragraph(x)))');
+
+    check('no emoji at first: nothing shown, and no "No emoji" button', box().querySelector('.local-ivblocks-ed-calloutemoji').hidden
+        && barButton('No emoji').hidden && !calloutAttrs().emoji);
+    click(barButton('Emoji'));
+    await tick(40);
+    check('the Emoji button opens the same grid, with its 73 buttons', emojiBox() !== null && emojiButtons().length === 73);
+    emojiButtons()[2].dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    await tick();
+    check('a pick sets the callout\'s emoji instead of inserting text', calloutAttrs().emoji === emojiMod.EMOJI_GROUPS[0][2]
+        && emojiBox() === null && editor.getText().replace(/\s/g, '') === 'Tx', [calloutAttrs(), editor.getText()]);
+    const shown = box().querySelector('.local-ivblocks-ed-calloutemoji');
+    check('the editor shows it, hidden from assistive technology', shown.textContent === emojiMod.EMOJI_GROUPS[0][2] && !shown.hidden
+        && shown.getAttribute('aria-hidden') === 'true');
+    check('and "No emoji" now shows', barButton('No emoji').hidden === false);
+    click(barButton('No emoji'));
+    check('"No emoji" clears the attribute', calloutAttrs().emoji === '' && shown.hidden && barButton('No emoji').hidden, calloutAttrs());
+    check('the tone survived the emoji changes', calloutAttrs().tone === 'neutral');
+    check('the doc keeps its callout as one node', outline(editor.getJSON()) === 'callout(ivTitle(T),ivBody(paragraph(x)))');
+
+    made = fresh(doc(titled('callout', 'T', [p('x')], {tone: 'purple', emoji: ''})));
+    ({editor} = made);
+    check('a tone outside the list draws as the warning, as the server reads it', box().classList.contains('alert-warning')
+        && !box().className.includes('purple'), box().className);
+
+    // The insert path of the grid is unchanged without onPick (the S2 checks above); once more beside a callout.
+    made = fresh(doc(p('a'), titled('callout', 'T', [p('x')])));
+    ({editor} = made);
+    caretIn(editor, 'a', 1);
+    holder.querySelector('.local-ivblocks-ed-fulltoolbar [aria-label="Emoji"]').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    await tick(40);
+    emojiButtons()[0].dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    await tick();
+    check('the grid from the toolbar still inserts at the caret', editor.getJSON().content[0].content[0].text === `a${emojiMod.EMOJI_GROUPS[0][0]}`
+        && !editor.getJSON().content[1].attrs.emoji, JSON.stringify(editor.getJSON().content));
+}
+
+// 13c. The "/" entries' descriptions (PLAN-v5, D9): shown under the label, named by aria-describedby, never searched.
+{
+    const described = {...strings.slash};
+    for (const item of commands.SLASH_ITEMS) {
+        described[`${item.id}Desc`] = pt[`${item.id}Desc`];
+    }
+    check('every "/" entry has a pt_br description in the lang pack', commands.SLASH_ITEMS.every((item) => pt[`${item.id}Desc`]),
+        commands.SLASH_ITEMS.filter((item) => !pt[`${item.id}Desc`]).map((item) => item.id));
+    check('slashItems carries each description', commands.slashItems(described, '', top)
+        .every((item) => item.description === pt[`${item.id}Desc`]));
+    check('without a description string the field is empty', commands.slashItems(strings.slash, '', top).every((item) => item.description === ''));
+    check('a description is not searched: "/linhas" (in Tabela\'s description) finds nothing', pt.tableDesc.includes('Linhas')
+        && commands.slashItems(described, 'linhas', top).length === 0, commands.slashItems(described, 'linhas', top).map((i) => i.id));
+    check('the tie-break is as before: "/table" lists the table before the table of contents', commands.slashItems(described, 'tab', top)
+        .map((item) => item.id).join() === commands.slashItems(strings.slash, 'tab', top).map((item) => item.id).join());
+    made = fresh(doc(p('')), {strings: {...strings, slash: described}});
+    ({editor} = made);
+    editor.commands.focus();
+    editor.commands.insertContent('/');
+    await tick();
+    const rows = [...holder.querySelectorAll('[role="listbox"] [role="option"]')];
+    check('every option shows a description under its label', rows.length === 20 && rows.every((row) => {
+        const note = row.querySelector('.local-ivblocks-ed-optiondesc');
+        return note && note.textContent.length > 0 && row.querySelector('.local-ivblocks-ed-optiontext').children[0].textContent !== note.textContent;
+    }), rows.length);
+    check('and aria-describedby names that element', rows.every((row) => {
+        const note = row.querySelector('.local-ivblocks-ed-optiondesc');
+        return note.id && row.getAttribute('aria-describedby') === note.id && document.getElementById(note.id) === note;
+    }));
+    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 20);
+    key(editor, 'Escape');
 }
 
 // 14. Item 4 still opens whole.

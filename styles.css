@@ -234,6 +234,24 @@
     outline-offset: -0.15rem;
 }
 
+.local-ivblocks-editor .local-ivblocks-ed-optiontext {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-optiondesc {
+    font-size: 0.8125em;
+    color: var(--local-ivblocks-ed-muted);
+}
+
+/* On the hovered and the active entry the description takes the entry's own text colour, which is paired with
+   those two fills; the muted one is paired with the menu's plain fill only. */
+.local-ivblocks-editor .local-ivblocks-ed-option:hover .local-ivblocks-ed-optiondesc,
+.local-ivblocks-editor .local-ivblocks-ed-option[aria-selected="true"] .local-ivblocks-ed-optiondesc {
+    color: var(--local-ivblocks-ed-fg);
+}
+
 .local-ivblocks-editor .local-ivblocks-ed-option.local-ivblocks-ed-refused {
     opacity: 0.45;
 }
@@ -477,8 +495,19 @@
     border-radius: 0.375rem;
 }
 
+/* The editor's callout wears the alert class of its tone (nodes.js), which pairs its fill with its text colour on
+   Bootstrap 4 and 5; the stripe takes that text colour, and the bar and the links read it too. */
 .local-ivblocks-editor .local-ivblocks-ed-callout {
-    border-left: 0.25rem solid var(--bs-warning, var(--warning, #f0ad4e));
+    border-left: 0.25rem solid currentcolor;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-callout .local-ivblocks-ed-bar {
+    color: inherit;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-calloutemoji {
+    font-size: 1.25em;
+    line-height: 1;
 }
 
 .local-ivblocks-editor .local-ivblocks-ed-reveal,
@@ -1002,6 +1031,39 @@
 
 .local-ivblocks-content .local-ivblocks-warning-title {
     font-weight: 700;
+}
+
+/* A callout's tone is Bootstrap's alert class (document::CALLOUT_CLASSES): the alert pairs its background with its
+   text colour itself on Bootstrap 4 and 5, so this sheet paints no fill and declares no colour token for the tones.
+   The warning keeps the class of the box it always was (local-ivblocks-warning); the other tones carry
+   local-ivblocks-callout. The box's spacing is the alert's, the same for every tone. */
+.local-ivblocks-content .local-ivblocks-callout-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+}
+
+.local-ivblocks-content .local-ivblocks-callout-head .local-ivblocks-warning-title {
+    margin-bottom: 0;
+}
+
+.local-ivblocks-content .local-ivblocks-callout-emoji {
+    font-size: 1.25em;
+    line-height: 1;
+}
+
+/* A link in an alert: Boost Union's compiled CSS has `.alert-<tone> a` with a light literal colour (specificity
+   0,1,1) and no dark-mode override, so on m502 a link in a callout read 1.07 to 2.49:1 in dark mode, on every tone
+   and on the old warning box too (text on the fill measured 4.74 to 11.37:1). This beats it on both roots. On 5.x
+   `--bs-alert-link-color` is the tone's text emphasis, which flips in dark mode; Bootstrap 4.5 has no such token,
+   so the link takes the alert's own text colour. */
+.local-ivblocks-content .local-ivblocks-callout a,
+.local-ivblocks-content .local-ivblocks-warning a,
+.local-ivblocks-editor .local-ivblocks-callout a,
+.local-ivblocks-editor .local-ivblocks-warning a,
+.local-ivblocks-editor .local-ivblocks-ed-callout a {
+    color: var(--bs-alert-link-color, inherit);
 }
 
 .local-ivblocks-content .local-ivblocks-warning-body > :last-child,

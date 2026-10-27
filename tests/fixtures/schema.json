@@ -161,7 +161,14 @@
       "content": "ivTitle ivBody",
       "group": "container",
       "isolating": true,
-      "attrs": {}
+      "attrs": {
+        "emoji": {
+          "default": ""
+        },
+        "tone": {
+          "default": "warning"
+        }
+      }
     },
     "accordion": {
       "content": "accordionPanel+",

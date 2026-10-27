@@ -1235,6 +1235,125 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * The tones: each listed one is kept (the default is not stored), an unknown or non-string one is the default, the
+     * case is folded, and the result is idempotent.
+     */
+    public function test_callout_tone_normalisation(): void {
+        $tone = function ($value, ?array $extra = null): ?string {
+            $attrs = $extra ?? ['tone' => $value];
+            $out = document::normalise(self::doc(self::titled('callout', 't', [self::p('b')], $attrs)));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs']['tone'] ?? null;
+        };
+        $this->assertSame(['info', 'success', 'warning', 'danger', 'neutral'], document::CALLOUT_TONES);
+        foreach (['info', 'success', 'danger', 'neutral'] as $name) {
+            $this->assertSame($name, $tone($name), $name);
+        }
+        $this->assertNull($tone('warning'), 'The default is not stored.');
+        $this->assertSame('info', $tone('  INFO '));
+        foreach (['purple', '', 'alert-danger', 'danger"', 5, ['info'], null, true] as $bad) {
+            $this->assertNull($tone($bad), 'An unknown tone is the default: ' . json_encode($bad));
+        }
+        $this->assertNull($tone(null, []), 'No attributes at all.');
+    }
+
+    /**
+     * The emoji is cut to its first grapheme cluster and kept only when that is a picture, a flag or a keycap.
+     */
+    public function test_callout_emoji_normalisation(): void {
+        $emoji = function ($value): string {
+            $out = document::normalise(self::doc(self::titled('callout', 't', [self::p('b')], ['emoji' => $value])));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs']['emoji'] ?? '';
+        };
+        $family = "\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}";
+        $this->assertSame("\u{1F4A1}", $emoji("\u{1F4A1}"));
+        $this->assertSame($family, $emoji($family), 'A ZWJ sequence stays whole.');
+        $this->assertSame("\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}", $emoji("\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}"));
+        $this->assertSame("\u{1F1E7}\u{1F1F7}", $emoji("\u{1F1E7}\u{1F1F7}"), 'A flag.');
+        $this->assertSame("1\u{FE0F}\u{20E3}", $emoji("1\u{FE0F}\u{20E3}"), 'A keycap.');
+        $this->assertSame("\u{26A0}\u{FE0F}", $emoji("\u{26A0}\u{FE0F}"));
+        $this->assertSame("\u{1F4A1}", $emoji(" \u{1F4A1}x"), '"bulb then x" is the bulb.');
+        $this->assertSame("\u{1F4A1}", $emoji("\u{1F4A1}\u{1F525}"), 'Two emoji: the first.');
+        foreach (['ab', 'a', '1', '#', '?', ' ', '', "x\u{1F4A1}", "\u{1F1E7}", 5, null, ['a'], true] as $bad) {
+            $this->assertSame('', $emoji($bad), 'Not an emoji: ' . json_encode($bad));
+        }
+        // 40 bytes of plain text, and a cluster that never ends: refused whole, not cut.
+        $this->assertSame('', $emoji(str_repeat('a', 40)));
+        $this->assertSame('', $emoji("\u{1F4A1}" . str_repeat("\u{0301}", 40)));
+        $this->assertSame("\u{1F4A1}", $emoji("\u{1F4A1}\u{0}"), 'A control character is removed first.');
+    }
+
+    /**
+     * Each tone draws with its alert class, and the warning with the class it always had.
+     */
+    public function test_render_callout_tones(): void {
+        $expected = [
+            'info' => 'local-ivblocks-callout local-ivblocks-callout-info alert alert-info',
+            'success' => 'local-ivblocks-callout local-ivblocks-callout-success alert alert-success',
+            'warning' => 'local-ivblocks-warning alert alert-warning',
+            'danger' => 'local-ivblocks-callout local-ivblocks-callout-danger alert alert-danger',
+            'neutral' => 'local-ivblocks-callout local-ivblocks-callout-neutral alert alert-secondary',
+        ];
+        foreach ($expected as $tone => $classes) {
+            $html = $this->render(document::normalise(self::doc(
+                self::titled('callout', 'T', [self::p('b')], ['tone' => $tone])
+            )));
+            $this->assertStringContainsString(
+                '<div class="' . $classes . '" role="note"><p class="local-ivblocks-warning-title',
+                $html
+            );
+        }
+        $html = $this->render(self::doc(self::titled('callout', 'T', [self::p('b')], ['tone' => 'x" onclick="y'])));
+        $this->assertStringContainsString('<div class="local-ivblocks-warning alert alert-warning" role="note">', $html);
+        $this->assertStringNotContainsString('onclick', $html);
+    }
+
+    /**
+     * The emoji is hidden from assistive technology, sits before the title, and is escaped; with no emoji there is
+     * no span.
+     */
+    public function test_render_callout_emoji(): void {
+        $with = $this->render(document::normalise(self::doc(
+            self::titled('callout', 'Title', [self::p('b')], ['emoji' => "\u{1F4A1}", 'tone' => 'info'])
+        )));
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-callout-head"><span class="local-ivblocks-callout-emoji" aria-hidden="true">'
+                . "\u{1F4A1}" . '</span><p class="local-ivblocks-warning-title mb-1">Title</p></div>',
+            $with
+        );
+        $untitled = $this->render(document::normalise(self::doc(
+            self::titled('callout', '', [self::p('b')], ['emoji' => "\u{1F4A1}"])
+        )));
+        $this->assertStringContainsString('aria-hidden="true">' . "\u{1F4A1}" . '</span></div>', $untitled);
+        // A row that bypassed normalise() still escapes what it draws: render() normalises, and so keeps no markup.
+        $forged = $this->render(self::doc(self::titled('callout', 'T', [self::p('b')], ['emoji' => '<b>x</b>'])));
+        $this->assertStringNotContainsString('callout-emoji', $forged);
+        $this->assertStringNotContainsString('<b>x', $forged);
+        $none = $this->render(self::doc(self::titled('callout', 'T', [self::p('b')])));
+        $this->assertStringNotContainsString('callout-emoji', $none);
+        $this->assertStringNotContainsString('callout-head', $none);
+    }
+
+    /**
+     * A callout stored by 0.5.0 (no attributes) normalises to itself and renders, byte for byte, as it did then
+     * (tests/fixtures/callout-0.5.0.html, captured from that release's render).
+     */
+    public function test_callout_of_0_5_0_renders_unchanged(): void {
+        global $OUTPUT;
+        $stored = self::doc(
+            self::titled('callout', 'Note <b>this</b>', [self::p('First')]),
+            ['type' => 'callout', 'content' => [
+                ['type' => 'ivTitle'],
+                ['type' => 'ivBody', 'content' => [self::p('No title')]],
+            ]]
+        );
+        $this->assertSame($stored, document::normalise($stored), 'No attribute is added to a stored callout.');
+        $html = $OUTPUT->render_from_template('local_ivblocks/content', document::export_for_template($stored, 1, 7));
+        $this->assertSame(file_get_contents(__DIR__ . '/../fixtures/callout-0.5.0.html'), $html);
+    }
+
+    /**
      * Each accordion's name, set only when it is exclusive, is shared by its panels and unique per accordion and
      * per item; `open` only where stored; panel bodies hold blocks.
      */

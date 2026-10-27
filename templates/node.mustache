@@ -32,6 +32,9 @@
     <details> too: its front (the text and an optional image) is the <summary>, and its back, a sequence
     of blocks, is the body, so it turns with no script and reads front then back with CSS off.
 
+    A callout carries its box's classes (`calloutclasses`, from the server's tone map, never from the stored tone) and,
+    when it has one, an `emoji` drawn before the title and hidden from assistive technology: the title carries the meaning.
+
     A heading carries an `anchor` (false unless the document has a table of contents), written as its id. The
     table of contents is a nav of nested links, its entries drawn by local_ivblocks/toc_list; it has no
     content of its own, the server lists the document's headings.
@@ -105,8 +108,13 @@
     </div>
 {{/istable}}
 {{#iscallout}}
-    <div class="local-ivblocks-warning alert alert-warning" role="note">
+    <div class="{{calloutclasses}}" role="note">
+        {{#hasemoji}}
+        <div class="local-ivblocks-callout-head"><span class="local-ivblocks-callout-emoji" aria-hidden="true">{{emoji}}</span>{{#hastitle}}<p class="local-ivblocks-warning-title mb-1">{{title}}</p>{{/hastitle}}</div>
+        {{/hasemoji}}
+        {{^hasemoji}}
         {{#hastitle}}<p class="local-ivblocks-warning-title mb-1">{{title}}</p>{{/hastitle}}
+        {{/hasemoji}}
         <div class="local-ivblocks-warning-body">{{#children}}{{> local_ivblocks/node }}{{/children}}</div>
     </div>
 {{/iscallout}}

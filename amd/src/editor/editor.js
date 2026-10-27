@@ -260,6 +260,8 @@ export const mount = (holder, options) => {
                 messages,
                 refuse,
                 math,
+                calloutTones: strings.callouttones || [],
+                pickEmoji: (reference, onPick) => openEmojiPicker(holder, reference, editor, strings.emoji || {}, {onPick}),
             }),
             // Every empty line carries the class; styles.css shows the general text on the document's empty line
             // with the caret, and a container's own texts on its title and its body's first line.

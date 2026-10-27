@@ -138,7 +138,18 @@ const renderer = (strings, refuse) => {
             glyph.innerHTML = icon(item.icon);
             const label = document.createElement('span');
             label.textContent = item.label;
-            option.append(glyph, label);
+            const text = document.createElement('span');
+            text.className = 'local-ivblocks-ed-optiontext';
+            text.append(label);
+            if (item.description) {
+                const description = document.createElement('span');
+                description.className = 'local-ivblocks-ed-optiondesc';
+                description.id = `${id}-${index}-desc`;
+                description.textContent = item.description;
+                option.setAttribute('aria-describedby', description.id);
+                text.append(description);
+            }
+            option.append(glyph, text);
             // A press would take the focus, and the selection with it, from the editor.
             option.addEventListener('mousedown', (e) => {
                 e.preventDefault();

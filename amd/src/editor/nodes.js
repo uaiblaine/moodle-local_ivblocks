@@ -38,6 +38,13 @@ import {Extension, NodeSelection, TextSelection} from 'local_ivblocks/libraries/
 import {isVideoId, playerUrl, serviceName} from 'local_ivblocks/editor/embed';
 import {button, checkbox, iconButton, labelled, menuButton, rovingToolbar, textInput} from 'local_ivblocks/editor/ui';
 
+/** @type {string} The tone of a callout that names none (the server's document::CALLOUT_DEFAULT_TONE). */
+const DEFAULT_TONE = 'warning';
+
+/** @type {Object} Tone => the Bootstrap alert class the callout's box carries, as the page draws it (document::CALLOUT_CLASSES). */
+const TONE_CLASSES = {info: 'alert-info', success: 'alert-success', warning: 'alert-warning', danger: 'alert-danger',
+    neutral: 'alert-secondary'};
+
 /** @type {string[]} The containers: their content starts with an ivTitle and ends with an ivBody. */
 export const CONTAINERS = ['callout', 'accordion', 'reveal', 'flipcard'];
 
@@ -468,7 +475,8 @@ const tocView = (node, getPos, editor, s) => {
  * @param {Object} options {strings: the `nodes` and `image` sections of the tool config, chooseImage: (source)
  *     => Promise of an image URL or null, where source is "upload" or "moodle"; caps: limits.js capsOf();
  *     messages: cap name => the text that names it; refuse: (cap name) => void, which tells the author; math:
- *     editor/math.js mathSupport()}.
+ *     editor/math.js mathSupport(); calloutTones: the tool config's `callouttones`, a list of {name, label};
+ *     pickEmoji: (reference, onPick) => void, which opens the emoji grid and gives the chosen character to onPick}.
  * @returns {Object} Node type => node view constructor.
  */
 const views = (options) => {
@@ -478,10 +486,44 @@ const views = (options) => {
     return {
         callout: contentView('callout', ({dom, contentDOM, getPos, editor}) => {
             const bar = controlBar(s.callout);
-            bar.append(deleteButton(editor, getPos, s.delete));
+            const tones = options.calloutTones || [];
+            let tone = DEFAULT_TONE;
+            const toneMenu = menuButton(s.calloutTone, tones.map((item) => ({
+                label: item.label,
+                active: () => tone === item.name,
+                run: () => setAttribute(editor, getPos, 'tone', item.name),
+            })), {className: 'btn btn-sm btn-outline-secondary'});
+            const shown = document.createElement('span');
+            shown.className = 'local-ivblocks-ed-calloutemoji';
+            shown.setAttribute('aria-hidden', 'true');
+            const pick = button(s.calloutEmoji, () => {
+                if (options.pickEmoji) {
+                    options.pickEmoji(pick, (char) => {
+                        setAttribute(editor, getPos, 'emoji', char);
+                        editor.view.focus();
+                    });
+                }
+            }, 'btn btn-sm btn-outline-secondary');
+            pick.setAttribute('aria-haspopup', 'true');
+            const none = button(s.calloutEmojiNone, () => {
+                setAttribute(editor, getPos, 'emoji', '');
+                editor.view.focus();
+            }, 'btn btn-sm btn-link');
+            bar.append(shown, toneMenu.element, pick, none, deleteButton(editor, getPos, s.delete));
             dom.append(bar, contentDOM);
             placeholders(dom, s.calloutTitle, s.calloutBody);
-            return () => null;
+            return (node) => {
+                // A tone not in the list (a paste from elsewhere) draws as the default; the server does the same.
+                tone = tones.some((item) => item.name === node.attrs.tone) ? node.attrs.tone : DEFAULT_TONE;
+                [...dom.classList].filter((name) => name === 'alert' || name.startsWith('alert-'))
+                    .forEach((name) => dom.classList.remove(name));
+                dom.classList.add('alert', TONE_CLASSES[tone] || TONE_CLASSES[DEFAULT_TONE]);
+                toneMenu.refresh();
+                const emoji = node.attrs.emoji || '';
+                shown.textContent = emoji;
+                shown.hidden = emoji === '';
+                none.hidden = emoji === '';
+            };
         }),
         accordion: contentView('accordion', ({dom, contentDOM, getPos, editor}) => {
             const bar = controlBar(s.accordion);

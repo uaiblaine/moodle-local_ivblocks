@@ -39,7 +39,8 @@ class editor_strings {
      *
      * - label, placeholder and help: the editor's accessible name, the text of its empty line, and the keyboard
      *   help its description reads out (amd/src/editor/editor.js);
-     * - slash: the "/" menu and its entries (amd/src/editor/slash.js), whose keys are the ids of commands.js SLASH_ITEMS;
+     * - slash: the "/" menu and its entries (amd/src/editor/slash.js), whose keys are the ids of commands.js SLASH_ITEMS,
+     *   each with its one-line description under `<id>Desc`;
      * - selection and link: the toolbar over selected text and its link popover (amd/src/editor/bubble.js);
      * - prompt: the video popover;
      * - block: the block handles and the grip's menu (amd/src/editor/handles.js);
@@ -59,11 +60,12 @@ class editor_strings {
      * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
      *   the value the mark stores and its name;
      * - textColours: the text colours the editor offers, exactly document::TEXT_COLOURS, each with its name (the
-     *   palette name the mark stores) and its label.
+     *   palette name the mark stores) and its label;
+     * - callouttones: the callout tones the editor offers, exactly document::CALLOUT_TONES, each with its name and label.
      *
      * @param \context $context The activity's module context, whose filters and capabilities the `math` section reads.
-     * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'], textColours one of
-     *     ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false.
+     * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'], textColours and
+     *     callouttones lists of ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false.
      */
     public static function tool_config(\context $context): array {
         $highlights = [];
@@ -73,6 +75,10 @@ class editor_strings {
         $textcolours = [];
         foreach (document::TEXT_COLOURS as $name) {
             $textcolours[] = ['name' => $name, 'label' => self::colour_name($name)];
+        }
+        $callouttones = [];
+        foreach (document::CALLOUT_TONES as $name) {
+            $callouttones[] = ['name' => $name, 'label' => self::tone_name($name)];
         }
         return [
             'label' => self::str('content'),
@@ -101,6 +107,26 @@ class editor_strings {
                 'callout' => self::str('ed_toolwarning'),
                 'emoji' => self::str('ed_toolemoji'),
                 'markdown' => self::str('ed_markdownimport'),
+                'paragraphDesc' => self::str('ed_slashdesc_paragraph'),
+                'heading2Desc' => self::str('ed_slashdesc_heading2'),
+                'heading3Desc' => self::str('ed_slashdesc_heading3'),
+                'heading4Desc' => self::str('ed_slashdesc_heading4'),
+                'bulletListDesc' => self::str('ed_slashdesc_bulletlist'),
+                'orderedListDesc' => self::str('ed_slashdesc_orderedlist'),
+                'quoteDesc' => self::str('ed_slashdesc_quote'),
+                'dividerDesc' => self::str('ed_slashdesc_divider'),
+                'tocDesc' => self::str('ed_slashdesc_toc'),
+                'tableDesc' => self::str('ed_slashdesc_table'),
+                'imageDesc' => self::str('ed_slashdesc_image'),
+                'moodleImageDesc' => self::str('ed_slashdesc_moodleimage'),
+                'embedDesc' => self::str('ed_slashdesc_embed'),
+                'mathDesc' => self::str('ed_slashdesc_math'),
+                'accordionDesc' => self::str('ed_slashdesc_accordion'),
+                'revealDesc' => self::str('ed_slashdesc_reveal'),
+                'flipcardDesc' => self::str('ed_slashdesc_flipcard'),
+                'calloutDesc' => self::str('ed_slashdesc_callout'),
+                'emojiDesc' => self::str('ed_slashdesc_emoji'),
+                'markdownDesc' => self::str('ed_slashdesc_markdown'),
             ],
             'selection' => [
                 'label' => self::str('ed_formatting'),
@@ -184,6 +210,9 @@ class editor_strings {
                 'callout' => self::str('ed_toolwarning'),
                 'calloutTitle' => self::str('ed_warningtitle'),
                 'calloutBody' => self::str('ed_warningmessage'),
+                'calloutTone' => self::str('ed_callouttone'),
+                'calloutEmoji' => self::str('ed_calloutemoji'),
+                'calloutEmojiNone' => self::str('ed_calloutemojinone'),
                 'accordion' => self::str('ed_toolaccordion'),
                 'exclusive' => self::str('ed_accordionexclusive'),
                 'addPanel' => self::str('ed_accordionaddpanel'),
@@ -247,6 +276,7 @@ class editor_strings {
             'math' => self::math($context),
             'highlights' => $highlights,
             'textColours' => $textcolours,
+            'callouttones' => $callouttones,
         ];
     }
 
@@ -289,6 +319,23 @@ class editor_strings {
             'blue' => self::str('ed_highlightblue'),
             'red' => self::str('ed_highlightred'),
             'grey' => self::str('ed_highlightgrey'),
+            default => $name,
+        };
+    }
+
+    /**
+     * The name of a callout tone; a literal string id per tone, since ids are never built.
+     *
+     * @param string $name A member of document::CALLOUT_TONES.
+     * @return string
+     */
+    public static function tone_name(string $name): string {
+        return match ($name) {
+            'info' => self::str('ed_callouttoneinfo'),
+            'success' => self::str('ed_callouttonesuccess'),
+            'warning' => self::str('ed_callouttonewarning'),
+            'danger' => self::str('ed_callouttonedanger'),
+            'neutral' => self::str('ed_callouttoneneutral'),
             default => $name,
         };
     }

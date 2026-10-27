@@ -421,7 +421,7 @@ final class fbform_test extends \advanced_testcase {
         $config = $attribute('toolconfig');
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours'],
+                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones'],
             array_keys($config)
         );
         // The formula flags are the activity's: its filters, and its filter settings for a user who may change them.

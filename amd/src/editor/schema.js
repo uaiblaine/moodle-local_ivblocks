@@ -151,7 +151,7 @@ const IvDoc = Node.create({
  * - ivTitle: a container's title, text without marks (an accordion panel's title, a reveal's prompt, a
  *   callout's title, a flip card's front);
  * - ivBody: a container's blocks;
- * - callout, accordion (exclusive) of accordionPanel (open), reveal (label), flipcard (with an optional
+ * - callout (tone, emoji), accordion (exclusive) of accordionPanel (open), reveal (label), flipcard (with an optional
  *   front image): the containers;
  * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render;
  * - tableOfContents: an atom with no attributes and no content, at the document's top level, at most one (the
@@ -169,6 +169,10 @@ const ownNodes = () => [
     Node.create({name: 'ivTitle', content: 'text*', marks: '', defining: true, ...marked('data-iv-title')}),
     Node.create({name: 'ivBody', content: 'block+', defining: true, ...marked('data-iv-body')}),
     Node.create({name: 'callout', group: 'container', content: 'ivTitle ivBody', isolating: true,
+        addAttributes: () => ({
+            tone: dataAttribute('tone', 'warning', (value) => value || 'warning'),
+            emoji: dataAttribute('emoji', '', text),
+        }),
         ...marked('data-iv-callout')}),
     Node.create({name: 'accordion', group: 'container', content: 'accordionPanel+', isolating: true,
         addAttributes: () => ({exclusive: dataAttribute('exclusive', false, flag)}),
