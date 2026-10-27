@@ -58,7 +58,7 @@ export const SLASH_ITEMS = [
     {id: 'audio', icon: 'audio', keys: 'audio sound music podcast mp3', kind: 'media'},
     {id: 'video', icon: 'video', keys: 'video movie clip mp4 upload', kind: 'media'},
     {id: 'moodleImage', icon: 'moodleImage', keys: 'image picture moodle files repository', kind: 'image'},
-    {id: 'embed', icon: 'embed', keys: 'video youtube vimeo embed', kind: 'embed'},
+    {id: 'embed', icon: 'embed', keys: 'video youtube vimeo embed slides docs h5p geogebra', kind: 'embed'},
     {id: 'math', icon: 'math', keys: 'math formula equation tex latex', kind: 'math'},
     {id: 'accordion', icon: 'accordion', keys: 'accordion collapse panel toggle', kind: 'container'},
     {id: 'reveal', icon: 'reveal', keys: 'reveal answer hidden toggle', kind: 'container'},

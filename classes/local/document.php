@@ -1750,8 +1750,13 @@ class document {
                 ]);
             case 'embed':
                 $caption = $attrs['caption'];
+                $frame = embed::frame($attrs['service']);
                 return self::context('isembed', [
                     'src' => embed::player_url($attrs['service'], $attrs['id']),
+                    'embedservice' => $attrs['service'],
+                    'sandbox' => $frame['sandbox'],
+                    'allow' => $frame['allow'],
+                    'fullscreen' => $frame['fullscreen'],
                     'title' => $caption !== '' ? $caption : embed::service_name($attrs['service']),
                     'caption' => $caption,
                     'hascaption' => $caption !== '',

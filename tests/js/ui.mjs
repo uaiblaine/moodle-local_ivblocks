@@ -90,7 +90,7 @@ const strings = {
         alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
     link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
         cancel: 'Cancel'},
-    prompt: {embed: 'Video link', embedInvalid: 'Not a video', ok: 'OK', cancel: 'Cancel'},
+    prompt: {embed: 'Link to embed', embedHelp: 'Paste a link from a service', embedInvalid: 'Not a supported link', ok: 'OK', cancel: 'Cancel'},
     block: {label: 'Block actions', insert: 'Insert below', grip: 'Drag', turnInto: 'Turn into', duplicate: 'Duplicate',
         moveUp: 'Move up', moveDown: 'Move down', delete: 'Delete'},
     table: {label: 'Table', addRowAbove: 'Row above', addRowBelow: 'Row below', addColumnLeft: 'Column left',
@@ -1369,7 +1369,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
         .includes('image,gallery,file,audio,video,moodleImage'));
     check('each has its icon, its kind and its pt_br label and description', entries.every((entry) => entry.kind === 'media'
         && load('local_ivblocks/editor/icons').icon(entry.icon).startsWith('<svg'))
-        && pt.file === 'Arquivo' && pt.audio === 'Áudio' && pt.video === 'Vídeo'
+        && pt.file === 'Arquivo' && pt.audio === 'Áudio' && pt.video === 'Arquivo de vídeo'
         && pt.fileDesc === 'Um documento para baixar' && pt.audioDesc === 'Um arquivo de áudio com player'
         && pt.videoDesc === 'Um vídeo com player e legendas');
     check('keywords find them', ids(commands.slashItems(strings.slash, 'pdf', top)) === 'file'
@@ -1414,6 +1414,91 @@ check('from a list item it lands after the list, at the top level', outline(edit
     await tick();
     window.HTMLInputElement.prototype.click = click;
     check('"/file" opens the file chooser filtered by the card\'s extensions', accepted === '.pdf,.docx', accepted);
+}
+
+// 13g. More embed services and "/embed <link>" (PLAN-v5, D8 and D9).
+{
+    const {idFromLink, videoFromLink, playerUrl, isVideoId, SERVICES} = load('local_ivblocks/editor/embed');
+    const fixture = JSON.parse(readFileSync(`${root}tests/fixtures/embed-links.json`, 'utf8'));
+    const wrong = [];
+    for (const c of fixture) {
+        const any = videoFromLink(c.url);
+        const same = c.id === null
+            ? idFromLink(c.service, c.url) === null && (any === null || any.service !== c.service)
+            : idFromLink(c.service, c.url) === c.id && any !== null && any.service === c.service && any.id === c.id;
+        if (!same) {
+            wrong.push(c.label);
+        }
+    }
+    check(`the editor reads the ${fixture.length} links of tests/fixtures/embed-links.json as the server does`, wrong.length === 0, wrong);
+    check('every service of the fixture is one the editor knows, and the other way round',
+        [...new Set(fixture.map((c) => c.service))].filter((name) => name !== 'instagram').sort().join() === [...SERVICES].sort().join());
+    check('the editor frames only ids of the service\'s shape, with the server\'s player URLs',
+        isVideoId('h5p', 'demo/12345') && !isVideoId('h5p', 'demo/12345\n') && !isVideoId('geogebra', 'ab')
+        && playerUrl('h5p', 'demo/12345') === 'https://demo.h5p.com/content/12345/embed'
+        && playerUrl('googledocs', 'A'.repeat(20)) === `https://docs.google.com/document/d/e/${'A'.repeat(20)}/pub?embedded=true`);
+    check('the embed entry is "Incorporar" in pt_br and keeps its id, and its keywords name the new services',
+        pt.embed === 'Incorporar' && pt.embedDesc === 'YouTube, Vimeo, Google Slides e Docs, H5P, GeoGebra'
+        && ids(commands.slashItems(strings.slash, 'geogebra', top)) === 'embed' && ids(commands.slashItems(strings.slash, 'h5p', top)) === 'embed');
+
+    const typeSlash = async(typed, content = doc(p(''))) => {
+        made = fresh(content);
+        ({editor} = made);
+        editor.commands.focus();
+        editor.commands.insertContent(typed);
+        await tick();
+        return editor;
+    };
+    const embeds = (ed) => ed.getJSON().content.filter((block) => block.type === 'embed').map((block) => block.attrs);
+    const options = () => [...holder.querySelectorAll('.local-ivblocks-ed-slash [role="option"]')].map((o) => o.textContent);
+
+    let ed = await typeSlash('/embed https://demo.h5p.com/content/12345/embed');
+    check('"/embed <link>" keeps the menu open on the embed entry alone', options().length === 1 && options()[0].startsWith('Video'), options());
+    key(ed, 'Enter');
+    await tick(20);
+    check('Enter inserts that embed at once, with no prompt and no leftover text', embeds(ed).length === 1
+        && embeds(ed)[0].service === 'h5p' && embeds(ed)[0].id === 'demo/12345' && holder.querySelector('[role="dialog"]') === null
+        && !ed.state.doc.textContent.includes('/embed'), outline(ed.getJSON()));
+    ed = await typeSlash('/embed   https://www.geogebra.org/m/mcqjbpqy');
+    key(ed, 'Enter');
+    await tick(20);
+    check('several spaces after the command are fine', embeds(ed).length === 1 && embeds(ed)[0].id === 'mcqjbpqy', embeds(ed));
+    ed = await typeSlash('/https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8/pub?start=false&loop=false');
+    key(ed, 'Enter');
+    await tick(20);
+    check('a link typed straight after the "/" inserts its embed', embeds(ed).length === 1 && embeds(ed)[0].service === 'googleslides'
+        && embeds(ed)[0].id === '2PACX-1vTxJhs1SMd4q3t78e-n8', embeds(ed));
+    ed = await typeSlash('See /embed https://vimeo.com/76979871', doc(p('')));
+    key(ed, 'Enter');
+    await tick(20);
+    check('the command works after a space in a sentence too, and keeps the words before it', embeds(ed).length === 1
+        && embeds(ed)[0].service === 'vimeo' && ed.state.doc.textContent.startsWith('See'), outline(ed.getJSON()));
+
+    ed = await typeSlash('a/embed https://vimeo.com/76979871');
+    check('a "/" glued to a word opens nothing', options().length === 0 && embeds(ed).length === 0, options());
+    ed = await typeSlash('/ some words after a slash');
+    check('a slash and a sentence do not keep the menu open', options().length === 0, options());
+    ed = await typeSlash('/table of nothing');
+    check('only the embed command takes spaces: "/table of nothing" closes the menu', options().length === 0, options());
+
+    ed = await typeSlash('/embed https://evil.example/video');
+    check('"/embed" with a link of no accepted service still offers the embed entry', options().length === 1, options());
+    key(ed, 'Enter');
+    await tick(20);
+    let box = holder.querySelector('[role="dialog"]');
+    check('and picking it opens the prompt, with its help text', embeds(ed).length === 0 && box
+        && box.textContent.includes('Paste a link from a service') && box.getAttribute('aria-label') === 'Link to embed', embeds(ed));
+    const input = box.querySelector('input');
+    input.value = 'https://evil.example/video';
+    input.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    check('the prompt refuses a link of no accepted service, names the reason and stays open',
+        holder.querySelector('[role="dialog"]') !== null && box.textContent.includes('Not a supported link')
+        && input.getAttribute('aria-invalid') === 'true' && embeds(ed).length === 0);
+    input.value = 'https://docs.google.com/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8/pub';
+    input.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    await tick(20);
+    check('a link of an accepted service is then inserted', embeds(ed).length === 1 && embeds(ed)[0].service === 'googledocs'
+        && holder.querySelector('[role="dialog"]') === null, embeds(ed));
 }
 
 // 14. Item 4 still opens whole.

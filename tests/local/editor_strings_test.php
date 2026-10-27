@@ -99,7 +99,7 @@ final class editor_strings_test extends \advanced_testcase {
             'turnInto',
         ], array_keys($config['selection']));
         $this->assertSame(['add', 'edit', 'url', 'remove', 'invalid', 'ok', 'cancel'], array_keys($config['link']));
-        $this->assertSame(['embed', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
+        $this->assertSame(['embed', 'embedHelp', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
         $this->assertSame(
             ['label', 'insert', 'grip', 'turnInto', 'duplicate', 'moveUp', 'moveDown', 'delete'],
             array_keys($config['block'])

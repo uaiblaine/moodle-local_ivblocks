@@ -32,6 +32,7 @@ import {
 } from 'local_ivblocks/editor/commands';
 import {icon} from 'local_ivblocks/editor/icons';
 import {newGallery} from 'local_ivblocks/editor/gallery';
+import {embedFromQuery} from 'local_ivblocks/editor/embed';
 
 /** @type {number} A counter for the list's id, unique in the page. */
 let serial = 0;
@@ -88,6 +89,11 @@ export const runItem = (editor, item, actions) => {
             }).catch(() => null);
             break;
         case 'embed':
+            // "/embed <link>" and a link typed after the "/" name the embed already: no prompt.
+            if (item.direct) {
+                insertBlock(editor, {type: 'embed', attrs: {...item.direct, caption: ''}});
+                break;
+            }
             actions.askVideo().then((video) => {
                 if (video) {
                     insertBlock(editor, {type: 'embed', attrs: {...video, caption: ''}});
@@ -253,6 +259,46 @@ const renderer = (strings, refuse) => {
 };
 
 /**
+ * Where a "/query" ends at the caret (Suggestion's findSuggestionMatch).
+ *
+ * Suggestion's own rule ends a query at the first space or slash, which is right for a block's name and wrong for
+ * a link. Two more shapes keep a space or slashes in the query, and only these: "/embed" followed by spaces and a
+ * link ("/embed https://..."), and a link typed right after the "/" ("/https://..."). The "/" must start the line or
+ * follow a space, as it always had to. The text is read from the whole block, so a link mark on a pasted address
+ * does not cut it in two, and an inline node (a line break, a formula) counts as a line start, as before.
+ *
+ * @param {Object} props The match context.
+ * @param {Object} props.$position The caret's resolved position.
+ * @returns {Object|null} {range: {from, to}, query, text}, or null when the caret is not in a "/query".
+ */
+export const findSlashMatch = ({$position}) => {
+    const text = $position.parent.textBetween(0, $position.parentOffset, undefined, '\n');
+    const found = text.match(/(?:^|[ \n])(\/(?:embed +\S*|https?:\/\/\S*|[^\s/]*))$/i);
+    if (!found) {
+        return null;
+    }
+    const to = $position.pos;
+    return {range: {from: to - found[1].length, to}, query: found[1].slice(1), text: found[1]};
+};
+
+/**
+ * The entries a "/query" offers: the block entries it filters, or only the embed when the query names a link.
+ *
+ * @param {Object} strings The tool config's `slash` section.
+ * @param {string} query What follows the "/".
+ * @param {Object} place Where the caret is (commands.js placeOf()).
+ * @returns {Object[]} The entries; the embed's carries `direct`, {service, id}, when the link is one of an accepted service.
+ */
+export const queryItems = (strings, query, place) => {
+    const direct = embedFromQuery(query);
+    if (direct) {
+        return slashItems(strings, 'embed', place).filter((item) => item.kind === 'embed').map((item) => ({...item, direct}));
+    }
+    // "/embed" and something that is not an accepted link: the embed entry stays, and picking it opens the prompt.
+    return slashItems(strings, /^embed\s/i.test(query) ? 'embed' : query, place);
+};
+
+/**
  * The "/" menu as an extension.
  *
  * It does not open in a title, which holds plain text. A container is offered only where it can land next to the
@@ -270,13 +316,14 @@ export const slashMenu = (options) => Extension.create({
             'char': '/',
             pluginKey: new PluginKey('ivSlashMenu'),
             container: options.host,
+            findSuggestionMatch: findSlashMatch,
             allow: ({state, range}) => !placeOf(state.doc.resolve(range.from)).inTitle,
             items: ({editor, query}) => {
                 // The "/query" ends at the caret; the entry's insert runs once it is deleted.
                 const to = editor.state.selection.from;
                 const from = to - query.length - 1;
                 const range = from >= 0 && editor.state.doc.textBetween(from, to).startsWith('/') ? {from, to} : null;
-                return slashItems(options.strings, query, placeOf(editor.state.selection.$from))
+                return queryItems(options.strings, query, placeOf(editor.state.selection.$from))
                     .map((item) => ({...item, refused: slashRefusal(editor, item, range)}));
             },
             command: ({editor, range, props}) => {

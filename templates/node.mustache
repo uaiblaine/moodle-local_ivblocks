@@ -21,7 +21,8 @@
     partial calls itself for list items, quotes, table cells and the bodies of callouts, panels, reveals
     and flip cards. html is inline markup already passed through clean_inline() by
     \local_ivblocks\local\document and is printed raw; every other value is escaped here. An embed's src
-    is built on the server from an allow-listed service and id.
+    is built on the server from an allow-listed service and id, and so are its sandbox, allow and full-screen flag
+    (embed::frame()), per service.
 
     Every node context carries every is* flag, false but its own, because Mustache looks a missing key up
     in the enclosing node: a paragraph inside a quote would find the quote's flag and render it again.
@@ -101,10 +102,9 @@
 {{/isimage}}
 {{#isembed}}
     <figure class="local-ivblocks-embed">
-        <div class="local-ivblocks-embed-frame">
-            <iframe src="{{src}}" title="{{title}}" loading="lazy" allowfullscreen
-                sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-                allow="fullscreen; picture-in-picture; encrypted-media"
+        <div class="local-ivblocks-embed-frame local-ivblocks-embed-{{embedservice}}">
+            <iframe src="{{src}}" title="{{title}}" loading="lazy"{{#fullscreen}} allowfullscreen{{/fullscreen}}
+                sandbox="{{sandbox}}"{{#allow}} allow="{{allow}}"{{/allow}}
                 referrerpolicy="strict-origin-when-cross-origin"></iframe>
         </div>
         {{#hascaption}}<figcaption class="text-muted small mt-1">{{caption}}</figcaption>{{/hascaption}}

@@ -313,7 +313,8 @@ export const floatAt = (element, reference, placement = 'bottom-start', boundary
  * @param {HTMLElement} host Where it goes: the editor's holder.
  * @param {Object} reference What it sits under (see floatAt()).
  * @param {Object} options {title: the popover's name, label: the field's, value, ok, cancel, remove: the
- *     third button's text, or empty for none; validate: (value) => an error text, or null when it is fine}.
+ *     third button's text, or empty for none;
+ *     help: a line of help under the field, or empty for none; validate: (value) => an error text, or null when it is fine}.
  * @returns {Promise<Object|null>} {value} when applied, {remove: true} on Remove, null when closed.
  */
 export const popover = (host, reference, options) => new Promise((resolve) => {
@@ -330,6 +331,14 @@ export const popover = (host, reference, options) => new Promise((resolve) => {
         input.removeAttribute('aria-invalid');
     });
     input.setAttribute('aria-describedby', error.id);
+    let help = null;
+    if (options.help) {
+        help = document.createElement('div');
+        help.className = 'local-ivblocks-ed-help';
+        help.id = `local-ivblocks-ed-help-${serial}`;
+        help.textContent = options.help;
+        input.setAttribute('aria-describedby', `${help.id} ${error.id}`);
+    }
     let stop = () => null;
     let settled = false;
     const settle = (result) => {
@@ -375,7 +384,7 @@ export const popover = (host, reference, options) => new Promise((resolve) => {
         row.append(button(options.remove, () => settle({remove: true}), 'btn btn-sm btn-outline-danger'));
     }
     row.append(button(options.cancel, () => settle(null), 'btn btn-sm btn-secondary'));
-    box.append(labelled(options.label, input), error, row);
+    box.append(labelled(options.label, input), ...(help ? [help] : []), error, row);
     host.append(box);
     stop = floatAt(box, reference);
     input.focus();

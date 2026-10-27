@@ -175,6 +175,7 @@ class editor_strings {
             ],
             'prompt' => [
                 'embed' => self::str('ed_embedurl'),
+                'embedHelp' => self::str('ed_embedhelp'),
                 'embedInvalid' => self::str('ed_embedinvalid'),
                 'ok' => get_string('ok'),
                 'cancel' => get_string('cancel'),

@@ -317,7 +317,7 @@ export const mount = (holder, options) => {
     const chooseImages = () => chooseFiles(imageTypes).then((files) => uploadImages(files, caps.gallery));
 
     /**
-     * Ask for a video's link in a popover at the caret.
+     * Ask for an embed's link in a popover at the caret.
      *
      * @returns {Promise<Object|null>} {service, id}, or null when the author cancels.
      */
@@ -329,6 +329,7 @@ export const mount = (holder, options) => {
             label: p.embed,
             ok: p.ok,
             cancel: p.cancel,
+            help: p.embedHelp,
             validate: (value) => (videoFromLink(value) ? null : p.embedInvalid),
         }).then((result) => (result ? videoFromLink(result.value) : null));
     };

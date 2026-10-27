@@ -651,6 +651,55 @@ final class document_test extends \advanced_testcase {
         $this->assertNull($embed(['service' => 'youtube', 'id' => "dQw4w9WgXcQ\n"]));
         $this->assertNull($embed(['service' => 'vimeo', 'id' => '7697987a']));
         $this->assertNull($embed(['service' => 'facebook', 'id' => '76979871']));
+        $pub = '2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl';
+        $this->assertSame($pub, $embed(['service' => 'googleslides', 'id' => $pub, 'src' => 'https://evil.example/'])['id']);
+        $this->assertSame($pub, $embed(['service' => 'googledocs', 'id' => $pub])['id']);
+        $this->assertSame('demo/12345', $embed(['service' => 'h5p', 'id' => 'demo/12345'])['id']);
+        $this->assertSame('mcqjbpqy', $embed(['service' => 'geogebra', 'id' => 'mcqjbpqy'])['id']);
+        // An id of another service's shape, a pasted link in place of the id, and a newline are all dropped.
+        $link = 'https://docs.google.com/presentation/d/e/' . $pub . '/pub';
+        $this->assertNull($embed(['service' => 'googleslides', 'id' => $link]));
+        $this->assertNull($embed(['service' => 'googleslides', 'id' => $pub . "\n"]));
+        $this->assertNull($embed(['service' => 'googledocs', 'id' => 'short']));
+        $this->assertNull($embed(['service' => 'h5p', 'id' => '12345']));
+        $this->assertNull($embed(['service' => 'h5p', 'id' => 'evil.org/12345']));
+        $this->assertNull($embed(['service' => 'h5p', 'id' => "demo/12345\n"]));
+        $this->assertNull($embed(['service' => 'geogebra', 'id' => 'mcq/../x']));
+        $this->assertNull($embed(['service' => 'youtube', 'id' => 'demo/12345']));
+    }
+
+    /**
+     * Each service renders its own player URL, title, frame class, sandbox and allow list, from the id alone.
+     */
+    public function test_render_embed_services(): void {
+        $pub = '2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl';
+        $cases = [
+            ['googleslides', $pub, 'https://docs.google.com/presentation/d/e/' . $pub . '/embed?start=false&amp;loop=false',
+                'Google Slides', 'allow-scripts allow-same-origin allow-popups', 'fullscreen', true],
+            ['googledocs', $pub, 'https://docs.google.com/document/d/e/' . $pub . '/pub?embedded=true',
+                'Google Docs', 'allow-scripts allow-same-origin allow-popups', null, false],
+            ['h5p', 'demo/12345', 'https://demo.h5p.com/content/12345/embed', 'H5P', 'allow-scripts allow-same-origin',
+                'fullscreen', true],
+            ['geogebra', 'mcqjbpqy', 'https://www.geogebra.org/material/iframe/id/mcqjbpqy', 'GeoGebra',
+                'allow-scripts allow-same-origin allow-popups', 'fullscreen', true],
+        ];
+        foreach ($cases as [$service, $id, $src, $title, $sandbox, $allow, $fullscreen]) {
+            $html = $this->render(self::doc(['type' => 'embed', 'attrs' => ['service' => $service, 'id' => $id]]));
+            $this->assertStringContainsString('class="local-ivblocks-embed-frame local-ivblocks-embed-' . $service . '"', $html);
+            $this->assertStringContainsString('src="' . $src . '" title="' . $title . '"', $html, $service);
+            $this->assertStringContainsString('sandbox="' . $sandbox . '"', $html, $service);
+            $this->assertStringNotContainsString('top-navigation', $html, $service);
+            if ($allow === null) {
+                $this->assertStringNotContainsString(' allow="', $html, $service);
+            } else {
+                $this->assertStringContainsString(' allow="' . $allow . '"', $html, $service);
+            }
+            if ($fullscreen) {
+                $this->assertStringContainsString(' allowfullscreen', $html, $service);
+            } else {
+                $this->assertStringNotContainsString('allowfullscreen', $html, $service);
+            }
+        }
     }
 
     /**
