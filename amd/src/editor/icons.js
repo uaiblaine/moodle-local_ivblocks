@@ -37,6 +37,11 @@ const PATHS = {
     math: '<path d="M11 5H4l4 7-4 7h7"/><path d="M14 10l6 6M20 10l-6 6"/>',
     table: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
+    gallery: '<rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/>'
+        + '<rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14l3 3 3-3"/>',
+    audio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/>',
     moodleImage: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
         + '<path d="M8 16l3-3 2 2 3-3"/>',
     embed: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',
@@ -45,6 +50,7 @@ const PATHS = {
     reveal: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     flipcard: '<rect x="7" y="3" width="13" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/>',
     callout: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+    button: '<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M8 12h8"/>',
     bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
     italic: '<path d="M10 5h8M6 19h8M14 5l-4 14"/>',
     underline: '<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>',
@@ -69,6 +75,8 @@ const PATHS = {
     redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
     wide: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
     replace: '<path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4"/>',
+    moveLeft: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    moveRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     rowAbove: '<rect x="3" y="12" width="18" height="8" rx="1"/><path d="M12 3v6M9 6h6"/>',
     rowBelow: '<rect x="3" y="4" width="18" height="8" rx="1"/><path d="M12 15v6M9 18h6"/>',
@@ -80,6 +88,7 @@ const PATHS = {
         + 'fill="currentColor" fill-opacity="0.3"/>',
     merge: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2"/>',
     split: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M5 12h4M15 12h4"/>',
+    animate: '<circle cx="15" cy="12" r="5"/><path d="M2 9h5M3 12h4M2 15h5"/>',
 };
 
 /**

@@ -6,6 +6,9 @@
       "content": "inline*",
       "group": "block",
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "textAlign": {
           "default": null
         }
@@ -15,12 +18,20 @@
       "content": "block+",
       "group": "block",
       "defining": true,
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "bulletList": {
       "content": "listItem+",
       "group": "block list",
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "hardBreak": {
       "group": "inline",
@@ -32,6 +43,9 @@
       "group": "block",
       "defining": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "level": {
           "default": 2
         },
@@ -42,7 +56,11 @@
     },
     "horizontalRule": {
       "group": "block",
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "listItem": {
       "content": "paragraph block*",
@@ -53,6 +71,9 @@
       "content": "listItem+",
       "group": "block list",
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "start": {
           "default": 1
         },
@@ -70,6 +91,9 @@
       "inline": false,
       "attrs": {
         "alt": {
+          "default": null
+        },
+        "animate": {
           "default": null
         },
         "caption": {
@@ -97,7 +121,11 @@
       "group": "block",
       "isolating": true,
       "tableRole": "table",
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "tableCell": {
       "content": "block+",
@@ -161,13 +189,26 @@
       "content": "ivTitle ivBody",
       "group": "container",
       "isolating": true,
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        },
+        "emoji": {
+          "default": ""
+        },
+        "tone": {
+          "default": "warning"
+        }
+      }
     },
     "accordion": {
       "content": "accordionPanel+",
       "group": "container",
       "isolating": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "exclusive": {
           "default": false
         }
@@ -187,6 +228,9 @@
       "group": "container",
       "isolating": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "label": {
           "default": ""
         }
@@ -196,12 +240,19 @@
       "content": "ivTitle image? ivBody",
       "group": "container",
       "isolating": true,
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "embed": {
       "group": "block",
       "atom": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "caption": {
           "default": ""
         },
@@ -216,7 +267,107 @@
     "tableOfContents": {
       "group": "toc",
       "atom": true,
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
+    },
+    "button": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "align": {
+          "default": "left"
+        },
+        "animate": {
+          "default": null
+        },
+        "text": {
+          "default": ""
+        },
+        "url": {
+          "default": ""
+        }
+      }
+    },
+    "gallery": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "animate": {
+          "default": null
+        },
+        "caption": {
+          "default": ""
+        },
+        "images": {
+          "default": []
+        }
+      }
+    },
+    "file": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "animate": {
+          "default": null
+        },
+        "caption": {
+          "default": ""
+        },
+        "name": {
+          "default": ""
+        },
+        "size": {
+          "default": null
+        },
+        "src": {
+          "default": ""
+        },
+        "title": {
+          "default": ""
+        }
+      }
+    },
+    "audio": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "animate": {
+          "default": null
+        },
+        "src": {
+          "default": ""
+        },
+        "title": {
+          "default": ""
+        }
+      }
+    },
+    "video": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "animate": {
+          "default": null
+        },
+        "caption": {
+          "default": ""
+        },
+        "loop": {
+          "default": false
+        },
+        "poster": {
+          "default": ""
+        },
+        "src": {
+          "default": ""
+        },
+        "tracks": {
+          "default": []
+        }
+      }
     },
     "inlineMath": {
       "group": "inline",
@@ -233,6 +384,9 @@
       "group": "block",
       "atom": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "latex": {
           "default": ""
         }

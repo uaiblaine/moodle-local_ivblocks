@@ -21,7 +21,8 @@
     partial calls itself for list items, quotes, table cells and the bodies of callouts, panels, reveals
     and flip cards. html is inline markup already passed through clean_inline() by
     \local_ivblocks\local\document and is printed raw; every other value is escaped here. An embed's src
-    is built on the server from an allow-listed service and id.
+    is built on the server from an allow-listed service and id, and so are its sandbox, allow and full-screen flag
+    (embed::frame()), per service.
 
     Every node context carries every is* flag, false but its own, because Mustache looks a missing key up
     in the enclosing node: a paragraph inside a quote would find the quote's flag and render it again.
@@ -30,7 +31,12 @@
     accordion's name itself (false when it is not exclusive); the examples use non-exclusive accordions
     because the validator the template lint runs predates `name` on <details>. A flip card is a
     <details> too: its front (the text and an optional image) is the <summary>, and its back, a sequence
-    of blocks, is the body, so it turns with no script and reads front then back with CSS off.
+    of blocks, is the body, so it turns with no script and reads front then back with CSS off. Each card carries its
+    entrance animation's classes (`animclasses`, from the server's list, or false), drawn on the card itself so the run
+    stays one grid.
+
+    A callout carries its box's classes (`calloutclasses`, from the server's tone map, never from the stored tone) and,
+    when it has one, an `emoji` drawn before the title and hidden from assistive technology: the title carries the meaning.
 
     A heading carries an `anchor` (false unless the document has a table of contents), written as its id. The
     table of contents is a nav of nested links, its entries drawn by local_ivblocks/toc_list; it has no
@@ -40,12 +46,32 @@
     format_text() runs over the document, and `nolink` keeps the glossary's and the activity names' links out of it.
     With the filter off the learner reads the TeX between its delimiters.
 
+    A button card (isbutton) is a link drawn as the theme's primary button, for a destination the server has purified
+    (document::button()); it carries no target, as a link in text has none. Its alignment is a class of its own.
+
+    A gallery (isgallery) is a figure of rows, computed by the server (document::gallery_rows()), each image a link to
+    the image itself with no target and no script. Every image context carries every key read here (url, alt, label,
+    width, height, caption, hascaption), because a missing one would be looked up in the gallery's context. `label` names
+    the link when the image has no alternative text (false otherwise), and `width` and `height` are the stored intrinsic
+    size or false: the browser reserves the proportions from them, so no style attribute is built from stored data.
+
+    A file card (isfile) is one download link to a file of the item's area: core's icon for its extension (`fileicon`, a
+    pix key the server picks, decorative), its title or name (`filelabel`), its caption and core's display of its size
+    (`filesize`, false when none is stored).
+
+    An audio (isaudio) and a video (isvideo) are plain `audio` and `video` elements with the file's pluginfile URL; the
+    page's media filter turns them into Moodle's player when format_text() runs. A video carries its `mimetype` (false
+    when core knows none), an optional `posterurl`, `loop` and its WebVTT `tracks`, each with every key read here
+    (trackurl, tracklang, tracklabel) under names of its own, because a missing one would be looked up in the video's
+    context.
+
     Example context (json):
     {
         "isparagraph": true, "isheading": false, "isbulletlist": false, "isorderedlist": false,
         "isblockquote": false, "ishorizontalrule": false, "isimage": false, "isembed": false,
         "istable": false, "iscallout": false, "isaccordion": false, "isreveal": false, "isflipcards": false,
-        "istoc": false, "ismath": false,
+        "istoc": false, "ismath": false, "isbutton": false, "isgallery": false, "isfile": false, "isaudio": false,
+        "isvideo": false,
         "html": "Some <strong>bold</strong> text.", "align": "center"
     }
 }}
@@ -78,10 +104,9 @@
 {{/isimage}}
 {{#isembed}}
     <figure class="local-ivblocks-embed">
-        <div class="local-ivblocks-embed-frame">
-            <iframe src="{{src}}" title="{{title}}" loading="lazy" allowfullscreen
-                sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-                allow="fullscreen; picture-in-picture; encrypted-media"
+        <div class="local-ivblocks-embed-frame local-ivblocks-embed-{{embedservice}}">
+            <iframe src="{{src}}" title="{{title}}" loading="lazy"{{#fullscreen}} allowfullscreen{{/fullscreen}}
+                sandbox="{{sandbox}}"{{#allow}} allow="{{allow}}"{{/allow}}
                 referrerpolicy="strict-origin-when-cross-origin"></iframe>
         </div>
         {{#hascaption}}<figcaption class="text-muted small mt-1">{{caption}}</figcaption>{{/hascaption}}
@@ -105,8 +130,13 @@
     </div>
 {{/istable}}
 {{#iscallout}}
-    <div class="local-ivblocks-warning alert alert-warning" role="note">
+    <div class="{{calloutclasses}}" role="note">
+        {{#hasemoji}}
+        <div class="local-ivblocks-callout-head"><span class="local-ivblocks-callout-emoji" aria-hidden="true">{{emoji}}</span>{{#hastitle}}<p class="local-ivblocks-warning-title mb-1">{{title}}</p>{{/hastitle}}</div>
+        {{/hasemoji}}
+        {{^hasemoji}}
         {{#hastitle}}<p class="local-ivblocks-warning-title mb-1">{{title}}</p>{{/hastitle}}
+        {{/hasemoji}}
         <div class="local-ivblocks-warning-body">{{#children}}{{> local_ivblocks/node }}{{/children}}</div>
     </div>
 {{/iscallout}}
@@ -132,7 +162,7 @@
 {{#isflipcards}}
     <div class="local-ivblocks-flipcards">
         {{#cards}}
-            <details class="local-ivblocks-flipcard">
+            <details class="local-ivblocks-flipcard{{#animclasses}} {{animclasses}}{{/animclasses}}">
                 <summary class="local-ivblocks-flipcard-front">{{!
                 }}<span class="local-ivblocks-sr">{{#str}}ed_flipcardfront, local_ivblocks{{/str}}: </span>{{!
                 }}{{#image}}<img src="{{url}}" alt="{{alt}}" class="local-ivblocks-flipcard-image">{{/image}}{{!
@@ -146,6 +176,51 @@
         {{/cards}}
     </div>
 {{/isflipcards}}
+{{#isbutton}}
+    <p class="local-ivblocks-button local-ivblocks-align-{{align}}"><a class="btn btn-primary" href="{{url}}" rel="noopener">{{text}}</a></p>
+{{/isbutton}}
+{{#isgallery}}
+    <figure class="local-ivblocks-gallery">
+        {{#rows}}
+            <div class="local-ivblocks-gallery-row">
+                {{#images}}
+                    <figure class="local-ivblocks-gallery-cell">{{!
+                        }}<a href="{{url}}" class="local-ivblocks-gallery-item"{{#label}} aria-label="{{label}}"{{/label}}>{{!
+                        }}<img src="{{url}}" alt="{{alt}}"{{#width}} width="{{width}}"{{/width}}{{#height}} height="{{height}}"{{/height}} loading="lazy">{{!
+                        }}</a>{{!
+                        }}{{#hascaption}}<figcaption class="local-ivblocks-gallery-imagecaption text-muted small">{{caption}}</figcaption>{{/hascaption}}{{!
+                    }}</figure>
+                {{/images}}
+            </div>
+        {{/rows}}
+        {{#hasgallerycaption}}<figcaption class="local-ivblocks-gallery-caption text-muted small mt-1">{{gallerycaption}}</figcaption>{{/hasgallerycaption}}
+    </figure>
+{{/isgallery}}
+{{#isfile}}
+    <a class="local-ivblocks-file" href="{{url}}" download>{{!
+        }}{{#pix}}{{fileicon}}, core{{/pix}}{{!
+        }}<span class="local-ivblocks-file-text">{{!
+            }}<span class="local-ivblocks-file-title">{{filelabel}}</span>{{!
+            }}{{#hasfilecaption}}<span class="local-ivblocks-file-caption text-muted small">{{filecaption}}</span>{{/hasfilecaption}}{{!
+        }}</span>{{!
+        }}{{#filesize}}<span class="local-ivblocks-file-size text-muted small">{{filesize}}</span>{{/filesize}}{{!
+    }}</a>
+{{/isfile}}
+{{#isaudio}}
+    <figure class="local-ivblocks-audio">{{!
+        }}<audio controls preload="metadata" src="{{url}}"></audio>{{!
+        }}{{#hasaudiotitle}}<figcaption class="text-muted small mt-1">{{audiotitle}}</figcaption>{{/hasaudiotitle}}{{!
+    }}</figure>
+{{/isaudio}}
+{{#isvideo}}
+    <figure class="local-ivblocks-video">{{!
+        }}<video controls preload="metadata"{{#posterurl}} poster="{{posterurl}}"{{/posterurl}}{{#loop}} loop{{/loop}}>{{!
+            }}<source src="{{url}}"{{#mimetype}} type="{{mimetype}}"{{/mimetype}}>{{!
+            }}{{#tracks}}<track kind="subtitles" src="{{trackurl}}" srclang="{{tracklang}}" label="{{tracklabel}}">{{/tracks}}{{!
+        }}</video>{{!
+        }}{{#hasvideocaption}}<figcaption class="text-muted small mt-1">{{videocaption}}</figcaption>{{/hasvideocaption}}{{!
+    }}</figure>
+{{/isvideo}}
 {{#istoc}}
     <nav class="local-ivblocks-toc" aria-labelledby="{{tocid}}">
         <p class="local-ivblocks-toc-title" id="{{tocid}}">{{toctitle}}</p>

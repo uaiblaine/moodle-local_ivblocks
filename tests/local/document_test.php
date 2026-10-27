@@ -221,19 +221,22 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * Assert that every node and mark of a tree carries only the attributes the allow-list names.
+     * Assert that every node and mark of a tree carries only the attributes the allow-list names; the global ones
+     * (document::GLOBAL_ATTRS) on the document's own blocks only.
      *
      * @param array $node A normalised node.
+     * @param bool $top Whether it is one of the document's own blocks.
      * @return void
      */
-    private function assert_allowed_attributes(array $node): void {
+    private function assert_allowed_attributes(array $node, bool $top = false): void {
         $this->assertArrayHasKey($node['type'], document::NODE_ATTRS);
-        $this->assertSame([], array_diff(array_keys($node['attrs'] ?? []), document::NODE_ATTRS[$node['type']]), $node['type']);
+        $allowed = array_merge(document::NODE_ATTRS[$node['type']], $top ? document::GLOBAL_ATTRS : []);
+        $this->assertSame([], array_diff(array_keys($node['attrs'] ?? []), $allowed), $node['type']);
         foreach ($node['marks'] ?? [] as $mark) {
             $this->assertSame([], array_diff(array_keys($mark['attrs'] ?? []), document::MARK_ATTRS[$mark['type']]), $mark['type']);
         }
         foreach ($node['content'] ?? [] as $child) {
-            $this->assert_allowed_attributes($child);
+            $this->assert_allowed_attributes($child, $node['type'] === 'doc');
         }
     }
 
@@ -651,6 +654,55 @@ final class document_test extends \advanced_testcase {
         $this->assertNull($embed(['service' => 'youtube', 'id' => "dQw4w9WgXcQ\n"]));
         $this->assertNull($embed(['service' => 'vimeo', 'id' => '7697987a']));
         $this->assertNull($embed(['service' => 'facebook', 'id' => '76979871']));
+        $pub = '2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl';
+        $this->assertSame($pub, $embed(['service' => 'googleslides', 'id' => $pub, 'src' => 'https://evil.example/'])['id']);
+        $this->assertSame($pub, $embed(['service' => 'googledocs', 'id' => $pub])['id']);
+        $this->assertSame('demo/12345', $embed(['service' => 'h5p', 'id' => 'demo/12345'])['id']);
+        $this->assertSame('mcqjbpqy', $embed(['service' => 'geogebra', 'id' => 'mcqjbpqy'])['id']);
+        // An id of another service's shape, a pasted link in place of the id, and a newline are all dropped.
+        $link = 'https://docs.google.com/presentation/d/e/' . $pub . '/pub';
+        $this->assertNull($embed(['service' => 'googleslides', 'id' => $link]));
+        $this->assertNull($embed(['service' => 'googleslides', 'id' => $pub . "\n"]));
+        $this->assertNull($embed(['service' => 'googledocs', 'id' => 'short']));
+        $this->assertNull($embed(['service' => 'h5p', 'id' => '12345']));
+        $this->assertNull($embed(['service' => 'h5p', 'id' => 'evil.org/12345']));
+        $this->assertNull($embed(['service' => 'h5p', 'id' => "demo/12345\n"]));
+        $this->assertNull($embed(['service' => 'geogebra', 'id' => 'mcq/../x']));
+        $this->assertNull($embed(['service' => 'youtube', 'id' => 'demo/12345']));
+    }
+
+    /**
+     * Each service renders its own player URL, title, frame class, sandbox and allow list, from the id alone.
+     */
+    public function test_render_embed_services(): void {
+        $pub = '2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl';
+        $cases = [
+            ['googleslides', $pub, 'https://docs.google.com/presentation/d/e/' . $pub . '/embed?start=false&amp;loop=false',
+                'Google Slides', 'allow-scripts allow-same-origin allow-popups', 'fullscreen', true],
+            ['googledocs', $pub, 'https://docs.google.com/document/d/e/' . $pub . '/pub?embedded=true',
+                'Google Docs', 'allow-scripts allow-same-origin allow-popups', null, false],
+            ['h5p', 'demo/12345', 'https://demo.h5p.com/content/12345/embed', 'H5P', 'allow-scripts allow-same-origin',
+                'fullscreen', true],
+            ['geogebra', 'mcqjbpqy', 'https://www.geogebra.org/material/iframe/id/mcqjbpqy', 'GeoGebra',
+                'allow-scripts allow-same-origin allow-popups', 'fullscreen', true],
+        ];
+        foreach ($cases as [$service, $id, $src, $title, $sandbox, $allow, $fullscreen]) {
+            $html = $this->render(self::doc(['type' => 'embed', 'attrs' => ['service' => $service, 'id' => $id]]));
+            $this->assertStringContainsString('class="local-ivblocks-embed-frame local-ivblocks-embed-' . $service . '"', $html);
+            $this->assertStringContainsString('src="' . $src . '" title="' . $title . '"', $html, $service);
+            $this->assertStringContainsString('sandbox="' . $sandbox . '"', $html, $service);
+            $this->assertStringNotContainsString('top-navigation', $html, $service);
+            if ($allow === null) {
+                $this->assertStringNotContainsString(' allow="', $html, $service);
+            } else {
+                $this->assertStringContainsString(' allow="' . $allow . '"', $html, $service);
+            }
+            if ($fullscreen) {
+                $this->assertStringContainsString(' allowfullscreen', $html, $service);
+            } else {
+                $this->assertStringNotContainsString('allowfullscreen', $html, $service);
+            }
+        }
     }
 
     /**
@@ -1235,6 +1287,284 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
+     * The tones: each listed one is kept (the default is not stored), an unknown or non-string one is the default, the
+     * case is folded, and the result is idempotent.
+     */
+    public function test_callout_tone_normalisation(): void {
+        $tone = function ($value, ?array $extra = null): ?string {
+            $attrs = $extra ?? ['tone' => $value];
+            $out = document::normalise(self::doc(self::titled('callout', 't', [self::p('b')], $attrs)));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs']['tone'] ?? null;
+        };
+        $this->assertSame(['info', 'success', 'warning', 'danger', 'neutral'], document::CALLOUT_TONES);
+        foreach (['info', 'success', 'danger', 'neutral'] as $name) {
+            $this->assertSame($name, $tone($name), $name);
+        }
+        $this->assertNull($tone('warning'), 'The default is not stored.');
+        $this->assertSame('info', $tone('  INFO '));
+        foreach (['purple', '', 'alert-danger', 'danger"', 5, ['info'], null, true] as $bad) {
+            $this->assertNull($tone($bad), 'An unknown tone is the default: ' . json_encode($bad));
+        }
+        $this->assertNull($tone(null, []), 'No attributes at all.');
+    }
+
+    /**
+     * The emoji is cut to its first grapheme cluster and kept only when that is a picture, a flag or a keycap.
+     */
+    public function test_callout_emoji_normalisation(): void {
+        $emoji = function ($value): string {
+            $out = document::normalise(self::doc(self::titled('callout', 't', [self::p('b')], ['emoji' => $value])));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs']['emoji'] ?? '';
+        };
+        $family = "\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}";
+        $this->assertSame("\u{1F4A1}", $emoji("\u{1F4A1}"));
+        $this->assertSame($family, $emoji($family), 'A ZWJ sequence stays whole.');
+        $this->assertSame("\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}", $emoji("\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}"));
+        $this->assertSame("\u{1F1E7}\u{1F1F7}", $emoji("\u{1F1E7}\u{1F1F7}"), 'A flag.');
+        $this->assertSame("1\u{FE0F}\u{20E3}", $emoji("1\u{FE0F}\u{20E3}"), 'A keycap.');
+        $this->assertSame("\u{26A0}\u{FE0F}", $emoji("\u{26A0}\u{FE0F}"));
+        $this->assertSame("\u{1F4A1}", $emoji(" \u{1F4A1}x"), '"bulb then x" is the bulb.');
+        $this->assertSame("\u{1F4A1}", $emoji("\u{1F4A1}\u{1F525}"), 'Two emoji: the first.');
+        foreach (['ab', 'a', '1', '#', '?', ' ', '', "x\u{1F4A1}", "\u{1F1E7}", 5, null, ['a'], true] as $bad) {
+            $this->assertSame('', $emoji($bad), 'Not an emoji: ' . json_encode($bad));
+        }
+        // 40 bytes of plain text, and a cluster that never ends: refused whole, not cut.
+        $this->assertSame('', $emoji(str_repeat('a', 40)));
+        $this->assertSame('', $emoji("\u{1F4A1}" . str_repeat("\u{0301}", 40)));
+        $this->assertSame("\u{1F4A1}", $emoji("\u{1F4A1}\u{0}"), 'A control character is removed first.');
+    }
+
+    /**
+     * Each tone draws with its alert class, and the warning with the class it always had.
+     */
+    public function test_render_callout_tones(): void {
+        $expected = [
+            'info' => 'local-ivblocks-callout local-ivblocks-callout-info alert alert-info',
+            'success' => 'local-ivblocks-callout local-ivblocks-callout-success alert alert-success',
+            'warning' => 'local-ivblocks-warning alert alert-warning',
+            'danger' => 'local-ivblocks-callout local-ivblocks-callout-danger alert alert-danger',
+            'neutral' => 'local-ivblocks-callout local-ivblocks-callout-neutral alert alert-secondary',
+        ];
+        foreach ($expected as $tone => $classes) {
+            $html = $this->render(document::normalise(self::doc(
+                self::titled('callout', 'T', [self::p('b')], ['tone' => $tone])
+            )));
+            $this->assertStringContainsString(
+                '<div class="' . $classes . '" role="note"><p class="local-ivblocks-warning-title',
+                $html
+            );
+        }
+        $html = $this->render(self::doc(self::titled('callout', 'T', [self::p('b')], ['tone' => 'x" onclick="y'])));
+        $this->assertStringContainsString('<div class="local-ivblocks-warning alert alert-warning" role="note">', $html);
+        $this->assertStringNotContainsString('onclick', $html);
+    }
+
+    /**
+     * The emoji is hidden from assistive technology, sits before the title, and is escaped; with no emoji there is
+     * no span.
+     */
+    public function test_render_callout_emoji(): void {
+        $with = $this->render(document::normalise(self::doc(
+            self::titled('callout', 'Title', [self::p('b')], ['emoji' => "\u{1F4A1}", 'tone' => 'info'])
+        )));
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-callout-head"><span class="local-ivblocks-callout-emoji" aria-hidden="true">'
+                . "\u{1F4A1}" . '</span><p class="local-ivblocks-warning-title mb-1">Title</p></div>',
+            $with
+        );
+        $untitled = $this->render(document::normalise(self::doc(
+            self::titled('callout', '', [self::p('b')], ['emoji' => "\u{1F4A1}"])
+        )));
+        $this->assertStringContainsString('aria-hidden="true">' . "\u{1F4A1}" . '</span></div>', $untitled);
+        // A row that bypassed normalise() still escapes what it draws: render() normalises, and so keeps no markup.
+        $forged = $this->render(self::doc(self::titled('callout', 'T', [self::p('b')], ['emoji' => '<b>x</b>'])));
+        $this->assertStringNotContainsString('callout-emoji', $forged);
+        $this->assertStringNotContainsString('<b>x', $forged);
+        $none = $this->render(self::doc(self::titled('callout', 'T', [self::p('b')])));
+        $this->assertStringNotContainsString('callout-emoji', $none);
+        $this->assertStringNotContainsString('callout-head', $none);
+    }
+
+    /**
+     * A button card.
+     *
+     * @param array $attrs Its attributes.
+     * @return array The block.
+     */
+    private static function button(array $attrs): array {
+        return ['type' => 'button', 'attrs' => $attrs];
+    }
+
+    /**
+     * The text of a button is cleaned, trimmed and cut to BUTTON_TEXT_MAX characters (a label can be cut), and the
+     * result normalises to itself, also when the cut leaves a space at its end.
+     */
+    public function test_button_text_normalisation(): void {
+        $text = function ($value): ?string {
+            $out = document::normalise(self::doc(self::button(['text' => $value, 'url' => 'https://a.example/'])));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs']['text'] ?? null;
+        };
+        $this->assertSame(100, document::BUTTON_TEXT_MAX);
+        $this->assertSame('Enroll now', $text('  Enroll now '));
+        $this->assertSame(str_repeat('a', 100), $text(str_repeat('a', 100)), 'Exactly the cap stays whole.');
+        $this->assertSame(str_repeat('a', 100), $text(str_repeat('a', 101)), 'Over the cap it is cut, not dropped.');
+        $this->assertSame(str_repeat("\u{E9}", 100), $text(str_repeat("\u{E9}", 100) . 'x'), 'Characters, not bytes.');
+        $this->assertSame(str_repeat('a', 99), $text(str_repeat('a', 99) . '   b'), 'A cut inside spaces leaves none at the end.');
+        $this->assertSame('ab', $text("a\x01b\u{E000}"), 'Control characters and the highlight tokens go.');
+        $this->assertSame('1', $text(1));
+        foreach (['', '   ', "\x01", null, [], true, ['a']] as $empty) {
+            $this->assertNull($text($empty), 'Nothing to show: ' . json_encode($empty));
+        }
+    }
+
+    /**
+     * A button without a text or without a usable target is dropped, and the target is a link mark's href exactly: the
+     * purifier's schemes and spelling, relative links, at most 2048 characters.
+     */
+    public function test_button_url_is_the_link_rule(): void {
+        $this->resetAfterTest();
+        $mark = function (string $href): ?string {
+            $link = ['type' => 'link', 'attrs' => ['href' => $href]];
+            $marks = document::normalise(self::doc(self::p('x', [$link])))['content'][0]['content'][0]['marks'] ?? [];
+            return $marks[0]['attrs']['href'] ?? null;
+        };
+        $url = function ($value, string $text = 'Go'): ?string {
+            $out = document::normalise(self::doc(self::button(['text' => $text, 'url' => $value])));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs']['url'] ?? null;
+        };
+        $targets = [
+            'https://moodle.org/x?a=1&b=2', 'mailto:a@example.com', ' /course/view.php?id=2 ', 'https://a.example/ b',
+            'course/view.php', '#top', 'javascript:alert(1)', 'JaVaScRiPt:alert(1)', " java\tscript:alert(1)",
+            'data:text/html,<script>alert(1)</script>', 'vbscript:x', '', '   ', 'https://a.example/' . str_repeat('a', 2048),
+        ];
+        foreach ($targets as $href) {
+            $this->assertSame($mark($href), $url($href), 'Same as a link mark: ' . $href);
+        }
+        $this->assertSame('mailto:a@example.com', $url('mailto:a@example.com'));
+        $this->assertSame('/course/view.php?id=2', $url('/course/view.php?id=2'));
+        foreach (['javascript:alert(1)', 'data:text/html;base64,PHNjcmlwdD4=', '', null, ['https://a.example/']] as $bad) {
+            $this->assertNull($url($bad), 'Dropped: ' . json_encode($bad));
+        }
+        $dropped = fn(array $attrs): array => document::normalise(self::doc(self::button($attrs)))['content'];
+        $this->assertSame([], $dropped(['text' => '', 'url' => 'https://a.example/']));
+        $this->assertSame([], $dropped(['text' => 'Go', 'url' => '']));
+        $this->assertSame([], $dropped([]));
+        $this->assertSame([], $dropped(['text' => 'Go']));
+    }
+
+    /**
+     * A button keeps its three attributes and nothing else; the alignment is left or centre, and only the centre is stored.
+     */
+    public function test_button_alignment_and_attributes(): void {
+        $attrs = function ($align, array $extra = []): array {
+            $out = document::normalise(self::doc(self::button(
+                ['text' => 'Go', 'url' => 'https://a.example/', 'align' => $align] + $extra
+            )));
+            $this->assertSame($out, document::normalise($out), 'Idempotent.');
+            return $out['content'][0]['attrs'];
+        };
+        $this->assertSame(['left', 'center'], document::BUTTON_ALIGNMENTS);
+        $this->assertSame(['text' => 'Go', 'url' => 'https://a.example/', 'align' => 'center'], $attrs('center'));
+        $this->assertSame(['text' => 'Go', 'url' => 'https://a.example/'], $attrs('left'), 'The default is not stored.');
+        foreach (['right', 'CENTER', '', 'justify', null, 1, ['center'], true] as $bad) {
+            $this->assertSame(['text' => 'Go', 'url' => 'https://a.example/'], $attrs($bad), json_encode($bad));
+        }
+        $this->assertSame(
+            ['text' => 'Go', 'url' => 'https://a.example/'],
+            $attrs('left', ['class' => 'x', 'target' => '_blank', 'rel' => 'opener', 'onclick' => 'y']),
+            'Only text, url and align are kept.'
+        );
+    }
+
+    /**
+     * A button sits where blocks sit (the document, a container's body, a quote, a list item's blocks and a cell), is
+     * not blank, and counts as one block.
+     */
+    public function test_button_is_a_block(): void {
+        $this->resetAfterTest();
+        $button = self::button(['text' => 'Go', 'url' => 'https://a.example/']);
+        $this->assertContains('button', document::BLOCK_TYPES);
+        $doc = document::normalise(self::doc(
+            $button,
+            self::titled('callout', 't', [$button]),
+            ['type' => 'blockquote', 'content' => [$button]],
+            ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [$button]],
+            ]]]]
+        ));
+        $this->assertSame(['button', 'callout', 'blockquote', 'table'], array_column($doc['content'], 'type'));
+        $this->assertSame('button', $doc['content'][1]['content'][1]['content'][0]['type']);
+        $this->assertSame('button', $doc['content'][2]['content'][0]['type']);
+        $this->assertSame('button', $doc['content'][3]['content'][0]['content'][0]['content'][0]['type']);
+    }
+
+    /**
+     * The button renders as the theme's primary button in a paragraph, its text and target escaped, with no target
+     * attribute and rel="noopener"; the alignment is a class.
+     */
+    public function test_render_button(): void {
+        $this->resetAfterTest();
+        $html = $this->render(document::normalise(self::doc(self::button(['text' => 'Enroll', 'url' => 'https://a.example/x']))));
+        $this->assertStringContainsString(
+            '<p class="local-ivblocks-button local-ivblocks-align-left"><a class="btn btn-primary" '
+                . 'href="https://a.example/x" rel="noopener">Enroll</a></p>',
+            $html
+        );
+        $centred = $this->render(document::normalise(self::doc(
+            self::button(['text' => 'Enroll', 'url' => 'https://a.example/x', 'align' => 'center'])
+        )));
+        $this->assertStringContainsString('<p class="local-ivblocks-button local-ivblocks-align-center">', $centred);
+        $this->assertStringNotContainsString('target', $html);
+        $withquery = self::button(['text' => 'Go', 'url' => 'https://a.example/?a=1&b=2']);
+        $query = $this->render(document::normalise(self::doc($withquery)));
+        $this->assertStringContainsString(
+            'href="https://a.example/?a=1&amp;b=2"',
+            $query,
+            'The target is escaped as an attribute.'
+        );
+
+        $text = 'Say "hi" <b>& <script>x</script>';
+        $forged = $this->render(document::normalise(self::doc(self::button(
+            ['text' => $text, 'url' => 'https://a.example/?q="><script>alert(1)</script>&r=<b>']
+        ))));
+        $this->assertStringContainsString('>Say &quot;hi&quot; &lt;b&gt;&amp; &lt;script&gt;x&lt;/script&gt;</a>', $forged);
+        $this->assertStringNotContainsString('<script', $forged);
+        $this->assertStringNotContainsString('"><script', $forged);
+        $this->assertSame(1, substr_count($forged, '<a '));
+        $this->assertSame(1, substr_count($forged, 'href='));
+
+        // A row that never went through the form: the render purifies the target on its own and escapes the rest.
+        $row = $this->render(self::doc(self::button(['text' => 'Go', 'url' => 'javascript:alert(1)'])));
+        $this->assertStringNotContainsString('javascript', $row);
+        $this->assertStringNotContainsString('<a ', $row);
+        $odd = $this->render(self::doc(self::button(['text' => 'Go', 'url' => 'https://a.example/', 'align' => 'x" onclick="y'])));
+        $this->assertStringNotContainsString('onclick', $odd);
+        $this->assertStringContainsString('local-ivblocks-align-left', $odd);
+    }
+
+    /**
+     * A callout stored by 0.5.0 (no attributes) normalises to itself and renders, byte for byte, as it did then
+     * (tests/fixtures/callout-0.5.0.html, captured from that release's render).
+     */
+    public function test_callout_of_0_5_0_renders_unchanged(): void {
+        global $OUTPUT;
+        $stored = self::doc(
+            self::titled('callout', 'Note <b>this</b>', [self::p('First')]),
+            ['type' => 'callout', 'content' => [
+                ['type' => 'ivTitle'],
+                ['type' => 'ivBody', 'content' => [self::p('No title')]],
+            ]]
+        );
+        $this->assertSame($stored, document::normalise($stored), 'No attribute is added to a stored callout.');
+        $html = $OUTPUT->render_from_template('local_ivblocks/content', document::export_for_template($stored, 1, 7));
+        $this->assertSame(file_get_contents(__DIR__ . '/../fixtures/callout-0.5.0.html'), $html);
+    }
+
+    /**
      * Each accordion's name, set only when it is exclusive, is shared by its panels and unique per accordion and
      * per item; `open` only where stored; panel bodies hold blocks.
      */
@@ -1736,5 +2066,541 @@ final class document_test extends \advanced_testcase {
             '<span class="local-ivblocks-math nolink">x</span>',
             document::clean_inline("\u{E000}math\u{E001}x\u{E000}/math\u{E001}")
         );
+    }
+
+    /**
+     * A gallery block.
+     *
+     * @param array $images Its images: URLs, or arrays of attributes.
+     * @param string $caption Its caption.
+     * @return array
+     */
+    private static function gallery(array $images, string $caption = ''): array {
+        return ['type' => 'gallery', 'attrs' => [
+            'images' => array_map(fn($image): array => is_array($image) ? $image : ['src' => $image], $images),
+            'caption' => $caption,
+        ]];
+    }
+
+    /**
+     * Store a PNG of a size in an item's content area.
+     *
+     * @param int $contextid Context id.
+     * @param string $filename File name.
+     * @param int $width Its width.
+     * @param int $height Its height.
+     * @param int $itemid Item id.
+     * @return void
+     */
+    private function store_png(int $contextid, string $filename, int $width, int $height, int $itemid = 7): void {
+        $image = imagecreatetruecolor($width, $height);
+        ob_start();
+        imagepng($image);
+        $bytes = ob_get_clean();
+        imagedestroy($image);
+        get_file_storage()->create_file_from_string([
+            'contextid' => $contextid,
+            'component' => document::COMPONENT,
+            'filearea' => document::FILEAREA,
+            'itemid' => $itemid,
+            'filepath' => '/',
+            'filename' => $filename,
+        ], $bytes);
+    }
+
+    /**
+     * The sources of a normalised gallery, or of whatever replaced it.
+     *
+     * @param array $document A normalised document.
+     * @return string[]
+     */
+    private static function gallery_sources(array $document): array {
+        return document::image_sources($document);
+    }
+
+    /**
+     * Each image of a gallery passes the own-file check of an image block, wherever the gallery sits: a foreign URL, a
+     * draft URL, an SVG, another item's file and a missing one are dropped, and the rest keep their order.
+     */
+    public function test_gallery_images_must_be_own_image_files(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        $this->store_png($contextid, 'a.png', 2, 2);
+        $this->store_png($contextid, 'b.png', 2, 2);
+        $this->store($contextid, 'icon.svg');
+        $this->store($contextid, 'other.png', 8);
+        $gallery = self::gallery([
+            '@@PLUGINFILE@@/a.png',
+            'https://example.com/a.png',
+            'https://www.example.com/moodle/draftfile.php/5/user/draft/1/a.png',
+            '@@PLUGINFILE@@/icon.svg',
+            '@@PLUGINFILE@@/other.png',
+            '@@PLUGINFILE@@/missing.png',
+            '@@PLUGINFILE@@/../a.png',
+            '@@PLUGINFILE@@/b.png',
+        ], 'Trip');
+        $placements = [
+            fn(array $block): array => $block,
+            fn(array $block): array => self::titled('callout', 'c', [$block]),
+            fn(array $block): array => ['type' => 'bulletList', 'content' => [
+                ['type' => 'listItem', 'content' => [self::p('i'), $block]],
+            ]],
+            fn(array $block): array => ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [$block]],
+            ]]]],
+            fn(array $block): array => ['type' => 'blockquote', 'content' => [$block]],
+        ];
+        foreach ($placements as $index => $place) {
+            $doc = document::normalise(self::doc($place($gallery)), $contextid, 7);
+            $this->assertSame(['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/b.png'], self::gallery_sources($doc), (string) $index);
+            $this->assertStringContainsString('"type":"gallery"', document::encode($doc), (string) $index);
+        }
+        // Without a context the check is structural: a pluginfile URL passes, anything else does not.
+        $structural = document::normalise(self::doc($gallery));
+        $this->assertSame(
+            ['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/icon.svg', '@@PLUGINFILE@@/other.png', '@@PLUGINFILE@@/missing.png',
+                '@@PLUGINFILE@@/b.png'],
+            self::gallery_sources($structural)
+        );
+    }
+
+    /**
+     * A gallery keeps GALLERY_MAX images in order, the cut counting kept images; one left with a single image becomes an
+     * image block carrying that image's text (the gallery's caption is dropped); one left with none goes.
+     */
+    public function test_gallery_count_rules(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        $sources = [];
+        for ($i = 1; $i <= 12; $i++) {
+            $this->store_png($contextid, "i{$i}.png", 2, 2);
+            $sources[] = "@@PLUGINFILE@@/i{$i}.png";
+        }
+        $this->assertSame(9, document::GALLERY_MAX);
+        $this->assertSame(2, document::GALLERY_MIN);
+        $kept = document::normalise(self::doc(self::gallery($sources)), $contextid, 7);
+        $this->assertSame(array_slice($sources, 0, 9), self::gallery_sources($kept));
+        // A dropped image does not take a place: the cut counts the images kept.
+        $withforeign = array_merge(['https://example.com/x.png'], $sources);
+        $kept = document::normalise(self::doc(self::gallery($withforeign)), $contextid, 7);
+        $this->assertSame(array_slice($sources, 0, 9), self::gallery_sources($kept));
+
+        $one = document::normalise(self::doc(self::gallery([
+            ['src' => 'https://example.com/x.png', 'alt' => 'Foreign'],
+            ['src' => '@@PLUGINFILE@@/i1.png', 'alt' => ' A river ', 'caption' => 'Its bank', 'width' => 4, 'height' => 3],
+        ], 'The trip')), $contextid, 7);
+        $this->assertSame(self::doc(['type' => 'image', 'attrs' => [
+            'src' => '@@PLUGINFILE@@/i1.png',
+            'alt' => 'A river',
+            'caption' => 'Its bank',
+            'wide' => false,
+        ]]), $one);
+        $this->assertSame($one, document::normalise($one, $contextid, 7));
+
+        $none = document::normalise(self::doc(self::p('x'), self::gallery(['https://example.com/x.png'])), $contextid, 7);
+        $this->assertSame(['paragraph'], self::types($none));
+        $this->assertSame(['paragraph'], self::types(document::normalise(self::doc(self::p('x'), self::gallery([])))));
+        $this->assertSame(
+            ['paragraph'],
+            self::types(document::normalise(self::doc(self::p('x'), ['type' => 'gallery', 'attrs' => ['images' => 'a.png']])))
+        );
+    }
+
+    /**
+     * An image's alternative text and caption follow an image block's rules, the gallery's caption is plain text, and
+     * only the allowed attributes are kept, in one order, so the result normalises to itself through storage too.
+     */
+    public function test_gallery_text_rules_and_idempotence(): void {
+        $hostile = self::gallery([
+            ['src' => '@@PLUGINFILE@@/a.png', 'alt' => str_repeat('a', 300), 'caption' => "<b>x</b>\u{0007}\u{E000}",
+                'onclick' => 'x', 'width' => 4, 'height' => 3],
+            ['src' => '@@PLUGINFILE@@/b.png', 'alt' => ['not text'], 'caption' => 12],
+            'not an image',
+        ], " A <i>caption</i>\u{0001} ");
+        $once = document::normalise(self::doc($hostile));
+        $images = $once['content'][0]['attrs']['images'];
+        $this->assertCount(2, $images);
+        $this->assertSame(document::IMAGE_ALT_MAX, \core_text::strlen($images[0]['alt']));
+        $this->assertSame('<b>x</b>', $images[0]['caption'], 'Text, never markup: the render escapes it.');
+        $this->assertSame(['src', 'alt', 'caption', 'width', 'height'], array_keys($images[0]));
+        $this->assertSame(['src' => '@@PLUGINFILE@@/b.png', 'alt' => '', 'caption' => '12'], $images[1]);
+        $this->assertSame('A <i>caption</i>', $once['content'][0]['attrs']['caption']);
+        $this->assertSame(['images', 'caption'], array_keys($once['content'][0]['attrs']));
+        $this->assert_allowed_attributes($once);
+        $this->assertSame($once, document::normalise($once));
+        $this->assertSame($once, document::normalise(document::decode(document::encode($once))), 'Through storage too.');
+        $this->assertSame($once, document::normalise($once, 0, 0, false), 'The render keeps a stored row as it is.');
+    }
+
+    /**
+     * At save the size is the stored file's, whatever the client sent; a file whose size cannot be read stores none.
+     * The result normalises to itself at save and on render.
+     */
+    public function test_gallery_sizes_come_from_the_stored_file(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        $this->store_png($contextid, 'wide.png', 40, 30);
+        $this->store_png($contextid, 'tall.png', 20, 50);
+        get_file_storage()->create_file_from_string([
+            'contextid' => $contextid,
+            'component' => document::COMPONENT,
+            'filearea' => document::FILEAREA,
+            'itemid' => 7,
+            'filepath' => '/',
+            'filename' => 'broken.png',
+        ], str_repeat('Not an image at all. ', 8));
+        $doc = self::doc(self::gallery([
+            ['src' => '@@PLUGINFILE@@/wide.png', 'width' => 1, 'height' => 1],
+            ['src' => '@@PLUGINFILE@@/tall.png'],
+            ['src' => '@@PLUGINFILE@@/broken.png', 'width' => 800, 'height' => 600],
+        ]));
+        $once = document::normalise($doc, $contextid, 7);
+        $images = $once['content'][0]['attrs']['images'];
+        $this->assertSame([40, 30], [$images[0]['width'], $images[0]['height']], 'The client\'s 1 by 1 is ignored.');
+        $this->assertSame([20, 50], [$images[1]['width'], $images[1]['height']]);
+        $this->assertArrayNotHasKey('width', $images[2], 'No size can be read from a file that is no image.');
+        $this->assertArrayNotHasKey('height', $images[2]);
+        $this->assertSame($once, document::normalise($once, $contextid, 7));
+        $this->assertSame($once, document::normalise($once));
+        $this->assertSame($once, document::normalise($once, 0, 0, false));
+    }
+
+    /**
+     * Without the file (the render, the structural check), a stored size is kept only when both values are positive
+     * integers; a document without sizes still renders, without the img's width and height.
+     */
+    public function test_gallery_sizes_kept_on_render(): void {
+        $this->resetAfterTest();
+        $size = function ($width, $height): ?array {
+            $doc = document::normalise(self::doc(self::gallery([
+                ['src' => '@@PLUGINFILE@@/a.png', 'width' => $width, 'height' => $height],
+                '@@PLUGINFILE@@/b.png',
+            ])), 0, 0, false);
+            $image = $doc['content'][0]['attrs']['images'][0];
+            return isset($image['width']) ? [$image['width'], $image['height']] : null;
+        };
+        $this->assertSame([800, 600], $size(800, 600));
+        $this->assertNull($size('800', 600));
+        $this->assertNull($size(800, 0));
+        $this->assertNull($size(-1, 600));
+        $this->assertNull($size(1.5, 600));
+        $this->assertNull($size(800, null));
+        $this->assertNull($size(true, 600));
+
+        $html = $this->render(self::doc(self::gallery(['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/b.png'])));
+        $this->assertSame(2, substr_count($html, '<img '));
+        $this->assertStringNotContainsString('width=', $html);
+        $this->assertStringNotContainsString('height=', $html);
+    }
+
+    /**
+     * A gallery is one block where blocks are counted, and each image one node besides the gallery's toward MAX_NODES:
+     * the images that do not fit are cut, and the result normalises to itself.
+     */
+    public function test_gallery_counts(): void {
+        $pair = self::gallery(['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/b.png']);
+        $blocks = array_fill(0, document::CONTAINER_MAX_BLOCKS + 1, $pair);
+        $body = document::normalise(self::doc(self::titled('callout', 'c', $blocks)));
+        $this->assertCount(document::CONTAINER_MAX_BLOCKS, $body['content'][0]['content'][1]['content']);
+
+        // The paragraph and its texts leave room for the gallery and two of its three images.
+        $texts = [];
+        for ($i = 0; $i < document::MAX_NODES - 4; $i++) {
+            $texts[] = self::t('t', $i % 2 ? [['type' => 'bold']] : []);
+        }
+        $doc = document::normalise(self::doc(
+            ['type' => 'paragraph', 'content' => $texts],
+            self::gallery(['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/b.png', '@@PLUGINFILE@@/c.png'])
+        ));
+        $this->assertSame(['paragraph', 'gallery'], self::types($doc));
+        $this->assertCount(2, $doc['content'][1]['attrs']['images']);
+        $this->assertSame($doc, document::normalise($doc));
+    }
+
+    /**
+     * The rows of a gallery follow Koenig's rule for every count from 2 to 9: rows of three in order, and two rows of two
+     * at the end of a count that would leave one image alone.
+     */
+    public function test_render_gallery_rows(): void {
+        $this->resetAfterTest();
+        $expected = [2 => [2], 3 => [3], 4 => [2, 2], 5 => [3, 2], 6 => [3, 3], 7 => [3, 2, 2], 8 => [3, 3, 2], 9 => [3, 3, 3]];
+        foreach ($expected as $count => $rows) {
+            $sources = array_map(fn(int $i): string => "@@PLUGINFILE@@/i{$i}.png", range(1, $count));
+            $html = $this->render(document::normalise(self::doc(self::gallery($sources))));
+            preg_match_all('~<div class="local-ivblocks-gallery-row">(.*?)</div>~s', $html, $matches);
+            $this->assertSame($rows, array_map(fn(string $row): int => substr_count($row, '<img '), $matches[1]), (string) $count);
+            preg_match_all('~/i(\d+)\.png" alt~', $html, $order);
+            $this->assertSame(range(1, $count), array_map('intval', $order[1]), "{$count}: in order");
+        }
+    }
+
+    /**
+     * Each image is a plain link to the image itself, with no target and no script; its alternative text and caption,
+     * and the gallery's caption, are escaped; the size is the img's width and height, never a style attribute; an image
+     * without an alternative text names its link by its caption, or by its number.
+     */
+    public function test_render_gallery(): void {
+        $this->resetAfterTest();
+        $html = $this->render(document::normalise(self::doc(self::gallery([
+            ['src' => '@@PLUGINFILE@@/a.png', 'alt' => 'A "river" <b>', 'caption' => 'Bank & <i>shore</i>', 'width' => 800,
+                'height' => 600],
+            ['src' => '@@PLUGINFILE@@/b%20c.png', 'alt' => '', 'caption' => 'Second "one"'],
+            ['src' => '@@PLUGINFILE@@/d.png'],
+        ], 'Trip <script>x</script> "day"')), 0, 0, false));
+        $url = fn(string $name): string => 'https://www.example.com/moodle/pluginfile.php/1/mod_flexbook/content/7/' . $name;
+        $this->assertStringContainsString('<figure class="local-ivblocks-gallery">', $html);
+        $this->assertStringContainsString(
+            '<figure class="local-ivblocks-gallery-cell"><a href="' . $url('a.png') . '" class="local-ivblocks-gallery-item">'
+                . '<img src="' . $url('a.png') . '" alt="A &quot;river&quot; &lt;b&gt;" width="800" height="600" loading="lazy">'
+                . '</a><figcaption class="local-ivblocks-gallery-imagecaption text-muted small">Bank &amp; &lt;i&gt;shore&lt;/i&gt;'
+                . '</figcaption></figure>',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<a href="' . $url('b%20c.png') . '" class="local-ivblocks-gallery-item" aria-label="Second &quot;one&quot;">'
+                . '<img src="' . $url('b%20c.png') . '" alt="" loading="lazy"></a>',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<a href="' . $url('d.png') . '" class="local-ivblocks-gallery-item" aria-label="Open image 3 of 3">',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<figcaption class="local-ivblocks-gallery-caption text-muted small mt-1">Trip &lt;script&gt;x&lt;/script&gt; '
+                . '&quot;day&quot;</figcaption></figure>',
+            $html
+        );
+        $this->assertStringNotContainsString('<script', $html);
+        $this->assertStringNotContainsString('style=', $html);
+        $this->assertStringNotContainsString('target', $html);
+        $this->assertSame(3, substr_count($html, 'class="local-ivblocks-gallery-item"'));
+        // An image with an alternative text needs no other name, and a gallery without a caption draws none.
+        $plain = $this->render(document::normalise(self::doc(self::gallery([
+            ['src' => '@@PLUGINFILE@@/a.png', 'alt' => 'One'],
+            ['src' => '@@PLUGINFILE@@/b.png', 'alt' => 'Two'],
+        ]))));
+        $this->assertStringNotContainsString('aria-label', $plain);
+        $this->assertStringNotContainsString('figcaption', $plain);
+        // A row stored without the form renders as normalise() keeps it: a hostile size is not an attribute.
+        $row = $this->render(self::doc(self::gallery([
+            ['src' => '@@PLUGINFILE@@/a.png', 'width' => '1" onerror="x', 'height' => 2],
+            ['src' => 'javascript:alert(1)'],
+            ['src' => '@@PLUGINFILE@@/b.png'],
+        ])));
+        $this->assertStringNotContainsString('onerror', $row);
+        $this->assertStringNotContainsString('javascript', $row);
+        $this->assertSame(2, substr_count($row, '<img '));
+    }
+
+    /**
+     * referenced_files() names every image of a gallery, nested ones included, so pruning keeps them and deletes only the
+     * orphans; a gallery's images count in image_sources(), which cli/migrate.php counts by.
+     */
+    public function test_prune_files_keeps_gallery_images(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        foreach (['g1.png', 'g2.png', 'g3.png', 'n1.png', 'n2.png', 'orphan.png'] as $name) {
+            $this->store_png($contextid, $name, 2, 2);
+        }
+        $doc = document::normalise(self::doc(
+            self::gallery(['@@PLUGINFILE@@/g1.png', '@@PLUGINFILE@@/g2.png', '@@PLUGINFILE@@/g3.png']),
+            self::titled('reveal', 'q', [self::gallery(['@@PLUGINFILE@@/n1.png', '@@PLUGINFILE@@/n2.png'])])
+        ), $contextid, 7);
+
+        $this->assertSame(['/g1.png', '/g2.png', '/g3.png', '/n1.png', '/n2.png'], document::referenced_files($doc));
+        $this->assertCount(1, document::orphan_files($doc, $contextid, 7));
+        $this->assertSame(1, document::prune_files($doc, $contextid, 7));
+        $fs = get_file_storage();
+        foreach (['g1.png', 'g2.png', 'g3.png', 'n1.png', 'n2.png'] as $name) {
+            $this->assertTrue($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', $name), $name);
+        }
+        $this->assertFalse($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', 'orphan.png'));
+    }
+
+    /**
+     * The document of tests/fixtures/every-block.json: a block of every type that may sit at the top level, none
+     * animated, its render before entrance animations existed in every-block-s6.html.
+     *
+     * @return array
+     */
+    private static function every_block(): array {
+        return document::decode(file_get_contents(dirname(__DIR__) . '/fixtures/every-block.json'));
+    }
+
+    /**
+     * A copy of a document with an animation on each of its own blocks.
+     *
+     * @param array $document A document.
+     * @param mixed $animate The attribute's value.
+     * @return array
+     */
+    private static function animate_all(array $document, $animate): array {
+        foreach ($document['content'] as $i => $block) {
+            $document['content'][$i]['attrs']['animate'] = $animate;
+        }
+        return $document;
+    }
+
+    /**
+     * The animation each top-level block keeps.
+     *
+     * @param array $document A normalised document.
+     * @return array
+     */
+    private static function animations(array $document): array {
+        return array_map(fn(array $block) => $block['attrs']['animate'] ?? null, $document['content']);
+    }
+
+    /**
+     * Every animation name is kept on a block of every type at the top level; the result normalises to itself, through
+     * storage and the render's normalise() too, and every other attribute is the one stored without it.
+     */
+    public function test_animation_kept_at_the_top_level(): void {
+        $plain = document::normalise(self::every_block());
+        $this->assertCount(23, $plain['content'], 'No block of the fixture is dropped.');
+        foreach (document::ANIMATIONS as $name) {
+            $once = document::normalise(self::animate_all(self::every_block(), $name));
+            $this->assertSame(array_fill(0, 23, $name), self::animations($once), $name);
+            $this->assertSame($once, document::normalise($once), $name);
+            $this->assertSame($once, document::normalise(document::decode(document::encode($once))), $name);
+            $this->assertSame($once, document::normalise($once, 0, 0, false), $name);
+            $this->assert_allowed_attributes($once);
+            foreach ($once['content'] as $i => $block) {
+                unset($block['attrs']['animate']);
+                if (empty($block['attrs'])) {
+                    unset($block['attrs']);
+                }
+                $this->assertSame($plain['content'][$i], $block, $block['type']);
+            }
+        }
+    }
+
+    /**
+     * A block below the top level keeps no animation: in a container's body, a list item, a table cell, a quote, and a
+     * flip card's front image; its container keeps its own.
+     */
+    public function test_animation_dropped_below_the_top_level(): void {
+        $fade = ['animate' => 'fade'];
+        $image = self::image('@@PLUGINFILE@@/a.png', $fade);
+        $card = self::titled('flipcard', 'Front', [self::p('Back', [], $fade)], $fade);
+        array_splice($card['content'], 1, 0, [$image]);
+        $doc = self::doc(
+            self::titled('callout', 'T', [self::p('In a body', [], $fade)], ['animate' => 'zoom']),
+            ['type' => 'accordion', 'attrs' => ['exclusive' => false], 'content' => [
+                self::titled('accordionPanel', 'P', [self::p('In a panel', [], $fade)], ['animate' => 'fade']),
+            ]],
+            ['type' => 'bulletList', 'content' => [
+                ['type' => 'listItem', 'attrs' => $fade, 'content' => [self::p('Item', [], $fade)]],
+            ]],
+            ['type' => 'table', 'content' => [['type' => 'tableRow', 'attrs' => $fade, 'content' => [
+                ['type' => 'tableCell', 'attrs' => $fade, 'content' => [self::p('Cell', [], $fade)]],
+            ]]]],
+            ['type' => 'blockquote', 'content' => [self::p('Quoted', [], $fade)]],
+            $card
+        );
+        $once = document::normalise($doc);
+        $this->assertSame(['zoom', null, null, null, null, 'fade'], self::animations($once));
+        $this->assert_allowed_attributes($once);
+        $this->assertStringNotContainsString('animate', document::encode(['type' => 'doc', 'content' => array_map(
+            fn(array $block): array => ['type' => $block['type'], 'content' => $block['content'] ?? []],
+            $once['content']
+        )]), 'Nothing below the top level carries it.');
+        $this->assertSame($once, document::normalise($once));
+    }
+
+    /**
+     * A name outside the list, "none", a value of another type or a name in another case keeps no attribute; nothing is
+     * stored for none, so a block keeps the attributes it had without one.
+     */
+    public function test_animation_unknown_names_dropped(): void {
+        $values = ['none', '', 'bounce', 'Fade', 'fade ', 'slide', 'slide-up-x', 'fade" onclick="x', 1, true, ['fade'], null];
+        foreach ($values as $value) {
+            $once = document::normalise(self::animate_all(self::every_block(), $value));
+            $this->assertSame(array_fill(0, 23, null), self::animations($once), json_encode($value));
+            $this->assertSame(document::normalise(self::every_block()), $once, json_encode($value));
+        }
+    }
+
+    /**
+     * Each name renders its block inside a wrapper of the list's classes; the class names nothing else.
+     */
+    public function test_render_animation_classes(): void {
+        foreach (document::ANIMATIONS as $name) {
+            $html = $this->render(document::normalise(self::doc(self::p('Hello', [], ['animate' => $name]), self::p('Still'))));
+            $this->assertSame(
+                '<div class="local-ivblocks-content p-3"><div class="local-ivblocks-anim local-ivblocks-anim-' . $name . '">'
+                    . '<p>Hello</p></div><p>Still</p></div>',
+                $html,
+                $name
+            );
+        }
+        $html = $this->render(document::normalise(self::animate_all(self::every_block(), 'zoom')));
+        $this->assertSame(
+            21,
+            substr_count($html, '<div class="local-ivblocks-anim local-ivblocks-anim-zoom">'),
+            'Every block but the two flip cards is wrapped.'
+        );
+        $this->assertSame(2, substr_count($html, 'class="local-ivblocks-flipcard local-ivblocks-anim local-ivblocks-anim-zoom"'));
+    }
+
+    /**
+     * A row that never went through the form, with a hostile or unknown name, renders no animation class and no
+     * wrapper, and the name is nowhere in the page.
+     */
+    public function test_render_hostile_animation_gives_no_class(): void {
+        foreach (['x" onmouseover="alert(1)', 'bounce', 'local-ivblocks-anim-fade', 'none'] as $value) {
+            $row = self::doc(
+                self::p('Hello', [], ['animate' => $value]),
+                self::titled('flipcard', 'F', [self::p('B')], ['animate' => $value])
+            );
+            $html = $this->render($row);
+            $this->assertStringNotContainsString('local-ivblocks-anim', $html, $value);
+            $this->assertStringNotContainsString('onmouseover', $html, $value);
+            $this->assertStringStartsWith('<div class="local-ivblocks-content p-3"><p>Hello</p>', $html, $value);
+        }
+    }
+
+    /**
+     * A document without animations renders byte for byte as it did before they existed
+     * (tests/fixtures/every-block-s6.html, captured from stage S6's render), every top-level type included.
+     */
+    public function test_render_without_animations_unchanged(): void {
+        global $OUTPUT;
+        $stored = self::every_block();
+        $this->assertSame([], array_filter(self::animations(document::normalise($stored))));
+        $html = $OUTPUT->render_from_template('local_ivblocks/content', document::export_for_template($stored, 1, 7));
+        $this->assertSame(file_get_contents(dirname(__DIR__) . '/fixtures/every-block-s6.html'), $html);
+        $this->assertStringNotContainsString('local-ivblocks-anim', $html);
+    }
+
+    /**
+     * Consecutive flip cards stay one grid when some are animated: each card carries its own classes, the grid none,
+     * and no wrapper splits the run.
+     */
+    public function test_render_animated_flipcards_stay_one_grid(): void {
+        $card = fn(string $front, ?string $animate): array => self::titled(
+            'flipcard',
+            $front,
+            [self::p('Back')],
+            $animate === null ? null : ['animate' => $animate]
+        );
+        $html = $this->render(document::normalise(self::doc(
+            $card('A', 'fade'),
+            $card('B', null),
+            $card('C', 'slide-side')
+        )));
+        $this->assertSame(1, substr_count($html, '<div class="local-ivblocks-flipcards">'));
+        $this->assertSame(3, substr_count($html, '<details class="local-ivblocks-flipcard'));
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-content p-3"><div class="local-ivblocks-flipcards">'
+                . '<details class="local-ivblocks-flipcard local-ivblocks-anim local-ivblocks-anim-fade">',
+            $html
+        );
+        $this->assertStringContainsString('</details><details class="local-ivblocks-flipcard"><summary', $html);
+        $this->assertStringContainsString(
+            '<details class="local-ivblocks-flipcard local-ivblocks-anim local-ivblocks-anim-slide-side">',
+            $html
+        );
+        $this->assertStringNotContainsString('<div class="local-ivblocks-anim', $html);
     }
 }

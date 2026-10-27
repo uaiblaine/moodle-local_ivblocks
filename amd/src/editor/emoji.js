@@ -106,9 +106,11 @@ export const emojiTarget = (name, group, index) => {
  * @param {Object} reference What it sits under (ui.js floatAt()).
  * @param {Object} editor The editor.
  * @param {Object} strings The tool config's `emoji` section: grid (the group's name), help.
+ * @param {Object} options {onPick: (char) => void, called with the chosen character instead of inserting it at the
+ *     selection (a callout takes it as its emoji)}.
  * @returns {Object} {element, close}.
  */
-export const openEmojiPicker = (host, reference, editor, strings) => {
+export const openEmojiPicker = (host, reference, editor, strings, options = {}) => {
     if (closeOpen) {
         closeOpen();
     }
@@ -155,7 +157,11 @@ export const openEmojiPicker = (host, reference, editor, strings) => {
         const buttons = list.map((char) => {
             const item = button(char, () => {
                 close(false);
-                editor.chain().focus().insertContent(char).run();
+                if (options.onPick) {
+                    options.onPick(char);
+                } else {
+                    editor.chain().focus().insertContent(char).run();
+                }
             }, 'local-ivblocks-ed-emoji-button');
             item.tabIndex = -1;
             return item;

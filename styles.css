@@ -234,6 +234,24 @@
     outline-offset: -0.15rem;
 }
 
+.local-ivblocks-editor .local-ivblocks-ed-optiontext {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-optiondesc {
+    font-size: 0.8125em;
+    color: var(--local-ivblocks-ed-muted);
+}
+
+/* On the hovered and the active entry the description takes the entry's own text colour, which is paired with
+   those two fills; the muted one is paired with the menu's plain fill only. */
+.local-ivblocks-editor .local-ivblocks-ed-option:hover .local-ivblocks-ed-optiondesc,
+.local-ivblocks-editor .local-ivblocks-ed-option[aria-selected="true"] .local-ivblocks-ed-optiondesc {
+    color: var(--local-ivblocks-ed-fg);
+}
+
 .local-ivblocks-editor .local-ivblocks-ed-option.local-ivblocks-ed-refused {
     opacity: 0.45;
 }
@@ -267,6 +285,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-help {
+    max-width: 20rem;
+    font-size: 0.8125em;
+    color: var(--local-ivblocks-ed-muted);
 }
 
 .local-ivblocks-editor .local-ivblocks-ed-error:empty {
@@ -409,6 +433,34 @@
     border: 0;
 }
 
+/* The markers of animated blocks (amd/src/editor/entrance.js): a layer beside the document, each badge placed by the
+   script at the top of its block, in the block's top right corner. They take no pointer events, so the block under one
+   stays as easy to reach. */
+.local-ivblocks-editor .local-ivblocks-ed-animmarks {
+    position: absolute;
+    top: 0;
+    right: 0.25rem;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-animmark {
+    position: absolute;
+    right: 0;
+    display: inline-flex;
+    padding: 0.125rem;
+    line-height: 1;
+    color: var(--local-ivblocks-ed-focus);
+    background-color: var(--local-ivblocks-ed-bg);
+    border: 1px solid var(--local-ivblocks-ed-border);
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-animmark svg {
+    width: 14px;
+    height: 14px;
+}
+
 /* The document: the theme's text pair, and the look of the blocks while they are edited. */
 .local-ivblocks-editor .local-ivblocks-ed-content {
     min-height: 10rem;
@@ -477,8 +529,19 @@
     border-radius: 0.375rem;
 }
 
+/* The editor's callout wears the alert class of its tone (nodes.js), which pairs its fill with its text colour on
+   Bootstrap 4 and 5; the stripe takes that text colour, and the bar and the links read it too. */
 .local-ivblocks-editor .local-ivblocks-ed-callout {
-    border-left: 0.25rem solid var(--bs-warning, var(--warning, #f0ad4e));
+    border-left: 0.25rem solid currentcolor;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-callout .local-ivblocks-ed-bar {
+    color: inherit;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-calloutemoji {
+    font-size: 1.25em;
+    line-height: 1;
 }
 
 .local-ivblocks-editor .local-ivblocks-ed-reveal,
@@ -664,6 +727,111 @@
     color: var(--local-ivblocks-ed-muted);
 }
 
+/* A button card in the editor (nodes.js buttonView): the button as it will look; a click opens its popover. */
+.local-ivblocks-editor .local-ivblocks-ed-button {
+    margin: 0 0 1rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-button.local-ivblocks-ed-button-center {
+    text-align: center;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-buttoncard {
+    max-width: 100%;
+    white-space: normal;
+}
+
+/* A gallery card in the editor (gallery.js): the thumbnails in the learner's rows, each with its fields and its buttons. */
+.local-ivblocks-editor .local-ivblocks-ed-gallery {
+    margin: 0.75rem 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-gallery.local-ivblocks-ed-dropping {
+    outline: 0.15rem dashed var(--local-ivblocks-ed-focus);
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-galleryrow {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-galleryitem {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.25rem;
+    border: 1px solid var(--local-ivblocks-ed-border);
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-galleryitem img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 0.25rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-galleryitem .local-ivblocks-ed-toolbar {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-galleryitem label,
+.local-ivblocks-editor .local-ivblocks-ed-galleryitem input {
+    display: block;
+    width: 100%;
+}
+
+/* The file, audio and video cards in the editor (media.js): the player or the file's name, then the card's fields. */
+.local-ivblocks-editor .local-ivblocks-ed-media {
+    max-width: 40rem;
+    margin: 0.75rem 0;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-media audio,
+.local-ivblocks-editor .local-ivblocks-ed-media video {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.5rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-fileinfo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-filename {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-filesize {
+    color: var(--local-ivblocks-ed-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-tracks {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    font-size: 0.875em;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-track {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-track .local-ivblocks-ed-labelled .form-control {
+    min-width: 6rem;
+}
+
 /* Formulas in the editor (amd/src/editor/math.js): the TeX in a monospace chip until MathJax's output replaces it. */
 .local-ivblocks-editor .local-ivblocks-ed-math {
     position: relative;
@@ -799,6 +967,16 @@
     text-align: justify;
 }
 
+/* A button card (document::button()): the theme's primary button in a paragraph of its own, aligned by the classes above. */
+.local-ivblocks-content .local-ivblocks-button {
+    margin: 0 0 1rem;
+}
+
+.local-ivblocks-content .local-ivblocks-button .btn {
+    max-width: 100%;
+    white-space: normal;
+}
+
 /* A list item holds paragraphs; the first one sits on the bullet's line, as a tight list. */
 .local-ivblocks-content .local-ivblocks-list > li > p:last-child {
     margin-bottom: 0;
@@ -812,6 +990,113 @@
 
 .local-ivblocks-content .local-ivblocks-figure.local-ivblocks-stretched {
     max-width: none;
+}
+
+/* A gallery (document::export_gallery()): rows of up to three images sharing the row's width equally, in order. Each
+   image keeps its own ratio: its width and height attributes, the stored intrinsic size, let the browser reserve the
+   space before it loads, and `height: auto` keeps the ratio once the width is set; no style attribute is involved. */
+.local-ivblocks-content .local-ivblocks-gallery {
+    margin: 1rem 0;
+}
+
+.local-ivblocks-content .local-ivblocks-gallery-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.local-ivblocks-content .local-ivblocks-gallery-cell {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+}
+
+.local-ivblocks-content .local-ivblocks-gallery-item {
+    display: block;
+    border-radius: 0.25rem;
+}
+
+.local-ivblocks-content .local-ivblocks-gallery-item:focus-visible {
+    outline: 0.2rem solid var(--bs-primary, var(--primary, #0f6cbf));
+    outline-offset: 0.1rem;
+}
+
+.local-ivblocks-content .local-ivblocks-gallery-item img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.25rem;
+}
+
+.local-ivblocks-content .local-ivblocks-gallery-imagecaption {
+    margin-top: 0.25rem;
+}
+
+.local-ivblocks-content .local-ivblocks-gallery-caption {
+    text-align: center;
+}
+
+/* A file card (document::export_file()): one download link holding core's icon, the title and caption, and the size. */
+.local-ivblocks-content .local-ivblocks-file {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 40rem;
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    color: inherit;
+    text-decoration: none;
+    border: 1px solid var(--bs-border-color, var(--border-color, #dee2e6));
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-content .local-ivblocks-file:hover,
+.local-ivblocks-content .local-ivblocks-file:focus-visible {
+    border-color: var(--bs-primary, var(--primary, #0f6cbf));
+}
+
+.local-ivblocks-content .local-ivblocks-file:focus-visible {
+    outline: 0.2rem solid var(--bs-primary, var(--primary, #0f6cbf));
+    outline-offset: 0.1rem;
+}
+
+.local-ivblocks-content .local-ivblocks-file .icon {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    margin: 0;
+}
+
+.local-ivblocks-content .local-ivblocks-file-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.local-ivblocks-content .local-ivblocks-file-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-ivblocks-content .local-ivblocks-file-size {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+}
+
+/* An audio or a video (export_video()): the player, drawn by the media filter when the site enables one, full width. */
+.local-ivblocks-content .local-ivblocks-audio,
+.local-ivblocks-content .local-ivblocks-video {
+    margin: 1rem 0;
+}
+
+.local-ivblocks-content .local-ivblocks-audio audio,
+.local-ivblocks-content .local-ivblocks-video video {
+    display: block;
+    width: 100%;
+    max-width: 100%;
 }
 
 /* The highlight colours of document::HIGHLIGHT_COLOURS, each on the theme's subtle token. */
@@ -991,6 +1276,15 @@
     aspect-ratio: 16 / 9;
 }
 
+.local-ivblocks-content .local-ivblocks-embed-frame.local-ivblocks-embed-h5p,
+.local-ivblocks-content .local-ivblocks-embed-frame.local-ivblocks-embed-geogebra {
+    aspect-ratio: 4 / 3;
+}
+
+.local-ivblocks-content .local-ivblocks-embed-frame.local-ivblocks-embed-googledocs {
+    aspect-ratio: 3 / 4;
+}
+
 .local-ivblocks-content .local-ivblocks-embed-frame iframe {
     position: absolute;
     top: 0;
@@ -1002,6 +1296,39 @@
 
 .local-ivblocks-content .local-ivblocks-warning-title {
     font-weight: 700;
+}
+
+/* A callout's tone is Bootstrap's alert class (document::CALLOUT_CLASSES): the alert pairs its background with its
+   text colour itself on Bootstrap 4 and 5, so this sheet paints no fill and declares no colour token for the tones.
+   The warning keeps the class of the box it always was (local-ivblocks-warning); the other tones carry
+   local-ivblocks-callout. The box's spacing is the alert's, the same for every tone. */
+.local-ivblocks-content .local-ivblocks-callout-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+}
+
+.local-ivblocks-content .local-ivblocks-callout-head .local-ivblocks-warning-title {
+    margin-bottom: 0;
+}
+
+.local-ivblocks-content .local-ivblocks-callout-emoji {
+    font-size: 1.25em;
+    line-height: 1;
+}
+
+/* A link in an alert: Boost Union's compiled CSS has `.alert-<tone> a` with a light literal colour (specificity
+   0,1,1) and no dark-mode override, so on m502 a link in a callout read 1.07 to 2.49:1 in dark mode, on every tone
+   and on the old warning box too (text on the fill measured 4.74 to 11.37:1). This beats it on both roots. On 5.x
+   `--bs-alert-link-color` is the tone's text emphasis, which flips in dark mode; Bootstrap 4.5 has no such token,
+   so the link takes the alert's own text colour. */
+.local-ivblocks-content .local-ivblocks-callout a,
+.local-ivblocks-content .local-ivblocks-warning a,
+.local-ivblocks-editor .local-ivblocks-callout a,
+.local-ivblocks-editor .local-ivblocks-warning a,
+.local-ivblocks-editor .local-ivblocks-ed-callout a {
+    color: var(--bs-alert-link-color, inherit);
 }
 
 .local-ivblocks-content .local-ivblocks-warning-body > :last-child,
@@ -1148,6 +1475,42 @@
 
     .local-ivblocks-content .local-ivblocks-flipcard-back {
         animation: none;
+    }
+}
+
+/* Entrance animations (PLAN-v5, D11). A block is held in its start state only under the armed class, which
+   amd/src/animate.js adds to the content root, so without JavaScript nothing is hidden; it plays when the module gives
+   it local-ivblocks-anim-in, on first entering the viewport. The editor's preview plays the same motion
+   (amd/src/editor/entrance.js PREVIEW). */
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim {
+    transition: opacity 600ms ease-out, transform 600ms ease-out;
+}
+
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim:not(.local-ivblocks-anim-in) {
+    opacity: 0;
+}
+
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim-slide-up:not(.local-ivblocks-anim-in) {
+    transform: translateY(24px);
+}
+
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim-slide-side:not(.local-ivblocks-anim-in) {
+    transform: translateX(24px);
+}
+
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim-zoom:not(.local-ivblocks-anim-in) {
+    transform: scale(0.96);
+}
+
+/* Belt and braces beside the module's own check: a reader who asked for reduced motion sees every block, still. */
+@media (prefers-reduced-motion: reduce) {
+    .local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim {
+        transition: none;
+    }
+
+    .local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim:not(.local-ivblocks-anim-in) {
+        opacity: 1;
+        transform: none;
     }
 }
 

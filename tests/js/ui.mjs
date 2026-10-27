@@ -79,8 +79,10 @@ const strings = {
     label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
         heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
-        table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
-        accordion: 'Accordion', reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', emoji: 'Emoji', markdown: 'Import Markdown'},
+        table: 'Table', image: 'Image', gallery: 'Gallery', file: 'File', audio: 'Audio', video: 'Video file',
+        moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
+        accordion: 'Accordion', reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', button: 'Button', emoji: 'Emoji',
+        markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
         code: 'Inline code', highlight: 'Highlight', highlightNone: 'No highlight', textColor: 'Text colour', textColorNone: 'Default colour', link: 'Link',
         math: 'Formula', subscript: 'Subscript',
@@ -88,15 +90,18 @@ const strings = {
         alignJustify: 'Justify', more: 'More', turnInto: 'Turn into'},
     link: {add: 'Add a link', edit: 'Link', url: 'Link address', remove: 'Remove link', invalid: 'Bad link', ok: 'OK',
         cancel: 'Cancel'},
-    prompt: {embed: 'Video link', embedInvalid: 'Not a video', ok: 'OK', cancel: 'Cancel'},
+    prompt: {embed: 'Link to embed', embedHelp: 'Paste a link from a service', embedInvalid: 'Not a supported link', ok: 'OK', cancel: 'Cancel'},
     block: {label: 'Block actions', insert: 'Insert below', grip: 'Drag', turnInto: 'Turn into', duplicate: 'Duplicate',
-        moveUp: 'Move up', moveDown: 'Move down', delete: 'Delete'},
+        moveUp: 'Move up', moveDown: 'Move down', delete: 'Delete', animate: 'Entrance animation', animateNone: 'None'},
     table: {label: 'Table', addRowAbove: 'Row above', addRowBelow: 'Row below', addColumnLeft: 'Column left',
         addColumnRight: 'Column right', deleteRow: 'Delete row', deleteColumn: 'Delete column', headerRow: 'Header row',
         merge: 'Merge', split: 'Split', delete: 'Delete table', maxRows: 'At most 50 rows.', maxColumns: 'At most 12 columns.'},
     full: {label: 'Editor actions', undo: 'Undo', redo: 'Redo', emoji: 'Emoji', markdown: 'Import Markdown'},
     emoji: {grid: 'Emoji', help: 'Your system has a fuller picker: Windows key + . or Control + Command + Space.'},
-    nodes: {delete: 'Delete', callout: 'Callout', calloutTitle: 'Title', calloutBody: 'Message', accordion: 'Accordion',
+    nodes: {delete: 'Delete', callout: 'Callout', calloutTitle: 'Title', calloutBody: 'Message', calloutTone: 'Tone',
+        calloutEmoji: 'Emoji', calloutEmojiNone: 'No emoji', button: 'Button', buttonText: 'Button text', buttonUrl: 'Link',
+        buttonInvalid: 'Bad link', buttonAlign: 'Alignment', buttonAlignLeft: 'Left', buttonAlignCenter: 'Center', ok: 'OK',
+        cancel: 'Cancel', accordion: 'Accordion',
         exclusive: 'One open', addPanel: 'Add panel', panel: 'Panel', panelOpen: 'Open', panelTitle: 'Panel title',
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
         revealPrompt: 'Prompt', revealBody: 'Answer', flipcard: 'Flip card', flipcardFront: 'Front', flipcardBack: 'Back',
@@ -108,6 +113,10 @@ const strings = {
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
     textColours: [{name: 'blue', label: 'Blue'}, {name: 'red', label: 'Red'}, {name: 'green', label: 'Green'},
         {name: 'grey', label: 'Grey'}],
+    callouttones: [{name: 'info', label: 'Information'}, {name: 'success', label: 'Success'}, {name: 'warning', label: 'Warning'},
+        {name: 'danger', label: 'Danger'}, {name: 'neutral', label: 'Neutral'}],
+    animations: [{name: 'fade', label: 'Fade'}, {name: 'slide-up', label: 'Slide up'},
+        {name: 'slide-side', label: 'Slide in from the side'}, {name: 'zoom', label: 'Zoom'}],
 };
 
 const {mount} = load('local_ivblocks/editor/editor');
@@ -126,7 +135,7 @@ document.getElementById('modal').addEventListener('keydown', (e) => {
 const fresh = (content, extra = {}) => {
     const errors = [];
     const made = mount(holder, {
-        content, strings, imageTypes: ['image/png'], limits: {tableRows: 50, tableColumns: 12},
+        content, strings, imageTypes: ['image/png'], limits: {tableRows: 50, tableColumns: 12, buttonText: 100},
         upload: async() => 'http://x/draftfile.php/5/user/draft/1/new.png',
         pickMoodle: async() => 'http://x/draftfile.php/5/user/draft/1/picked.png',
         onContentError: (error, created) => errors.push([error.message, created]),
@@ -174,7 +183,7 @@ const caret = (editor) => {
 // 1. The "/" menu's entries and filter.
 const top = {inTitle: false, inBody: false, inCell: false};
 const ids = (items) => items.map((item) => item.id).join(',');
-check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 20);
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 25);
 check('the table of contents follows the divider, with its icon and keywords', ids(commands.slashItems(strings.slash, '', top))
     .includes('divider,toc,table') && ids(commands.slashItems(strings.slash, 'summary', top)) === 'toc'
     && ids(commands.slashItems(strings.slash, 'index', top)) === 'toc' && commands.SLASH_ITEMS.find((item) => item.id === 'toc').icon === 'toc');
@@ -185,11 +194,11 @@ check('"/h2" finds heading 2 by its short name', ids(commands.slashItems(strings
 check('accents fold: "/titulo" finds "Título 2"', ids(commands.slashItems(strings.slash, 'titulo', top)) === 'heading2');
 check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).length === 0);
 const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
-check('no container is offered inside a container body', inBody.length === 15
+check('no container is offered inside a container body', inBody.length === 20
     && !inBody.some((item) => item.kind === 'container'), ids(inBody));
 check('nor the table of contents, which sits at the top level only', !inBody.some((item) => item.id === 'toc'), ids(inBody));
 const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
-check('no container and no table inside a table cell', inCell.length === 14 && !inCell.some((item) => item.id === 'table'),
+check('no container and no table inside a table cell', inCell.length === 19 && !inCell.some((item) => item.id === 'table'),
     ids(inCell));
 check('nor the table of contents in a cell', !inCell.some((item) => item.id === 'toc'), ids(inCell));
 
@@ -1088,6 +1097,517 @@ check('from a list item it lands after the list, at the top level', outline(edit
     check('when it has not answered in time the source stays, titled "not previewed"', quiet.title === mathStrings.noPreview
         && quiet.querySelector('.local-ivblocks-ed-mathsource').hidden === false);
     renders = true;
+}
+
+// 13b. The callout's tone and emoji (PLAN-v5, D2).
+{
+    const box = () => holder.querySelector('.local-ivblocks-ed-callout');
+    const barButton = (label) => [...box().querySelectorAll('.local-ivblocks-ed-bar button')].find((b) => b.textContent === label);
+    const calloutAttrs = () => editor.getJSON().content[0].attrs;
+    const click = (element) => element.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    made = fresh(doc(titled('callout', 'T', [p('x')])));
+    ({editor} = made);
+    check('a callout without a tone draws as the warning, on the same alert class the page uses',
+        box().classList.contains('alert') && box().classList.contains('alert-warning'), box().className);
+    const entries = [...box().querySelectorAll('.local-ivblocks-ed-menu-list [role^="menuitem"]')];
+    check('the tone menu lists the five tones by name', entries.map((e) => e.textContent).join() === 'Information,Success,Warning,Danger,Neutral',
+        entries.map((e) => e.textContent));
+    check('the menu button is named "Tone"', barButton('Tone') !== undefined && barButton('Tone').getAttribute('aria-haspopup') === 'menu');
+    click(barButton('Tone'));
+    const checkedTone = () => [...box().querySelectorAll('[role="menuitemradio"][aria-checked="true"]')].map((e) => e.textContent).join();
+    check('the current tone is marked', checkedTone() === 'Warning', checkedTone());
+    click(entries[3]);
+    check('Danger sets the attribute and the box\'s class', calloutAttrs().tone === 'danger' && box().classList.contains('alert-danger')
+        && !box().classList.contains('alert-warning'), [calloutAttrs(), box().className]);
+    click(entries[4]);
+    check('Neutral draws as alert-secondary, as the page does', calloutAttrs().tone === 'neutral'
+        && box().classList.contains('alert-secondary') && !box().classList.contains('alert-danger'), box().className);
+    check('the mark follows the attribute', checkedTone() === 'Neutral', checkedTone());
+    check('the title and body are untouched by a tone change', outline(editor.getJSON()) === 'callout(ivTitle(T),ivBody(paragraph(x)))');
+
+    check('no emoji at first: nothing shown, and no "No emoji" button', box().querySelector('.local-ivblocks-ed-calloutemoji').hidden
+        && barButton('No emoji').hidden && !calloutAttrs().emoji);
+    click(barButton('Emoji'));
+    await tick(40);
+    check('the Emoji button opens the same grid, with its 73 buttons', emojiBox() !== null && emojiButtons().length === 73);
+    emojiButtons()[2].dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    await tick();
+    check('a pick sets the callout\'s emoji instead of inserting text', calloutAttrs().emoji === emojiMod.EMOJI_GROUPS[0][2]
+        && emojiBox() === null && editor.getText().replace(/\s/g, '') === 'Tx', [calloutAttrs(), editor.getText()]);
+    const shown = box().querySelector('.local-ivblocks-ed-calloutemoji');
+    check('the editor shows it, hidden from assistive technology', shown.textContent === emojiMod.EMOJI_GROUPS[0][2] && !shown.hidden
+        && shown.getAttribute('aria-hidden') === 'true');
+    check('and "No emoji" now shows', barButton('No emoji').hidden === false);
+    click(barButton('No emoji'));
+    check('"No emoji" clears the attribute', calloutAttrs().emoji === '' && shown.hidden && barButton('No emoji').hidden, calloutAttrs());
+    check('the tone survived the emoji changes', calloutAttrs().tone === 'neutral');
+    check('the doc keeps its callout as one node', outline(editor.getJSON()) === 'callout(ivTitle(T),ivBody(paragraph(x)))');
+
+    made = fresh(doc(titled('callout', 'T', [p('x')], {tone: 'purple', emoji: ''})));
+    ({editor} = made);
+    check('a tone outside the list draws as the warning, as the server reads it', box().classList.contains('alert-warning')
+        && !box().className.includes('purple'), box().className);
+
+    // The insert path of the grid is unchanged without onPick (the S2 checks above); once more beside a callout.
+    made = fresh(doc(p('a'), titled('callout', 'T', [p('x')])));
+    ({editor} = made);
+    caretIn(editor, 'a', 1);
+    holder.querySelector('.local-ivblocks-ed-fulltoolbar [aria-label="Emoji"]').dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    await tick(40);
+    emojiButtons()[0].dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    await tick();
+    check('the grid from the toolbar still inserts at the caret', editor.getJSON().content[0].content[0].text === `a${emojiMod.EMOJI_GROUPS[0][0]}`
+        && !editor.getJSON().content[1].attrs.emoji, JSON.stringify(editor.getJSON().content));
+}
+
+// 13c. The "/" entries' descriptions (PLAN-v5, D9): shown under the label, named by aria-describedby, never searched.
+{
+    const described = {...strings.slash};
+    for (const item of commands.SLASH_ITEMS) {
+        described[`${item.id}Desc`] = pt[`${item.id}Desc`];
+    }
+    check('every "/" entry has a pt_br description in the lang pack', commands.SLASH_ITEMS.every((item) => pt[`${item.id}Desc`]),
+        commands.SLASH_ITEMS.filter((item) => !pt[`${item.id}Desc`]).map((item) => item.id));
+    check('slashItems carries each description', commands.slashItems(described, '', top)
+        .every((item) => item.description === pt[`${item.id}Desc`]));
+    check('without a description string the field is empty', commands.slashItems(strings.slash, '', top).every((item) => item.description === ''));
+    check('a description is not searched: "/linhas" (in Tabela\'s description) finds nothing', pt.tableDesc.includes('Linhas')
+        && commands.slashItems(described, 'linhas', top).length === 0, commands.slashItems(described, 'linhas', top).map((i) => i.id));
+    check('the tie-break is as before: "/table" lists the table before the table of contents', commands.slashItems(described, 'tab', top)
+        .map((item) => item.id).join() === commands.slashItems(strings.slash, 'tab', top).map((item) => item.id).join());
+    made = fresh(doc(p('')), {strings: {...strings, slash: described}});
+    ({editor} = made);
+    editor.commands.focus();
+    editor.commands.insertContent('/');
+    await tick();
+    const rows = [...holder.querySelectorAll('[role="listbox"] [role="option"]')];
+    check('every option shows a description under its label', rows.length === 25 && rows.every((row) => {
+        const note = row.querySelector('.local-ivblocks-ed-optiondesc');
+        return note && note.textContent.length > 0 && row.querySelector('.local-ivblocks-ed-optiontext').children[0].textContent !== note.textContent;
+    }), rows.length);
+    check('and aria-describedby names that element', rows.every((row) => {
+        const note = row.querySelector('.local-ivblocks-ed-optiondesc');
+        return note.id && row.getAttribute('aria-describedby') === note.id && document.getElementById(note.id) === note;
+    }));
+    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 25);
+    key(editor, 'Escape');
+}
+
+// 13b. The button card (PLAN-v5, D3): "/" inserts it and opens its popover; OK sets the attributes, Cancel on a new empty
+// one removes it, a link the server would drop is refused, and Escape stays inside the editor.
+{
+    const popoverOf = () => holder.querySelector('.local-ivblocks-ed-buttonpopover');
+    const fields = () => ({text: popoverOf().querySelector('input'), url: popoverOf().querySelectorAll('input')[1],
+        align: popoverOf().querySelector('select')});
+    const type = (input, value) => {
+        input.value = value;
+        input.dispatchEvent(new window.Event('input', {bubbles: true}));
+    };
+    const click = (name) => [...popoverOf().querySelectorAll('button')].find((b) => b.textContent === name).click();
+    const buttons = () => outline(editor.getJSON()).split('button(').length - 1;
+    const attrsOf = () => {
+        const found = [];
+        editor.state.doc.descendants((node) => {
+            if (node.type.name === 'button') {
+                found.push(node.attrs);
+            }
+        });
+        return found;
+    };
+    const slash = async(query) => {
+        editor.commands.focus();
+        editor.commands.insertContent(query);
+        await tick();
+        key(editor, 'Enter');
+        await tick(40);
+    };
+
+    check('"/" has a Button entry after the callout, with its icon, keywords and description', ids(commands.slashItems(strings.slash, '', top))
+        .includes('callout,button,emoji') && commands.SLASH_ITEMS.find((i) => i.id === 'button').icon === 'button'
+        && ids(commands.slashItems(strings.slash, 'cta', top)) === 'button' && ids(commands.slashItems(strings.slash, 'action', top)) === 'button'
+        && ids(commands.slashItems(strings.slash, 'link', top)).split(',').includes('button'));
+    check('and the button is offered in a body and in a cell, as a block is', ids(commands.slashItems(strings.slash, 'button', {...top, inBody: true})) === 'button'
+        && ids(commands.slashItems(strings.slash, 'button', {...top, inCell: true})) === 'button');
+    check('the icon exists', load('local_ivblocks/editor/icons').icon('button').startsWith('<svg'));
+
+    made = fresh(doc(p('')));
+    ({editor} = made);
+    await slash('/butt');
+    check('"/button" inserts an empty button card and opens the popover', buttons() === 1 && popoverOf() !== null
+        && popoverOf().getAttribute('role') === 'dialog' && popoverOf().getAttribute('aria-label') === 'Button', outline(editor.getJSON()));
+    check('the popover names Text, Link and Alignment, with OK, Cancel and Delete', popoverOf() && [...popoverOf().querySelectorAll('label')]
+        .map((l) => l.firstChild.textContent).join() === 'Button text,Link,Alignment'
+        && [...popoverOf().querySelectorAll('button')].map((b) => b.textContent).join() === 'OK,Cancel,Delete'
+        && [...popoverOf().querySelectorAll('option')].map((o) => `${o.value}:${o.textContent}`).join() === 'left:Left,center:Center');
+    check('the cap from the limits is the text field\'s maxlength, and focus is in it', fields().text.maxLength === 100
+        && document.activeElement === fields().text);
+    check('the card shows the node\'s name while it has no text', editor.view.dom.querySelector('.local-ivblocks-ed-button button').textContent === 'Button');
+
+    // An invalid link is refused, with the link popover's text, and nothing changes.
+    type(fields().text, 'Enroll now');
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', ' JaVa\tScRiPt:x', 'vbscript:x']) {
+        type(fields().url, bad);
+        click('OK');
+        check(`${bad.trim()} is refused: the popover stays, says why and marks the field`, popoverOf() !== null
+            && popoverOf().querySelector('.local-ivblocks-ed-error').textContent === 'Bad link'
+            && fields().url.getAttribute('aria-invalid') === 'true' && attrsOf()[0].url === '', attrsOf());
+    }
+    type(fields().url, 'https://a.example/x');
+    check('typing again clears the error', popoverOf().querySelector('.local-ivblocks-ed-error').textContent === '');
+    type(fields().text, '   ');
+    click('OK');
+    check('an empty text is refused too, and the field is marked', popoverOf() !== null && fields().text.getAttribute('aria-invalid') === 'true'
+        && attrsOf()[0].text === '');
+    type(fields().text, 'Enroll now');
+    fields().align.value = 'center';
+    click('OK');
+    check('OK sets text, link and alignment, and closes', popoverOf() === null
+        && JSON.stringify(attrsOf()) === JSON.stringify([{animate: null, text: 'Enroll now', url: 'https://a.example/x', align: 'center'}]), attrsOf());
+    const shown = editor.view.dom.querySelector('.local-ivblocks-ed-button');
+    check('the card now shows its text and its alignment', shown.querySelector('button').textContent === 'Enroll now'
+        && shown.classList.contains('local-ivblocks-ed-button-center'));
+    check('the server keeps it as stored: it normalises to the same attributes', JSON.stringify(editor.getJSON().content.find((n) => n.type === 'button').attrs)
+        === '{"animate":null,"text":"Enroll now","url":"https://a.example/x","align":"center"}');
+
+    // A click opens the popover on the stored values; the www. spelling gets https as the link popover gives it.
+    shown.querySelector('button').click();
+    check('a click on the card opens the popover with its values', popoverOf() !== null && fields().text.value === 'Enroll now'
+        && fields().url.value === 'https://a.example/x' && fields().align.value === 'center');
+    type(fields().url, 'www.example.org/page');
+    fields().url.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    check('Enter in a field applies, and www. becomes https', popoverOf() === null && attrsOf()[0].url === 'https://www.example.org/page', attrsOf());
+
+    // Cancel on an existing card changes nothing; Escape too, and neither reaches the modal.
+    shown.querySelector('button').click();
+    type(fields().text, 'Changed');
+    click('Cancel');
+    check('Cancel on an existing card leaves it as it was', popoverOf() === null && attrsOf()[0].text === 'Enroll now' && buttons() === 1);
+    shown.querySelector('button').click();
+    type(fields().text, 'Changed');
+    modalEscapes = 0;
+    const escaped = new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true});
+    fields().text.dispatchEvent(escaped);
+    check('Escape closes the popover with no change and never reaches the modal', popoverOf() === null && attrsOf()[0].text === 'Enroll now'
+        && modalEscapes === 0 && escaped.defaultPrevented && buttons() === 1, modalEscapes);
+
+    // Delete removes the card.
+    shown.querySelector('button').click();
+    click('Delete');
+    check('Delete removes the card', buttons() === 0 && popoverOf() === null, outline(editor.getJSON()));
+
+    // Cancel and Escape on a NEW, empty card remove it.
+    await slash('/butt');
+    check('a new card is there with its popover', buttons() === 1 && popoverOf() !== null);
+    click('Cancel');
+    check('Cancel on a new empty card removes it', buttons() === 0 && popoverOf() === null, outline(editor.getJSON()));
+    await slash('/butt');
+    modalEscapes = 0;
+    const esc = new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true});
+    fields().text.dispatchEvent(esc);
+    check('Escape on a new empty card removes it too, and stays out of the modal', buttons() === 0 && popoverOf() === null
+        && modalEscapes === 0 && esc.defaultPrevented, modalEscapes);
+    check('the editor still has the focus after it closes', editor.view.hasFocus() || document.activeElement === editor.view.dom);
+
+    // The refusal of the caps: a button next to a full body is refused as any block is (slashRefusal).
+    check('slashRefusal knows the entry and lets it through where there is room', commands.slashRefusal(editor, commands.SLASH_ITEMS
+        .find((i) => i.id === 'button')) === null);
+
+    // A card in a container body keeps working; a second popover closes the first.
+    made = fresh(doc(titled('callout', 'T', [p('x')]), {type: 'button', attrs: {text: 'A', url: '/a', align: 'left'}},
+        {type: 'button', attrs: {text: 'B', url: '/b', align: 'left'}}));
+    ({editor} = made);
+    const views = [...editor.view.dom.querySelectorAll('.local-ivblocks-ed-button button')];
+    views[0].click();
+    views[1].click();
+    check('one popover at a time', holder.querySelectorAll('.local-ivblocks-ed-buttonpopover').length === 1
+        && fields().text.value === 'B');
+    click('Cancel');
+    check('a card opened with text is not removed by Cancel', buttons() === 2, outline(editor.getJSON()));
+}
+
+// 13e. The gallery's "/" entry (PLAN-v5, D4): several images make a gallery, one makes an image block.
+{
+    const {runItem} = load('local_ivblocks/editor/slash');
+    const entry = commands.SLASH_ITEMS.find((i) => i.id === 'gallery');
+    check('"/" has a Gallery entry after the image, with its icon, keywords and description',
+        ids(commands.slashItems(strings.slash, '', top)).includes('image,gallery,file') && entry.icon === 'gallery'
+        && ids(commands.slashItems(strings.slash, 'album', top)) === 'gallery'
+        && ids(commands.slashItems(strings.slash, 'photos', top)) === 'gallery'
+        && pt.gallery === 'Galeria' && pt.galleryDesc === 'De duas a nove imagens em linhas');
+    check('the gallery is offered in a body and in a cell, as an image is',
+        ids(commands.slashItems(strings.slash, 'gallery', {...top, inBody: true})) === 'gallery'
+        && ids(commands.slashItems(strings.slash, 'gallery', {...top, inCell: true})) === 'gallery');
+    check('the icon exists', load('local_ivblocks/editor/icons').icon('gallery').startsWith('<svg'));
+    const types = (ed) => ed.getJSON().content.map((block) => block.type).join(',');
+    const run = async(sources, min = 2) => {
+        made = fresh(doc(p('a'), p('')));
+        ({editor} = made);
+        caretIn(editor, '', 0);
+        check(`slashRefusal lets a gallery in (${sources.length})`, commands.slashRefusal(editor, entry) === null);
+        runItem(editor, entry, {chooseImages: async() => sources, galleryMin: min});
+        await tick(20);
+        return editor;
+    };
+    let ed = await run(['http://x/one.png']);
+    const lone = ed.getJSON().content.find((block) => block.type === 'image');
+    check('one image chosen inserts an image block, not a gallery', types(ed).startsWith('paragraph,image')
+        && lone.attrs.src === 'http://x/one.png' && !types(ed).includes('gallery'), types(ed));
+    ed = await run(['http://x/one.png', 'http://x/two.png', 'http://x/three.png']);
+    const made3 = ed.getJSON().content.find((block) => block.type === 'gallery');
+    check('several images insert a gallery holding them in order', made3
+        && made3.attrs.images.map((i) => i.src).join() === 'http://x/one.png,http://x/two.png,http://x/three.png'
+        && made3.attrs.caption === '', types(ed));
+    ed = await run([]);
+    check('no image chosen inserts nothing', !types(ed).includes('gallery') && !types(ed).includes('image'), types(ed));
+    ed = await run(['http://x/one.png', 'http://x/two.png'], undefined);
+    check('without the server\'s galleryMin, two images still make a gallery', types(ed).includes('gallery'), types(ed));
+}
+
+// 13f. The file, audio and video "/" entries (PLAN-v5, D5 and D6): each after the gallery, each opening its own chooser.
+{
+    const {runItem} = load('local_ivblocks/editor/slash');
+    const entries = ['file', 'audio', 'video'].map((id) => commands.SLASH_ITEMS.find((i) => i.id === id));
+    check('"/" lists file, audio and video right after the gallery', ids(commands.slashItems(strings.slash, '', top))
+        .includes('image,gallery,file,audio,video,moodleImage'));
+    check('each has its icon, its kind and its pt_br label and description', entries.every((entry) => entry.kind === 'media'
+        && load('local_ivblocks/editor/icons').icon(entry.icon).startsWith('<svg'))
+        && pt.file === 'Arquivo' && pt.audio === 'Áudio' && pt.video === 'Arquivo de vídeo'
+        && pt.fileDesc === 'Um documento para baixar' && pt.audioDesc === 'Um arquivo de áudio com player'
+        && pt.videoDesc === 'Um vídeo com player e legendas');
+    check('keywords find them', ids(commands.slashItems(strings.slash, 'pdf', top)) === 'file'
+        && ids(commands.slashItems(strings.slash, 'podcast', top)) === 'audio'
+        && ids(commands.slashItems(strings.slash, 'mp4', top)) === 'video');
+    check('they are offered in a body and in a cell, as an image is',
+        ids(commands.slashItems(strings.slash, 'audio', {...top, inBody: true})) === 'audio'
+        && ids(commands.slashItems(strings.slash, 'audio', {...top, inCell: true})) === 'audio');
+    const types = (ed) => ed.getJSON().content.map((block) => block.type).join(',');
+    for (const entry of entries) {
+        made = fresh(doc(p('a'), p('')));
+        ({editor} = made);
+        caretIn(editor, '', 0);
+        check(`slashRefusal lets a ${entry.id} card in`, commands.slashRefusal(editor, entry) === null);
+        const asked = [];
+        runItem(editor, entry, {chooseMedia: async(kind) => {
+            asked.push(kind);
+            return {type: kind, attrs: {src: `http://x/draftfile.php/5/user/draft/1/a.${kind}`}};
+        }});
+        await tick(20);
+        check(`"/${entry.id}" asks for its own kind and inserts the card`, asked.join() === entry.id
+            && types(editor).startsWith(`paragraph,${entry.id}`), [asked, types(editor)]);
+        made = fresh(doc(p('a'), p('')));
+        ({editor} = made);
+        caretIn(editor, '', 0);
+        runItem(editor, entry, {chooseMedia: async() => null});
+        await tick(20);
+        check(`a refused or failed ${entry.id} inserts nothing`, !types(editor).includes(entry.id), types(editor));
+    }
+    // The chooser offers the card's extensions only: the dialogue's input carries them in `accept`.
+    made = fresh(doc(p('')), {fileTypes: {file: ['.pdf', '.docx'], audio: ['.mp3'], video: ['.mp4'], track: ['.vtt']}});
+    ({editor} = made);
+    let accepted = null;
+    const click = window.HTMLInputElement.prototype.click;
+    window.HTMLInputElement.prototype.click = function() {
+        accepted = this.type === 'file' ? this.accept : accepted;
+    };
+    editor.commands.focus();
+    editor.commands.insertContent('/pdf');
+    await tick();
+    key(editor, 'Enter');
+    await tick();
+    window.HTMLInputElement.prototype.click = click;
+    check('"/file" opens the file chooser filtered by the card\'s extensions', accepted === '.pdf,.docx', accepted);
+}
+
+// 13g. More embed services and "/embed <link>" (PLAN-v5, D8 and D9).
+{
+    const {idFromLink, videoFromLink, playerUrl, isVideoId, SERVICES} = load('local_ivblocks/editor/embed');
+    const fixture = JSON.parse(readFileSync(`${root}tests/fixtures/embed-links.json`, 'utf8'));
+    const wrong = [];
+    for (const c of fixture) {
+        const any = videoFromLink(c.url);
+        const same = c.id === null
+            ? idFromLink(c.service, c.url) === null && (any === null || any.service !== c.service)
+            : idFromLink(c.service, c.url) === c.id && any !== null && any.service === c.service && any.id === c.id;
+        if (!same) {
+            wrong.push(c.label);
+        }
+    }
+    check(`the editor reads the ${fixture.length} links of tests/fixtures/embed-links.json as the server does`, wrong.length === 0, wrong);
+    check('every service of the fixture is one the editor knows, and the other way round',
+        [...new Set(fixture.map((c) => c.service))].filter((name) => name !== 'instagram').sort().join() === [...SERVICES].sort().join());
+    check('the editor frames only ids of the service\'s shape, with the server\'s player URLs',
+        isVideoId('h5p', 'demo/12345') && !isVideoId('h5p', 'demo/12345\n') && !isVideoId('geogebra', 'ab')
+        && playerUrl('h5p', 'demo/12345') === 'https://demo.h5p.com/content/12345/embed'
+        && playerUrl('googledocs', 'A'.repeat(20)) === `https://docs.google.com/document/d/e/${'A'.repeat(20)}/pub?embedded=true`);
+    check('the embed entry is "Incorporar" in pt_br and keeps its id, and its keywords name the new services',
+        pt.embed === 'Incorporar' && pt.embedDesc === 'YouTube, Vimeo, Google Slides e Docs, H5P, GeoGebra'
+        && ids(commands.slashItems(strings.slash, 'geogebra', top)) === 'embed' && ids(commands.slashItems(strings.slash, 'h5p', top)) === 'embed');
+
+    const typeSlash = async(typed, content = doc(p(''))) => {
+        made = fresh(content);
+        ({editor} = made);
+        editor.commands.focus();
+        editor.commands.insertContent(typed);
+        await tick();
+        return editor;
+    };
+    const embeds = (ed) => ed.getJSON().content.filter((block) => block.type === 'embed').map((block) => block.attrs);
+    const options = () => [...holder.querySelectorAll('.local-ivblocks-ed-slash [role="option"]')].map((o) => o.textContent);
+
+    let ed = await typeSlash('/embed https://demo.h5p.com/content/12345/embed');
+    check('"/embed <link>" keeps the menu open on the embed entry alone', options().length === 1 && options()[0].startsWith('Video'), options());
+    key(ed, 'Enter');
+    await tick(20);
+    check('Enter inserts that embed at once, with no prompt and no leftover text', embeds(ed).length === 1
+        && embeds(ed)[0].service === 'h5p' && embeds(ed)[0].id === 'demo/12345' && holder.querySelector('[role="dialog"]') === null
+        && !ed.state.doc.textContent.includes('/embed'), outline(ed.getJSON()));
+    ed = await typeSlash('/embed   https://www.geogebra.org/m/mcqjbpqy');
+    key(ed, 'Enter');
+    await tick(20);
+    check('several spaces after the command are fine', embeds(ed).length === 1 && embeds(ed)[0].id === 'mcqjbpqy', embeds(ed));
+    ed = await typeSlash('/https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8/pub?start=false&loop=false');
+    key(ed, 'Enter');
+    await tick(20);
+    check('a link typed straight after the "/" inserts its embed', embeds(ed).length === 1 && embeds(ed)[0].service === 'googleslides'
+        && embeds(ed)[0].id === '2PACX-1vTxJhs1SMd4q3t78e-n8', embeds(ed));
+    ed = await typeSlash('See /embed https://vimeo.com/76979871', doc(p('')));
+    key(ed, 'Enter');
+    await tick(20);
+    check('the command works after a space in a sentence too, and keeps the words before it', embeds(ed).length === 1
+        && embeds(ed)[0].service === 'vimeo' && ed.state.doc.textContent.startsWith('See'), outline(ed.getJSON()));
+
+    ed = await typeSlash('a/embed https://vimeo.com/76979871');
+    check('a "/" glued to a word opens nothing', options().length === 0 && embeds(ed).length === 0, options());
+    ed = await typeSlash('/ some words after a slash');
+    check('a slash and a sentence do not keep the menu open', options().length === 0, options());
+    ed = await typeSlash('/table of nothing');
+    check('only the embed command takes spaces: "/table of nothing" closes the menu', options().length === 0, options());
+
+    ed = await typeSlash('/embed https://evil.example/video');
+    check('"/embed" with a link of no accepted service still offers the embed entry', options().length === 1, options());
+    key(ed, 'Enter');
+    await tick(20);
+    let box = holder.querySelector('[role="dialog"]');
+    check('and picking it opens the prompt, with its help text', embeds(ed).length === 0 && box
+        && box.textContent.includes('Paste a link from a service') && box.getAttribute('aria-label') === 'Link to embed', embeds(ed));
+    const input = box.querySelector('input');
+    input.value = 'https://evil.example/video';
+    input.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    check('the prompt refuses a link of no accepted service, names the reason and stays open',
+        holder.querySelector('[role="dialog"]') !== null && box.textContent.includes('Not a supported link')
+        && input.getAttribute('aria-invalid') === 'true' && embeds(ed).length === 0);
+    input.value = 'https://docs.google.com/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8/pub';
+    input.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    await tick(20);
+    check('a link of an accepted service is then inserted', embeds(ed).length === 1 && embeds(ed)[0].service === 'googledocs'
+        && holder.querySelector('[role="dialog"]') === null, embeds(ed));
+}
+
+// 13h. Entrance animations (PLAN-v5, D11): the grip's menu sets and clears a top-level block's animation, marks the
+// choice, plays it once unless reduced motion is asked for, and offers nothing below the top level; a marker names it.
+{
+    const entrance = load('local_ivblocks/editor/entrance');
+    const click = (element) => element.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    const played = [];
+    let reduced = false;
+    window.matchMedia = (query) => ({matches: reduced && query === '(prefers-reduced-motion: reduce)', media: query});
+    window.HTMLElement.prototype.animate = function(keyframes, options) {
+        played.push({element: this, keyframes, options});
+        return {cancel: () => null};
+    };
+    const hover = (pos) => {
+        const drag = editor.extensionManager.extensions.find((extension) => extension.name === 'dragHandle');
+        drag.options.onNodeChange({node: editor.state.doc.nodeAt(pos), pos});
+    };
+    const openMenu = () => {
+        click(holder.querySelector('.local-ivblocks-ed-grip'));
+        return actionMenuOpen();
+    };
+    // The grip's menus float in the holder; a callout's tone menu is a list of its own bar, always in the page.
+    const actionMenuOpen = () => holder.querySelector('.local-ivblocks-ed-floating[role="menu"]');
+    const entryNamed = (menu, label) => [...menu.querySelectorAll('[role^="menuitem"]')].find((e) => e.textContent === label);
+    const animations = () => editor.getJSON().content.map((block) => (block.attrs || {}).animate || null);
+    const marks = () => [...holder.querySelectorAll('.local-ivblocks-ed-animmark')];
+    const nestedAnimations = () => JSON.stringify(editor.getJSON().content.map((block) => block.content || []))
+        .includes('"animate":"');
+
+    made = fresh(doc(p('Top'), titled('callout', 'T', [p('Inner')]), p('Other')));
+    ({editor} = made);
+    check('a document opens with no animation and no marker', animations().every((a) => a === null) && marks().length === 0);
+
+    hover(0);
+    let menu = openMenu();
+    const item = menu && entryNamed(menu, 'Entrance animation');
+    check('the grip\'s menu of a top-level block offers "Entrance animation"', item !== undefined, menu && menu.textContent);
+    click(item);
+    menu = actionMenuOpen();
+    check('which opens a menu of its own, named after it', menu && menu.getAttribute('aria-label') === 'Entrance animation');
+    const radios = [...menu.querySelectorAll('[role="menuitemradio"]')];
+    check('listing None and the server\'s four, by name', radios.map((e) => e.textContent).join()
+        === 'None,Fade,Slide up,Slide in from the side,Zoom', radios.map((e) => e.textContent));
+    check('None is the current choice', radios.map((e) => e.getAttribute('aria-checked')).join() === 'true,false,false,false,false');
+    click(entryNamed(menu, 'Slide up'));
+    await tick(40);
+    check('Slide up sets the attribute on that block only', animations().join() === 'slide-up,,', animations());
+    check('and closes the menu', actionMenuOpen() === null);
+    check('the choice plays once on the block, with the page\'s motion', played.length === 1
+        && played[0].element === editor.view.nodeDOM(0) && played[0].options.duration === 600
+        && played[0].options.easing === 'ease-out'
+        && JSON.stringify(played[0].keyframes) === JSON.stringify(entrance.PREVIEW['slide-up']), played.map((x) => x.options));
+    check('a marker names the animation', marks().length === 1 && marks()[0].getAttribute('aria-label') === 'Slide up'
+        && marks()[0].getAttribute('role') === 'img', marks().map((m) => m.outerHTML));
+
+    hover(0);
+    click(entryNamed(openMenu(), 'Entrance animation'));
+    menu = actionMenuOpen();
+    check('the menu marks the current choice', [...menu.querySelectorAll('[aria-checked="true"]')].map((e) => e.textContent).join()
+        === 'Slide up');
+    reduced = true;
+    click(entryNamed(menu, 'Zoom'));
+    await tick(40);
+    check('under reduced motion the choice is set and nothing plays', animations()[0] === 'zoom' && played.length === 1,
+        [animations(), played.length]);
+    check('the marker follows', marks().length === 1 && marks()[0].getAttribute('aria-label') === 'Zoom');
+    reduced = false;
+
+    hover(0);
+    click(entryNamed(openMenu(), 'Entrance animation'));
+    click(entryNamed(actionMenuOpen(), 'None'));
+    await tick(40);
+    check('None clears it, and plays nothing', animations()[0] === null && played.length === 1, animations());
+    check('and the marker goes', marks().length === 0);
+
+    const innerPos = findPos(editor, (node) => node.type.name === 'paragraph' && node.textContent === 'Inner');
+    hover(innerPos);
+    menu = openMenu();
+    check('a block inside a container is offered no animation', menu && entryNamed(menu, 'Entrance animation') === undefined
+        && entryNamed(menu, 'Duplicate') !== undefined, menu && menu.textContent);
+    key(editor, 'Escape');
+    menu.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    check('nor can one be set there', entrance.setAnimation(editor.state, innerPos, 'fade') === null
+        && entrance.animationAt(editor.state.doc, innerPos) === null);
+    check('a name of another shape is refused at the top level', entrance.setAnimation(editor.state, 0, 'Fade" x') === null);
+    hover(findPos(editor, (node) => node.type.name === 'callout'));
+    menu = openMenu();
+    check('the container itself is offered one', menu && entryNamed(menu, 'Entrance animation') !== undefined);
+    menu.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+
+    // A block that arrives below the top level with an animation loses it, as the server's save would drop it.
+    editor.view.dispatch(editor.state.tr.insert(innerPos, editor.schema.nodes.paragraph.create({animate: 'fade'},
+        editor.schema.text('Moved'))));
+    check('a block put into a container loses its animation at once', !nestedAnimations()
+        && editor.getText().includes('Moved'), JSON.stringify(editor.getJSON()));
+
+    made = fresh(doc({...p('Stored'), attrs: {animate: 'fade'}}, titled('flipcard', 'F', [p('B')], {animate: 'zoom'})));
+    ({editor} = made);
+    await tick(40);
+    check('a stored animation opens with its markers', made.errors.length === 0 && animations().join() === 'fade,zoom'
+        && marks().map((m) => m.getAttribute('aria-label')).join() === 'Fade,Zoom', [made.errors, animations()]);
+    check('the editor\'s HTML carries it as data-iv-animate', editor.getHTML().includes('data-iv-animate="fade"'));
+    editor.commands.setContent('<p data-iv-animate="Bad name">x</p><p data-iv-animate="slide-side">y</p>');
+    check('parsing keeps a name of the right shape only', animations().join() === ',slide-side', animations());
+    delete window.HTMLElement.prototype.animate;
+    delete window.matchMedia;
 }
 
 // 14. Item 4 still opens whole.

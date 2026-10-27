@@ -10,6 +10,7 @@
         "type": "heading",
         "attrs": {
           "textAlign": null,
+          "animate": null,
           "level": 2
         },
         "content": [
@@ -23,6 +24,7 @@
         "type": "heading",
         "attrs": {
           "textAlign": null,
+          "animate": null,
           "level": 2
         },
         "content": [
@@ -35,7 +37,8 @@
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         },
         "content": [
           {
@@ -122,7 +125,8 @@
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         },
         "content": [
           {
@@ -133,6 +137,9 @@
       },
       {
         "type": "bulletList",
+        "attrs": {
+          "animate": null
+        },
         "content": [
           {
             "type": "listItem",
@@ -140,7 +147,8 @@
               {
                 "type": "paragraph",
                 "attrs": {
-                  "textAlign": null
+                  "textAlign": null,
+                  "animate": null
                 },
                 "content": [
                   {
@@ -160,6 +168,9 @@
               },
               {
                 "type": "bulletList",
+                "attrs": {
+                  "animate": null
+                },
                 "content": [
                   {
                     "type": "listItem",
@@ -167,7 +178,8 @@
                       {
                         "type": "paragraph",
                         "attrs": {
-                          "textAlign": null
+                          "textAlign": null,
+                          "animate": null
                         },
                         "content": [
                           {
@@ -188,7 +200,8 @@
               {
                 "type": "paragraph",
                 "attrs": {
-                  "textAlign": null
+                  "textAlign": null,
+                  "animate": null
                 },
                 "content": [
                   {
@@ -204,6 +217,7 @@
       {
         "type": "orderedList",
         "attrs": {
+          "animate": null,
           "start": 3,
           "type": "1"
         },
@@ -214,7 +228,8 @@
               {
                 "type": "paragraph",
                 "attrs": {
-                  "textAlign": null
+                  "textAlign": null,
+                  "animate": null
                 },
                 "content": [
                   {
@@ -226,6 +241,7 @@
               {
                 "type": "orderedList",
                 "attrs": {
+                  "animate": null,
                   "start": 1,
                   "type": "a"
                 },
@@ -236,7 +252,8 @@
                       {
                         "type": "paragraph",
                         "attrs": {
-                          "textAlign": null
+                          "textAlign": null,
+                          "animate": null
                         },
                         "content": [
                           {
@@ -257,7 +274,8 @@
               {
                 "type": "paragraph",
                 "attrs": {
-                  "textAlign": null
+                  "textAlign": null,
+                  "animate": null
                 },
                 "content": [
                   {
@@ -272,11 +290,15 @@
       },
       {
         "type": "blockquote",
+        "attrs": {
+          "animate": null
+        },
         "content": [
           {
             "type": "paragraph",
             "attrs": {
-              "textAlign": null
+              "textAlign": null,
+              "animate": null
             },
             "content": [
               {
@@ -289,6 +311,9 @@
       },
       {
         "type": "table",
+        "attrs": {
+          "animate": null
+        },
         "content": [
           {
             "type": "tableRow",
@@ -305,7 +330,8 @@
                   {
                     "type": "paragraph",
                     "attrs": {
-                      "textAlign": null
+                      "textAlign": null,
+                      "animate": null
                     },
                     "content": [
                       {
@@ -328,7 +354,8 @@
                   {
                     "type": "paragraph",
                     "attrs": {
-                      "textAlign": null
+                      "textAlign": null,
+                      "animate": null
                     },
                     "content": [
                       {
@@ -356,7 +383,8 @@
                   {
                     "type": "paragraph",
                     "attrs": {
-                      "textAlign": null
+                      "textAlign": null,
+                      "animate": null
                     },
                     "content": [
                       {
@@ -368,7 +396,8 @@
                   {
                     "type": "paragraph",
                     "attrs": {
-                      "textAlign": null
+                      "textAlign": null,
+                      "animate": null
                     },
                     "content": [
                       {
@@ -391,7 +420,8 @@
                   {
                     "type": "paragraph",
                     "attrs": {
-                      "textAlign": null
+                      "textAlign": null,
+                      "animate": null
                     },
                     "content": [
                       {
@@ -419,7 +449,8 @@
                   {
                     "type": "paragraph",
                     "attrs": {
-                      "textAlign": null
+                      "textAlign": null,
+                      "animate": null
                     },
                     "content": [
                       {
@@ -440,12 +471,16 @@
         ]
       },
       {
-        "type": "horizontalRule"
+        "type": "horizontalRule",
+        "attrs": {
+          "animate": null
+        }
       },
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         },
         "content": [
           {

@@ -5,7 +5,8 @@ material. Each is rebuilt as a node of our own on the Tiptap bundle we already s
 
 It was written on 2026-10-26, on top of 0.5.0 (`docs/PLAN-v4.md`; release PR #12, open when this was
 written). Nothing is implemented. The owner accepted the proposals the same day (at the end), and answered
-questions 6 and 8 in a second round.
+questions 6 and 8 in a second round. S1 to S4, S6, S6b and S7 were built on branch `v5-cards` on 2026-10-26
+and 27 and ship as 0.6.0; S5 (the bookmark) is for 0.7.0, and S8 is the owner's manual pass.
 
 The rules of v1 to v4 hold:
 - **Never trust the editor's JSON:** normalise on save, and clean or escape again on render.
@@ -185,6 +186,52 @@ needs:
 - **Widths:** cards that can be wide (image, gallery, video, embed, bookmark) share one width control (regular,
   wide), with the plugin's existing `wide` meaning. Full width is owner question 9.
 
+### D11. Entrance animations that follow the viewport
+
+Added by the owner on 2026-10-26, while S2 was being built: "animações de entrada que acompanham o viewport, só
+anima ao chegar no campo de visão". Tiptap has no extension for this (an npm search found none), and it would
+not help: the learner reads our server render, not the editor. The choices below were made for the owner, who
+was away, and are marked for review (owner question 12).
+
+- **Attribute.** A top-level block or container may carry `animate`, one name from `document::ANIMATIONS`:
+  `fade`, `slide-up`, `slide-side`, `zoom`.
+  - Blocks nested in a container animate with it, so `normalise()` drops the attribute below the top level.
+  - A name outside the list is dropped.
+  - Nothing is stored for "none".
+  - In the editor it is a global attribute (`addGlobalAttributes`) on the top-level types. The lockstep test
+    lists it on each.
+- **Render.** The block gets `local-ivblocks-anim local-ivblocks-anim-<name>`, the class taken from the list,
+  never from the stored string. The markup alone hides nothing.
+- **Trigger, on entering the viewport, once.**
+  - Who arms it: `fbmain.js`'s `postContentRender()`, which already runs on the learner's page after flexbook
+    inserts the content.
+  - What it loads: a small module, `local_ivblocks/animate`, imported only when the content holds a
+    `.local-ivblocks-anim`. It is never the editor bundle.
+  - How it arms: it adds `local-ivblocks-anim-armed` to the content root and observes each block with an
+    `IntersectionObserver` (threshold 0.15). When a block crosses into view it gets `local-ivblocks-anim-in`, and
+    the observer stops watching it. Scrolling back never replays the animation.
+  - Why this order: the CSS hides an animated block only under `.local-ivblocks-anim-armed`, so without JavaScript
+    (the Moodle App, a failed module, a crawler) every block is simply there.
+- **Motion.**
+  - The keyframes live in `styles.css`: 600 ms, ease-out, a 24px travel for the slides and 0.96 for the zoom.
+  - Under `prefers-reduced-motion: reduce`, the armed state does not hide and nothing moves.
+  - No stagger and no delay setting in this round.
+  - Why not `animation-timeline: view()` alone: it needs no script, but the fleet's stylelint rejects
+    properties its csstree does not know (it rejected `text-wrap` and `color-mix()`), and browser support is
+    partial. It can replace the module later.
+- **Editor.**
+  - The grip menu gains "Entrance animation" (None, Fade, Slide up, Slide in from the side, Zoom), offered on
+    top-level blocks only.
+  - An animated block shows a small marker in the editor and plays its animation once when it is chosen, so the
+    author sees it. Reduced motion is respected there too.
+- **Cap.** None in this round. The owner may ask for one (question 12).
+- **Gates:**
+  - any animation name kept;
+  - the attribute kept below the top level;
+  - the class built from the stored string;
+  - the armed class added before checking for reduced motion, so a reader who asked for no motion gets hidden
+    blocks. This is a JS mutation, held by a jsdom check.
+
 ### D10. What changes for privacy
 
 Nothing new: files keep their uploader through mod_flexbook's file area, as images do. No card stores a user id.
@@ -203,6 +250,7 @@ harnesses, the schema check and the stage's gates swept on pgsql and MariaDB.
 | S4 | File, audio, video (D5, D6) | Types are checked against the stored mimetype, with a gate. Media plays through the stack's media filter. Sizes come from the stored file. |
 | S5 | Bookmark (D7) | The service is proven to refuse a blocked host, a non-HTML answer, an oversize answer and a user without `mod/flexbook:edit`, with gates. `security-diff-read` has been run, and an MDL Shield review when the owner says so. |
 | S6 | Embed providers (D8) | Each provider has an id pattern, a URL, sandbox tests and a gate. |
+| S6b | Entrance animations (D11) | Every block renders as before without the attribute. Without JavaScript nothing is hidden. Under reduced motion nothing moves. A block animates once when it first enters the viewport (jsdom with a stubbed observer, and Behat on the learner's page). The gates go red. |
 | S7 | Release gate: Behat per card, version, CHANGELOG | The PR pipeline is green on its final head. |
 | S8 | Owner's manual pass (light and dark, 4.5, 5.2, 5.3; a screen reader on the gallery and the media) | Sign-off. |
 
@@ -234,6 +282,9 @@ The owner accepted the proposals as written:
 9. **Widths:** regular and wide only.
 10. **Releases:** 0.6.0 without the bookmark, 0.7.0 with it, after its security review.
 11. **Code block:** still out.
+12. **Entrance animations** (added the same night, D11): asked for as "only when it reaches the field of view".
+    The vocabulary (fade, slide up, slide from the side, zoom), the 600 ms timing, the top-level-only rule and
+    "no cap" were chosen for the owner and are to be confirmed. They ship in 0.6.0 (S6b).
 
 ## Owner questions, as asked
 

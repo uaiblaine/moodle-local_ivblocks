@@ -10,6 +10,7 @@
         "type": "heading",
         "attrs": {
           "textAlign": null,
+          "animate": null,
           "level": 2
         },
         "content": [
@@ -23,6 +24,7 @@
         "type": "heading",
         "attrs": {
           "textAlign": null,
+          "animate": null,
           "level": 2
         },
         "content": [
@@ -35,7 +37,8 @@
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         }
       }
     ]

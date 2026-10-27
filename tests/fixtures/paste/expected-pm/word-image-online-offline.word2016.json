@@ -9,7 +9,8 @@
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         },
         "content": [
           {
@@ -21,6 +22,7 @@
       {
         "type": "image",
         "attrs": {
+          "animate": null,
           "src": "http://x/draftfile.php/5/user/draft/1/image-1.jpg",
           "alt": null,
           "title": null,
@@ -33,7 +35,8 @@
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         },
         "content": [
           {
@@ -45,6 +48,7 @@
       {
         "type": "image",
         "attrs": {
+          "animate": null,
           "src": "http://x/draftfile.php/5/user/draft/1/image-2.png",
           "alt": null,
           "title": null,
@@ -57,7 +61,8 @@
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         },
         "content": [
           {
@@ -69,6 +74,7 @@
       {
         "type": "image",
         "attrs": {
+          "animate": null,
           "src": "http://x/draftfile.php/5/user/draft/1/image-3.png",
           "alt": null,
           "title": null,
@@ -81,7 +87,8 @@
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         }
       }
     ]

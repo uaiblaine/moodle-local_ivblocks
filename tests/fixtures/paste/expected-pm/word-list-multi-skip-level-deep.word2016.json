@@ -9,6 +9,7 @@
       {
         "type": "orderedList",
         "attrs": {
+          "animate": null,
           "start": 1,
           "type": "1"
         },
@@ -19,7 +20,8 @@
               {
                 "type": "paragraph",
                 "attrs": {
-                  "textAlign": null
+                  "textAlign": null,
+                  "animate": null
                 },
                 "content": [
                   {
@@ -31,6 +33,7 @@
               {
                 "type": "orderedList",
                 "attrs": {
+                  "animate": null,
                   "start": 1,
                   "type": "a"
                 },
@@ -41,7 +44,8 @@
                       {
                         "type": "paragraph",
                         "attrs": {
-                          "textAlign": null
+                          "textAlign": null,
+                          "animate": null
                         },
                         "content": [
                           {
@@ -53,6 +57,7 @@
                       {
                         "type": "orderedList",
                         "attrs": {
+                          "animate": null,
                           "start": 1,
                           "type": "1"
                         },
@@ -63,7 +68,8 @@
                               {
                                 "type": "paragraph",
                                 "attrs": {
-                                  "textAlign": null
+                                  "textAlign": null,
+                                  "animate": null
                                 },
                                 "content": [
                                   {
@@ -80,7 +86,8 @@
                               {
                                 "type": "paragraph",
                                 "attrs": {
-                                  "textAlign": null
+                                  "textAlign": null,
+                                  "animate": null
                                 },
                                 "content": [
                                   {
@@ -97,7 +104,8 @@
                               {
                                 "type": "paragraph",
                                 "attrs": {
-                                  "textAlign": null
+                                  "textAlign": null,
+                                  "animate": null
                                 },
                                 "content": [
                                   {
@@ -114,7 +122,8 @@
                               {
                                 "type": "paragraph",
                                 "attrs": {
-                                  "textAlign": null
+                                  "textAlign": null,
+                                  "animate": null
                                 },
                                 "content": [
                                   {
@@ -131,7 +140,8 @@
                               {
                                 "type": "paragraph",
                                 "attrs": {
-                                  "textAlign": null
+                                  "textAlign": null,
+                                  "animate": null
                                 },
                                 "content": [
                                   {
@@ -155,7 +165,8 @@
       {
         "type": "paragraph",
         "attrs": {
-          "textAlign": null
+          "textAlign": null,
+          "animate": null
         }
       }
     ]

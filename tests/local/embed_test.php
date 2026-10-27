@@ -31,27 +31,18 @@ final class embed_test extends \basic_testcase {
     /**
      * Links and the id each must yield, or null when the link must be refused.
      *
+     * The list is tests/fixtures/embed-links.json, the one the editor's jsdom harness reads too, so the two
+     * halves of the allow-list cannot drift apart.
+     *
      * @return array
      */
     public static function links_provider(): array {
-        return [
-            'youtube watch' => ['youtube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
-            'youtube watch with time' => ['youtube', 'https://youtube.com/watch?v=dQw4w9WgXcQ&t=42', 'dQw4w9WgXcQ'],
-            'youtube short link' => ['youtube', 'https://youtu.be/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
-            'youtube shorts' => ['youtube', 'https://www.youtube.com/shorts/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
-            'youtube embed' => ['youtube', 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
-            'youtube id too short' => ['youtube', 'https://www.youtube.com/watch?v=abc', null],
-            'youtube id with quote' => ['youtube', 'https://www.youtube.com/watch?v=dQw4w9WgX"Q', null],
-            'youtube id with trailing newline' => ['youtube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ%0A', null],
-            'youtube lookalike host' => ['youtube', 'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ', null],
-            'youtube javascript scheme' => ['youtube', 'javascript://youtube.com/watch?v=dQw4w9WgXcQ', null],
-            'youtube id from another service host' => ['youtube', 'https://vimeo.com/dQw4w9WgXcQ', null],
-            'vimeo page' => ['vimeo', 'https://vimeo.com/76979871', '76979871'],
-            'vimeo player' => ['vimeo', 'https://player.vimeo.com/video/76979871', '76979871'],
-            'vimeo non numeric' => ['vimeo', 'https://vimeo.com/channels/staffpicks', null],
-            'vimeo other host' => ['vimeo', 'https://evil.example/76979871', null],
-            'service not allowed' => ['instagram', 'https://www.instagram.com/p/abc/', null],
-        ];
+        $fixture = json_decode(file_get_contents(__DIR__ . '/../fixtures/embed-links.json'), true, 512, JSON_THROW_ON_ERROR);
+        $cases = [];
+        foreach ($fixture as $case) {
+            $cases[$case['label']] = [$case['service'], $case['url'], $case['id']];
+        }
+        return $cases;
     }
 
     /**
@@ -64,13 +55,85 @@ final class embed_test extends \basic_testcase {
      */
     public function test_video_id(string $service, string $source, ?string $expected): void {
         $this->assertSame($expected, embed::video_id($service, $source));
+        if ($expected !== null) {
+            $this->assertTrue(embed::is_video_id($service, $expected));
+        }
+    }
+
+    /**
+     * The fixture covers every service and refuses something for each.
+     */
+    public function test_fixture_covers_every_service(): void {
+        $fixture = json_decode(file_get_contents(__DIR__ . '/../fixtures/embed-links.json'), true);
+        foreach (embed::SERVICES as $service) {
+            $mine = array_filter($fixture, fn($case) => $case['service'] === $service);
+            $this->assertNotEmpty(array_filter($mine, fn($case) => $case['id'] !== null), $service);
+            $this->assertNotEmpty(array_filter($mine, fn($case) => $case['id'] === null), $service);
+        }
+    }
+
+    /**
+     * Ids that are not of a service's shape, newline included, are refused.
+     */
+    public function test_is_video_id_refuses_other_shapes(): void {
+        $pub = '2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl';
+        $this->assertFalse(embed::is_video_id('googleslides', $pub . "\n"));
+        $this->assertFalse(embed::is_video_id('googledocs', str_repeat('a', 201)));
+        $this->assertFalse(embed::is_video_id('googleslides', 'short'));
+        $this->assertFalse(embed::is_video_id('h5p', "demo/12345\n"));
+        $this->assertFalse(embed::is_video_id('h5p', 'a.b/12345'));
+        $this->assertFalse(embed::is_video_id('h5p', 'demo/' . str_repeat('1', 31)));
+        $this->assertFalse(embed::is_video_id('h5p', '12345'));
+        $this->assertFalse(embed::is_video_id('geogebra', "mcqjbpqy\n"));
+        $this->assertFalse(embed::is_video_id('geogebra', 'abc'));
+        $this->assertFalse(embed::is_video_id('instagram', 'abcdefghij'));
     }
 
     /**
      * The player URL is built from the id on the service's own host.
      */
     public function test_player_url(): void {
+        $pub = '2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl';
         $this->assertSame('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', embed::player_url('youtube', 'dQw4w9WgXcQ'));
         $this->assertSame('https://player.vimeo.com/video/76979871?title=0&byline=0', embed::player_url('vimeo', '76979871'));
+        $this->assertSame(
+            'https://docs.google.com/presentation/d/e/' . $pub . '/embed?start=false&loop=false',
+            embed::player_url('googleslides', $pub)
+        );
+        $this->assertSame(
+            'https://docs.google.com/document/d/e/' . $pub . '/pub?embedded=true',
+            embed::player_url('googledocs', $pub)
+        );
+        $this->assertSame('https://demo.h5p.com/content/12345/embed', embed::player_url('h5p', 'demo/12345'));
+        $this->assertSame('https://www.geogebra.org/material/iframe/id/mcqjbpqy', embed::player_url('geogebra', 'mcqjbpqy'));
+    }
+
+    /**
+     * The player URL comes from the id the link yielded, never from the link itself.
+     */
+    public function test_player_url_ignores_the_link_it_came_from(): void {
+        $link = 'https://demo.h5p.com/content/12345/embed?redirect=https://evil.example/&x=1#frag';
+        $id = embed::video_id('h5p', $link);
+        $this->assertSame('https://demo.h5p.com/content/12345/embed', embed::player_url('h5p', $id));
+        $link = 'https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8/pub?next=https://evil.example/';
+        $this->assertSame(
+            'https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8/embed?start=false&loop=false',
+            embed::player_url('googleslides', embed::video_id('googleslides', $link))
+        );
+    }
+
+    /**
+     * Every service has a name, and a frame that is sandboxed, never allowed to navigate the page.
+     */
+    public function test_frames(): void {
+        foreach (embed::SERVICES as $service) {
+            $frame = embed::frame($service);
+            $this->assertNotSame('', embed::service_name($service));
+            $this->assertStringContainsString('allow-scripts', $frame['sandbox'], $service);
+            $this->assertStringNotContainsString('top-navigation', $frame['sandbox'], $service);
+        }
+        $this->assertSame('Google Slides', embed::service_name('googleslides'));
+        $this->assertSame('allow-scripts allow-same-origin', embed::frame('h5p')['sandbox']);
+        $this->assertFalse(embed::frame('googledocs')['fullscreen']);
     }
 }

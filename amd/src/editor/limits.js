@@ -25,7 +25,17 @@
  * - flipcardRun: consecutive flip cards, which the learner page draws as one grid (document::FLIPCARD_RUN_MAX).
  *   Two cards side by side are one run whatever the order they came in, so a full run takes no more cards; a
  *   block between two cards starts a new one;
- * - toc: tables of contents in the document (document::TOC_MAX).
+ * - toc: tables of contents in the document (document::TOC_MAX);
+ * - gallery: images in one gallery card (document::GALLERY_MAX), wherever the card sits. galleryMin
+ *   (document::GALLERY_MIN) is read here too, for the "/" entry, which inserts an image block for a single file.
+ *
+ * buttonText (document::BUTTON_TEXT_MAX), the longest text of a button card, is read here too and held by its popover
+ * (nodes.js).
+ *
+ * maxBytes (the context's upload limit, document::upload_max_bytes()), videoBytes (document::VIDEO_MAX_BYTES) and
+ * videoTracks (document::VIDEO_TRACKS_MAX) are read here too and held where a file is chosen or a track added, and
+ * mediaTitle, fileCaption and trackLabel (document::MEDIA_TITLE_MAX, FILE_CAPTION_MAX, TRACK_LABEL_MAX) by the cards'
+ * fields (editor/media.js).
  *
  * mathLength (document::MATH_MAX), the longest TeX of a formula, is read here with the others but held where a
  * formula is written: the popover's text area, the typing rule and the selection's "Formula" (editor/math.js), and
@@ -44,7 +54,7 @@
 import {Extension, Plugin, PluginKey} from 'local_ivblocks/libraries/tiptap';
 
 /** @type {string[]} The cap names, most specific first: the order a refusal is reported in. */
-export const CAPS = ['toc', 'flipcardRun', 'accordionPanels', 'containerBlocks', 'maxBlocks'];
+export const CAPS = ['toc', 'gallery', 'flipcardRun', 'accordionPanels', 'containerBlocks', 'maxBlocks'];
 
 /** @type {string[]} Nodes whose children count as blocks of the document (document::blocks(), $counted). */
 const COUNTED = ['doc', 'ivBody', 'blockquote'];
@@ -65,7 +75,8 @@ export const limitsKey = new PluginKey('ivLimits');
 export const capsOf = (given) => {
     const caps = {};
     ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'tableRows', 'tableColumns', 'listDepth',
-        'listItems', 'mathLength']
+        'listItems', 'mathLength', 'buttonText', 'gallery', 'galleryMin', 'maxBytes', 'videoBytes', 'videoTracks',
+        'mediaTitle', 'fileCaption', 'trackLabel']
         .forEach((name) => {
             const value = given ? Number(given[name]) : NaN;
             caps[name] = Number.isInteger(value) && value > 0 ? value : Infinity;
@@ -99,7 +110,7 @@ export const countOf = (doc, name) => {
  * @returns {Object} Cap name => blocks past it (0 within it).
  */
 export const excess = (doc, caps) => {
-    const over = {toc: 0, flipcardRun: 0, accordionPanels: 0, containerBlocks: 0, maxBlocks: 0};
+    const over = {toc: 0, gallery: 0, flipcardRun: 0, accordionPanels: 0, containerBlocks: 0, maxBlocks: 0};
     let blocks = 0;
     let tocs = 0;
     const visit = (node) => {
@@ -116,6 +127,10 @@ export const excess = (doc, caps) => {
         let run = 0;
         node.forEach((child) => {
             tocs += child.type.name === 'tableOfContents' ? 1 : 0;
+            if (child.type.name === 'gallery') {
+                const images = Array.isArray(child.attrs.images) ? child.attrs.images.length : 0;
+                over.gallery += Math.max(0, images - caps.gallery);
+            }
             run = child.type.name === 'flipcard' ? run + 1 : 0;
             if (run > caps.flipcardRun) {
                 over.flipcardRun++;

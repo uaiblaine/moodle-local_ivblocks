@@ -88,6 +88,95 @@ class document {
     public const REVEAL_LABEL_MAX = 100;
 
     /**
+     * @var int Characters kept in a button card's text. A label can be cut and still be a label, unlike a formula;
+     * the editor holds the same cap through data-limits (fbform::editor_limits(), `buttonText`).
+     */
+    public const BUTTON_TEXT_MAX = 100;
+
+    /** @var string[] The alignments of a button card; the first is the default and is never stored. */
+    public const BUTTON_ALIGNMENTS = ['left', 'center'];
+
+    /**
+     * @var int Images kept in a gallery, in order: the rest are cut. The editor holds the same cap through data-limits
+     * (fbform::editor_limits(), `gallery`).
+     */
+    public const GALLERY_MAX = 9;
+
+    /**
+     * @var int Images a gallery needs: one left with fewer becomes an image block (one image) or goes (none). The editor
+     * reads it through data-limits (`galleryMin`) to insert an image block when one file is chosen.
+     */
+    public const GALLERY_MIN = 2;
+
+    /** @var int Images in one row of a gallery at render, Koenig's MAX_PER_ROW (gallery_rows()). */
+    private const GALLERY_ROW_MAX = 3;
+
+    /**
+     * @var string[] The document types a file card keeps (PLAN-v5, D5, owner answer 5): PDF, Word, Excel, PowerPoint,
+     * OpenDocument text, spreadsheet and presentation, plain text, CSV and ZIP, as core's file types name their
+     * mimetypes on 4.5 to 5.3. A file is checked by its stored mimetype (is_own_file()), which core assigns from the
+     * extension at upload; an extension core does not know is typed from the content, and the result decides.
+     */
+    public const FILE_TYPES = [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/vnd.oasis.opendocument.text',
+        'application/vnd.oasis.opendocument.spreadsheet',
+        'application/vnd.oasis.opendocument.presentation',
+        'text/plain',
+        'text/csv',
+        'application/zip',
+    ];
+
+    /**
+     * @var string Core's file type group whose mimetypes an audio card keeps (PLAN-v5, D6): the types an HTML5
+     * audio element plays, not web_audio's (the same list today, kept on the same rule as video).
+     */
+    public const AUDIO_GROUP = 'html_audio';
+
+    /**
+     * @var string Core's file type group whose mimetypes a video card keeps (PLAN-v5, D6): html_video, the types an
+     * HTML5 video element plays (mp4, m4v, ogv, webm), not web_video, which also admits mpeg, f4v and ts that no
+     * browser plays in a video element.
+     */
+    public const VIDEO_GROUP = 'html_video';
+
+    /**
+     * @var string[] The mimetypes of a video's subtitle track: WebVTT, which core types as text/vtt from `.vtt` on 4.5,
+     * 5.2 and 5.3 alike.
+     */
+    public const TRACK_MIMETYPES = ['text/vtt'];
+
+    /** @var int Characters of a file card's title and of an audio card's title. */
+    public const MEDIA_TITLE_MAX = 200;
+
+    /** @var int Characters of a file card's caption. */
+    public const FILE_CAPTION_MAX = 250;
+
+    /**
+     * @var int Bytes a video may hold, below the site's and the course's maxbytes (owner answer 6): a large video weighs
+     * on every backup of the course. The editor refuses a larger file through data-limits (`videoBytes`).
+     */
+    public const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+
+    /** @var int Subtitle tracks kept on a video, in order; the editor reads it through data-limits (`videoTracks`). */
+    public const VIDEO_TRACKS_MAX = 10;
+
+    /** @var int Characters of a subtitle track's label. */
+    public const TRACK_LABEL_MAX = 50;
+
+    /**
+     * @var string A subtitle track's language: a BCP 47 tag of the simple shape, "en", "pt-BR", "zh-Hant". D keeps `$`
+     * from matching before a final newline. amd/src/editor/media.js LANG_PATTERN marks a field that fails it.
+     */
+    public const TRACK_LANG_PATTERN = '/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/D';
+
+    /**
      * @var int Characters a formula's TeX may hold (inlineMath, blockMath), counted after tex() has cleaned it. A longer
      * formula is dropped whole, never cut: a truncated formula is a wrong formula. The editor holds the same cap
      * (fbform::editor_limits(), `mathLength`), so only a document written without it reaches this one.
@@ -128,6 +217,65 @@ class document {
     public const TEXT_COLOURS = ['blue', 'red', 'green', 'grey'];
 
     /**
+     * @var string[] The callout tones, the first being no choice at all: `warning` is what a callout stored before
+     * tones existed is, so it is the default and is never stored. A tone is a name; the page draws it through a
+     * Bootstrap alert class from CALLOUT_CLASSES, never from the stored string. Keep in step with the editor
+     * (editor_strings::tool_config() `callouttones`).
+     */
+    public const CALLOUT_TONES = ['info', 'success', 'warning', 'danger', 'neutral'];
+
+    /** @var string The tone of a callout that names none, or one not listed. */
+    public const CALLOUT_DEFAULT_TONE = 'warning';
+
+    /**
+     * @var int Bytes kept for a callout's emoji, after it is cut to its first grapheme cluster. The longest
+     * sequences Unicode lists (a couple with skin tones) take 35 bytes; the cap stops a cluster of endless
+     * combining marks.
+     */
+    public const CALLOUT_EMOJI_MAX_BYTES = 64;
+
+    /** @var int ICU's UCHAR_EXTENDED_PICTOGRAPHIC, which PHP's IntlChar names no constant for (emoji()). */
+    private const ICU_EXTENDED_PICTOGRAPHIC = 64;
+
+    /**
+     * @var string[] Tone => the classes of the callout's box. The warning keeps the class of the box it always was,
+     * so a theme's rules for it still match; the other tones carry the callout classes. The alert class pairs the
+     * background and the text colour itself, on Bootstrap 4 and 5.
+     */
+    private const CALLOUT_CLASSES = [
+        'info' => 'local-ivblocks-callout local-ivblocks-callout-info alert alert-info',
+        'success' => 'local-ivblocks-callout local-ivblocks-callout-success alert alert-success',
+        'warning' => 'local-ivblocks-warning alert alert-warning',
+        'danger' => 'local-ivblocks-callout local-ivblocks-callout-danger alert alert-danger',
+        'neutral' => 'local-ivblocks-callout local-ivblocks-callout-neutral alert alert-secondary',
+    ];
+
+    /**
+     * @var string[] The entrance animations a block at the document's top level may carry (PLAN-v5, D11). None is no
+     * choice at all, so nothing is stored for it. A name is a name: the page draws it through ANIMATION_CLASSES, never
+     * from the stored string. Keep in step with the editor (editor_strings::tool_config() `animations`) and styles.css.
+     */
+    public const ANIMATIONS = ['fade', 'slide-up', 'slide-side', 'zoom'];
+
+    /**
+     * @var string[] The attributes the editor puts on every type that may sit at the document's top level, on top of
+     * its NODE_ATTRS (amd/src/editor/entrance.js, a global attribute). They are kept on top-level blocks only
+     * (top_level_attrs()): a block in a container moves with its container.
+     */
+    public const GLOBAL_ATTRS = ['animate'];
+
+    /**
+     * @var string[] Animation => the classes of the wrapper the learner's page draws around the block. amd/src/animate.js
+     * arms the ones it finds, and styles.css hides an armed one until it enters the viewport.
+     */
+    private const ANIMATION_CLASSES = [
+        'fade' => 'local-ivblocks-anim local-ivblocks-anim-fade',
+        'slide-up' => 'local-ivblocks-anim local-ivblocks-anim-slide-up',
+        'slide-side' => 'local-ivblocks-anim local-ivblocks-anim-slide-side',
+        'zoom' => 'local-ivblocks-anim local-ivblocks-anim-zoom',
+    ];
+
+    /**
      * @var array Every node type a stored document may hold => the attributes kept on it. The schema's other
      * attributes are dropped; schema_lockstep_test names them. Keep in step with amd/src/editor/schema.js.
      */
@@ -148,7 +296,7 @@ class document {
         'tableRow' => [],
         'tableCell' => ['colspan', 'rowspan'],
         'tableHeader' => ['colspan', 'rowspan'],
-        'callout' => [],
+        'callout' => ['tone', 'emoji'],
         'accordion' => ['exclusive'],
         'accordionPanel' => ['open'],
         'reveal' => ['label'],
@@ -156,6 +304,11 @@ class document {
         'ivTitle' => [],
         'ivBody' => [],
         'tableOfContents' => [],
+        'button' => ['text', 'url', 'align'],
+        'gallery' => ['images', 'caption'],
+        'file' => ['src', 'title', 'caption', 'name', 'size'],
+        'audio' => ['src', 'title'],
+        'video' => ['src', 'poster', 'caption', 'loop', 'tracks'],
         'inlineMath' => ['latex'],
         'blockMath' => ['latex'],
     ];
@@ -179,7 +332,7 @@ class document {
 
     /** @var string[] Block nodes (the schema's `block` group): they sit in the document, an ivBody, a quote, an item or a cell. */
     public const BLOCK_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'image',
-        'embed', 'table', 'blockMath'];
+        'embed', 'table', 'blockMath', 'button', 'gallery', 'file', 'audio', 'video'];
 
     /**
      * @var string[] The nodes holding an ivBody. They sit in the document only, since an ivBody holds blocks and
@@ -223,7 +376,7 @@ class document {
      */
     private const RENDER_FLAGS = ['isparagraph', 'isheading', 'isbulletlist', 'isorderedlist', 'isblockquote',
         'ishorizontalrule', 'isimage', 'isembed', 'istable', 'iscallout', 'isaccordion', 'isreveal', 'isflipcards', 'istoc',
-        'ismath'];
+        'ismath', 'isbutton', 'isgallery', 'isfile', 'isaudio', 'isvideo'];
 
     /** @var string Opens a highlight while clean_inline() runs the purifier: private-use characters, never text. */
     private const MARK_OPEN = "\u{E000}mark";
@@ -266,10 +419,12 @@ class document {
 
     /**
      * @var array The running normalise(): kept blocks, nodes and tables of contents so far, the file check's context
-     * and item, and whether link targets go through the purifier. A node that is dropped gives its counts back, so the
-     * counts follow the kept tree, and a second normalise() of the result makes the same decisions.
+     * and item, whether link targets go through the purifier, and the context's upload limit once a file card, an audio
+     * or a video asked for it (run_max_bytes()). A node that is dropped gives its counts back, so the counts follow the
+     * kept tree, and a second normalise() of the result makes the same decisions.
      */
-    private static array $run = ['blocks' => 0, 'nodes' => 0, 'tocs' => 0, 'contextid' => 0, 'itemid' => 0, 'clean' => true];
+    private static array $run = ['blocks' => 0, 'nodes' => 0, 'tocs' => 0, 'contextid' => 0, 'itemid' => 0, 'clean' => true,
+        'maxbytes' => null];
 
     /** @var array The running export_for_template(): its context, item and accordion count. */
     private static array $render = ['contextid' => 0, 'itemid' => 0, 'accordions' => 0];
@@ -287,14 +442,99 @@ class document {
      * @return array Mimetype => its extensions with the leading dot, e.g. 'image/png' => ['.png'].
      */
     public static function image_types(?array $filetypes = null): array {
+        return self::types_of(self::IMAGE_MIMETYPES, $filetypes);
+    }
+
+    /**
+     * The extensions the editor offers and accepts for each card that holds a file other than an image (PLAN-v5, D5
+     * and D6): the extensions core's file types map to the mimetypes the server keeps, so the editor refuses what a save
+     * would drop. Core types a stored file from its extension, which is why the editor checks the name and the server
+     * the stored mimetype.
+     *
+     * @param array|null $filetypes Core's file types as \core_filetypes::get_types() returns them; null reads them.
+     * @return array 'file', 'audio', 'video' and 'track' => their extensions with the leading dot, e.g. '.pdf'.
+     */
+    public static function media_types(?array $filetypes = null): array {
+        $extensions = fn(array $mimetypes): array => array_merge([], ...array_values(self::types_of($mimetypes, $filetypes)));
+        return [
+            'file' => $extensions(self::FILE_TYPES),
+            'audio' => $extensions(self::group_mimetypes(self::AUDIO_GROUP)),
+            'video' => $extensions(self::group_mimetypes(self::VIDEO_GROUP)),
+            'track' => $extensions(self::TRACK_MIMETYPES),
+        ];
+    }
+
+    /**
+     * The mimetypes of one of core's file type groups (html_audio, html_video), each once.
+     *
+     * @param string $group The group.
+     * @return string[]
+     */
+    public static function group_mimetypes(string $group): array {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+        return array_values(array_unique(file_get_typegroup('type', $group)));
+    }
+
+    /**
+     * The extensions core's file types map to each of some mimetypes.
+     *
+     * @param string[] $mimetypes The mimetypes.
+     * @param array|null $filetypes Core's file types as \core_filetypes::get_types() returns them; null reads them.
+     * @return array Mimetype => its extensions with the leading dot, for the mimetypes core knows.
+     */
+    private static function types_of(array $mimetypes, ?array $filetypes): array {
         $types = [];
         foreach ($filetypes ?? \core_filetypes::get_types() as $extension => $info) {
             $mimetype = $info['type'] ?? '';
-            if (in_array($mimetype, self::IMAGE_MIMETYPES, true)) {
+            if (in_array($mimetype, $mimetypes, true)) {
                 $types[$mimetype][] = '.' . $extension;
             }
         }
         return $types;
+    }
+
+    /**
+     * The largest file a file card, an audio or a video of a context may hold: the smaller of the site's and the
+     * course's maxbytes that is set, 0 when neither is. These are the settings an administrator and a teacher chose,
+     * the recorded limit; PHP's own upload limits are the upload endpoint's business (upload_max_bytes()).
+     *
+     * @param int $contextid The module context id.
+     * @return int Bytes, or 0 for no limit.
+     */
+    public static function max_bytes(int $contextid): int {
+        global $CFG;
+        $limits = array_filter(
+            [(int) ($CFG->maxbytes ?? 0), self::course_max_bytes($contextid)],
+            fn(int $bytes): bool => $bytes > 0
+        );
+        return $limits ? min($limits) : 0;
+    }
+
+    /**
+     * The largest file mod_flexbook's draft upload accepts in a context: core's get_max_upload_file_size() over the
+     * site's and the course's maxbytes, PHP's limits included, as mod_flexbook\draft_upload::store_file() reads it. The
+     * editor refuses a larger file before it uploads (data-limits `maxBytes`); it is never above max_bytes().
+     *
+     * @param int $contextid The module context id.
+     * @return int Bytes.
+     */
+    public static function upload_max_bytes(int $contextid): int {
+        global $CFG;
+        return (int) get_max_upload_file_size((int) ($CFG->maxbytes ?? 0), self::course_max_bytes($contextid));
+    }
+
+    /**
+     * The maxbytes setting of a context's course, 0 when there is none.
+     *
+     * @param int $contextid The context id.
+     * @return int
+     */
+    private static function course_max_bytes(int $contextid): int {
+        global $DB;
+        $context = \context::instance_by_id($contextid, IGNORE_MISSING);
+        $course = $context ? $context->get_course_context(false) : false;
+        return $course ? (int) $DB->get_field('course', 'maxbytes', ['id' => $course->instanceid]) : 0;
     }
 
     /**
@@ -363,7 +603,8 @@ class document {
      * @return array The normalised document.
      */
     public static function normalise(array $document, int $contextid = 0, int $itemid = 0, bool $clean = true): array {
-        self::$run = ['blocks' => 0, 'nodes' => 0, 'tocs' => 0, 'contextid' => $contextid, 'itemid' => $itemid, 'clean' => $clean];
+        self::$run = ['blocks' => 0, 'nodes' => 0, 'tocs' => 0, 'contextid' => $contextid, 'itemid' => $itemid, 'clean' => $clean,
+            'maxbytes' => null];
         $content = ($document['type'] ?? null) === 'doc' ? self::blocks($document['content'] ?? null, 'doc', 1, 0) : [];
         return ['type' => 'doc', 'content' => $content];
     }
@@ -403,6 +644,9 @@ class document {
                 self::restore($saved);
                 continue;
             }
+            if ($where === 'doc') {
+                $block = self::top_level_attrs($block, self::attrs($node));
+            }
             // A run is counted over the kept nodes, which are the ones export_for_template() groups.
             $cards = $type === 'flipcard' ? $cards + 1 : 0;
             if ($counted) {
@@ -414,6 +658,22 @@ class document {
             $kept[] = $block;
         }
         return $kept;
+    }
+
+    /**
+     * A top-level block with the global attributes it keeps (GLOBAL_ATTRS): its entrance animation when the name is
+     * one of ANIMATIONS. Called for the document's own blocks only, so a block below the top level never keeps one.
+     *
+     * @param array $block The normalised block.
+     * @param array $attrs The submitted attributes.
+     * @return array
+     */
+    private static function top_level_attrs(array $block, array $attrs): array {
+        $animate = self::text($attrs['animate'] ?? null);
+        if (in_array($animate, self::ANIMATIONS, true)) {
+            $block['attrs']['animate'] = $animate;
+        }
+        return $block;
     }
 
     /**
@@ -459,6 +719,16 @@ class document {
             case 'blockMath':
                 $latex = self::tex($attrs['latex'] ?? null);
                 return $latex === null ? null : ['type' => 'blockMath', 'attrs' => ['latex' => $latex]];
+            case 'button':
+                return self::button($attrs);
+            case 'gallery':
+                return self::gallery($attrs);
+            case 'file':
+                return self::file_card($attrs);
+            case 'audio':
+                return self::audio($attrs);
+            case 'video':
+                return self::video($attrs);
             case 'image':
                 $src = self::text($attrs['src'] ?? null);
                 if (!self::is_own_image($src, self::$run['contextid'], self::$run['itemid'])) {
@@ -492,6 +762,255 @@ class document {
                 return self::titled($node, $type, $attrs, $depth);
         }
         return null;
+    }
+
+    /**
+     * A button card: its text, cleaned and cut to BUTTON_TEXT_MAX, and its target by the rule of a link mark's href.
+     * Either one empty after cleaning drops the card, since a button without a label or a destination does nothing.
+     * Only a centred card stores its alignment, so the default normalises to itself.
+     *
+     * The target is purified on render too (link_href()'s second argument): nothing runs the purifier over a button's
+     * markup afterwards, as clean_inline() does over a link inside text.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array|null The node, or null to drop it.
+     */
+    private static function button(array $attrs): ?array {
+        // Trimmed again after the cut: a cut inside a run of spaces would leave one at the end, and a second
+        // normalise() would change it.
+        $text = trim(\core_text::substr(trim(self::clean_stored(self::text($attrs['text'] ?? null))), 0, self::BUTTON_TEXT_MAX));
+        $url = self::link_href(self::text($attrs['url'] ?? null), true);
+        if ($text === '' || $url === null) {
+            return null;
+        }
+        $out = ['text' => $text, 'url' => $url];
+        $align = self::text($attrs['align'] ?? null);
+        if (in_array($align, self::BUTTON_ALIGNMENTS, true) && $align !== self::BUTTON_ALIGNMENTS[0]) {
+            $out['align'] = $align;
+        }
+        return ['type' => 'button', 'attrs' => $out];
+    }
+
+    /**
+     * A gallery: its images in order, each kept by the rules of an image block, at most GALLERY_MAX of them, and its
+     * caption as plain text.
+     *
+     * Each image passes the own-file check of an image block (is_own_image()) and gets its alternative text and caption
+     * rules; one that fails is dropped and the next takes its place, so the cut at GALLERY_MAX counts kept images. Each
+     * kept image counts as a node toward MAX_NODES besides the gallery's own: the gallery is one block, but every image
+     * is a file looked up at save and an `img` drawn at render, which MAX_NODES bounds for image blocks too.
+     *
+     * A gallery left with one image becomes an image block holding that image's source, alternative text and caption;
+     * the gallery's own caption is dropped then, since the image keeps its own. A gallery left with none goes.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array|null The gallery, an image block, or null to drop it.
+     */
+    private static function gallery(array $attrs): ?array {
+        $images = [];
+        foreach (self::nodes($attrs['images'] ?? null) as $image) {
+            if (count($images) >= self::GALLERY_MAX) {
+                break;
+            }
+            $kept = self::gallery_image($image);
+            if ($kept === null) {
+                continue;
+            }
+            if (!self::enter()) {
+                break;
+            }
+            $images[] = $kept;
+        }
+        if (!$images) {
+            return null;
+        }
+        if (count($images) < self::GALLERY_MIN) {
+            // The image is the one node block() counted for the gallery: its own count is given back.
+            self::$run['nodes']--;
+            return ['type' => 'image', 'attrs' => [
+                'src' => $images[0]['src'],
+                'alt' => $images[0]['alt'],
+                'caption' => $images[0]['caption'],
+                'wide' => false,
+            ]];
+        }
+        return ['type' => 'gallery', 'attrs' => [
+            'images' => $images,
+            'caption' => self::plain_field($attrs['caption'] ?? null, 0),
+        ]];
+    }
+
+    /**
+     * One image of a gallery, or null to drop it: its source by the own-file check of an image block, its alternative
+     * text and caption by an image block's rules, and its intrinsic size.
+     *
+     * The size is the recorded fact where there is one: with the item's context, the file's own (stored_file's
+     * get_imageinfo()), whatever the client sent. Without it (export_for_template(), the structural check) the stored
+     * width and height are kept when both are positive integers, so a second pass keeps what the save read. A file whose
+     * size cannot be read stores none, and the page then draws the image without reserving its proportions.
+     *
+     * @param array $image The submitted image: src, alt, caption, width, height.
+     * @return array|null src, alt, caption, then width and height together or neither.
+     */
+    private static function gallery_image(array $image): ?array {
+        $src = self::text($image['src'] ?? null);
+        $file = null;
+        if (!self::is_own_image($src, self::$run['contextid'], self::$run['itemid'], $file)) {
+            return null;
+        }
+        $out = [
+            'src' => $src,
+            'alt' => self::plain_field($image['alt'] ?? null, self::IMAGE_ALT_MAX),
+            'caption' => self::plain_field($image['caption'] ?? null, 0),
+        ];
+        $size = $file instanceof \stored_file ? self::stored_size($file) : self::kept_size($image);
+        if ($size !== null) {
+            $out['width'] = $size[0];
+            $out['height'] = $size[1];
+        }
+        return $out;
+    }
+
+    /**
+     * The intrinsic size of a stored image, or null when it cannot be read.
+     *
+     * @param \stored_file $file The image's file.
+     * @return int[]|null [width, height].
+     */
+    private static function stored_size(\stored_file $file): ?array {
+        $info = $file->get_imageinfo();
+        $width = is_array($info) ? ($info['width'] ?? 0) : 0;
+        $height = is_array($info) ? ($info['height'] ?? 0) : 0;
+        return is_int($width) && is_int($height) && $width > 0 && $height > 0 ? [$width, $height] : null;
+    }
+
+    /**
+     * A stored size kept as it is: both values positive integers, or none.
+     *
+     * @param array $image The image's values.
+     * @return int[]|null [width, height].
+     */
+    private static function kept_size(array $image): ?array {
+        $width = $image['width'] ?? null;
+        $height = $image['height'] ?? null;
+        return is_int($width) && is_int($height) && $width > 0 && $height > 0 ? [$width, $height] : null;
+    }
+
+    /**
+     * A file card (PLAN-v5, D5): one document of the item's area to download, with a title and a caption as plain text,
+     * and the file's name and size.
+     *
+     * The file passes the own-file check with FILE_TYPES as its types, within the context's maxbytes (is_own_media()).
+     * The name and the size are the recorded fact: at save, the stored file's own, whatever the client sent. Without the
+     * file (export_for_template(), the structural check) the stored values are kept when the name is a non-empty string
+     * and the size a non-negative integer, each on its own, so a second pass keeps what the save read.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array|null The node, or null to drop it.
+     */
+    private static function file_card(array $attrs): ?array {
+        $src = self::text($attrs['src'] ?? null);
+        $file = null;
+        if (!self::is_own_media($src, self::FILE_TYPES, 0, $file)) {
+            return null;
+        }
+        $out = [
+            'src' => $src,
+            'title' => self::plain_field($attrs['title'] ?? null, self::MEDIA_TITLE_MAX),
+            'caption' => self::plain_field($attrs['caption'] ?? null, self::FILE_CAPTION_MAX),
+        ];
+        $name = $file instanceof \stored_file ? $file->get_filename() : ($attrs['name'] ?? null);
+        $size = $file instanceof \stored_file ? (int) $file->get_filesize() : ($attrs['size'] ?? null);
+        if (is_string($name) && $name !== '') {
+            $out['name'] = $name;
+        }
+        if (is_int($size) && $size >= 0) {
+            $out['size'] = $size;
+        }
+        return ['type' => 'file', 'attrs' => $out];
+    }
+
+    /**
+     * An audio card (PLAN-v5, D6): one file of the item's area in core's html_audio group, within the context's maxbytes,
+     * and a title as plain text.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array|null The node, or null to drop it.
+     */
+    private static function audio(array $attrs): ?array {
+        $src = self::text($attrs['src'] ?? null);
+        if (!self::is_own_media($src, self::group_mimetypes(self::AUDIO_GROUP), 0)) {
+            return null;
+        }
+        return ['type' => 'audio', 'attrs' => [
+            'src' => $src,
+            'title' => self::plain_field($attrs['title'] ?? null, self::MEDIA_TITLE_MAX),
+        ]];
+    }
+
+    /**
+     * A video card (PLAN-v5, D6 and owner answer 6): one file of the item's area in core's html_video group, within
+     * VIDEO_MAX_BYTES and the context's maxbytes, with a poster image, a caption, `loop` and its WebVTT subtitle tracks.
+     *
+     * The poster is optional and passes an image block's own-file check; one that fails is dropped alone ('' stored),
+     * as a track that fails is (video_track()). At most VIDEO_TRACKS_MAX tracks are kept, in order, the cut counting
+     * kept tracks; each counts as a node toward MAX_NODES, a file looked up at save as a gallery's images are.
+     *
+     * The intrinsic size is not stored: core reads the size of an image (stored_file::get_imageinfo()), never of a video,
+     * and the page's player sizes the video itself.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array|null The node, or null to drop it.
+     */
+    private static function video(array $attrs): ?array {
+        $src = self::text($attrs['src'] ?? null);
+        if (!self::is_own_media($src, self::group_mimetypes(self::VIDEO_GROUP), self::VIDEO_MAX_BYTES)) {
+            return null;
+        }
+        $poster = self::text($attrs['poster'] ?? null);
+        if ($poster !== '' && !self::is_own_image($poster, self::$run['contextid'], self::$run['itemid'])) {
+            $poster = '';
+        }
+        $tracks = [];
+        foreach (self::nodes($attrs['tracks'] ?? null) as $track) {
+            if (count($tracks) >= self::VIDEO_TRACKS_MAX) {
+                break;
+            }
+            $kept = self::video_track($track);
+            if ($kept === null) {
+                continue;
+            }
+            if (!self::enter()) {
+                break;
+            }
+            $tracks[] = $kept;
+        }
+        return ['type' => 'video', 'attrs' => [
+            'src' => $src,
+            'poster' => $poster,
+            'caption' => self::plain_field($attrs['caption'] ?? null, 0),
+            'loop' => ($attrs['loop'] ?? false) === true,
+            'tracks' => $tracks,
+        ]];
+    }
+
+    /**
+     * One subtitle track of a video, or null to drop it: a WebVTT file of the item's area (TRACK_MIMETYPES, within the
+     * context's maxbytes), a language tag of TRACK_LANG_PATTERN taken as it is, and a label as plain text.
+     *
+     * @param array $track The submitted track: src, lang, label.
+     * @return array|null src, lang, label.
+     */
+    private static function video_track(array $track): ?array {
+        $lang = self::text($track['lang'] ?? null);
+        if (preg_match(self::TRACK_LANG_PATTERN, $lang) !== 1) {
+            return null;
+        }
+        $src = self::text($track['src'] ?? null);
+        if (!self::is_own_media($src, self::TRACK_MIMETYPES, 0)) {
+            return null;
+        }
+        return ['src' => $src, 'lang' => $lang, 'label' => self::plain_field($track['label'] ?? null, self::TRACK_LABEL_MAX)];
     }
 
     /**
@@ -730,12 +1249,70 @@ class document {
             return null;
         }
         $out = ['type' => $type];
+        if ($type === 'callout') {
+            // Only what differs from the default is stored, so a callout of 0.5.0 normalises to itself.
+            $own = self::callout_attrs($attrs);
+            if ($own) {
+                $out['attrs'] = $own;
+            }
+        }
         if ($type === 'reveal') {
             // The label is text, never markup: it becomes the button's text.
             $out['attrs'] = ['label' => self::plain_field($attrs['label'] ?? null, self::REVEAL_LABEL_MAX)];
         }
         $out['content'] = $parts['content'];
         return $out;
+    }
+
+    /**
+     * A callout's attributes that differ from the default: its tone when it is not the default, its emoji when it has one.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array
+     */
+    private static function callout_attrs(array $attrs): array {
+        $out = [];
+        $tone = \core_text::strtolower(trim(self::text($attrs['tone'] ?? null)));
+        if (in_array($tone, self::CALLOUT_TONES, true) && $tone !== self::CALLOUT_DEFAULT_TONE) {
+            $out['tone'] = $tone;
+        }
+        $emoji = self::emoji($attrs['emoji'] ?? null);
+        if ($emoji !== '') {
+            $out['emoji'] = $emoji;
+        }
+        return $out;
+    }
+
+    /**
+     * One emoji from a submitted value: the first grapheme cluster of the cleaned, trimmed text, kept only when it
+     * is a picture (it holds an Extended_Pictographic character), a flag (two regional indicators) or a keycap,
+     * and at most CALLOUT_EMOJI_MAX_BYTES long. Anything else is the empty string.
+     *
+     * @param mixed $value The submitted value.
+     * @return string
+     */
+    private static function emoji($value): string {
+        $text = trim(self::clean_stored(self::text($value)));
+        if ($text === '') {
+            return '';
+        }
+        $first = grapheme_extract($text, 1);
+        if (!is_string($first) || $first === '' || strlen($first) > self::CALLOUT_EMOJI_MAX_BYTES) {
+            return '';
+        }
+        // A flag is two regional indicators and a keycap a digit, # or * with U+20E3; neither needs a Unicode property.
+        if (preg_match('/^[\x{1F1E6}-\x{1F1FF}]{2}$|^[0-9#*]\x{FE0F}?\x{20E3}$/u', $first) === 1) {
+            return $first;
+        }
+        // Extended_Pictographic through ICU, not PCRE: \p{Extended_Pictographic} needs PCRE2 10.40, which PHP 8.1
+        // does not bundle (the 4.5 leg on 8.1 failed to compile it). PHP defines no IntlChar constant for the
+        // property, so its ICU number, UCHAR_EXTENDED_PICTOGRAPHIC, is spelled here.
+        foreach (preg_split('//u', $first, -1, PREG_SPLIT_NO_EMPTY) as $char) {
+            if (\IntlChar::hasBinaryProperty(\IntlChar::ord($char), self::ICU_EXTENDED_PICTOGRAPHIC)) {
+                return $first;
+            }
+        }
+        return '';
     }
 
     /**
@@ -911,16 +1488,17 @@ class document {
      * (U+E000, U+E001) are removed in both cases, since clean_inline() would expand them inside the attribute.
      *
      * @param string $href The submitted target.
+     * @param bool $purify Whether to run the purifier on render as well, for a target nothing else purifies (a button's).
      * @return string|null
      */
-    private static function link_href(string $href): ?string {
+    private static function link_href(string $href, bool $purify = false): ?string {
         // The highlight tokens of clean_inline() have no place in an attribute value: left in, they would expand
         // into a `mark` element inside href="...".
         $href = trim((string) preg_replace('~[\x{E000}\x{E001}]~u', '', $href));
         if ($href === '' || strlen($href) > 2048) {
             return null;
         }
-        if (!self::$run['clean']) {
+        if (!$purify && !self::$run['clean']) {
             return $href;
         }
         $cleaned = clean_text('<a href="' . htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">x</a>', FORMAT_HTML);
@@ -1067,7 +1645,7 @@ class document {
             $content = self::anchored($content, $itemid, false, $number, $entries);
         }
         self::$render = ['contextid' => $contextid, 'itemid' => $itemid, 'accordions' => 0, 'toc' => self::toc_tree($entries)];
-        $nodes = self::export_blocks($content);
+        $nodes = self::export_blocks($content, true);
         return ['hasblocks' => !empty($nodes), 'nodes' => $nodes];
     }
 
@@ -1143,10 +1721,16 @@ class document {
     /**
      * The contexts of a sequence of blocks, consecutive flip cards grouped.
      *
+     * The document's own blocks (`$top`) each carry `animclasses`, the classes of the wrapper content.mustache draws
+     * around an animated block, or false. A run of flip cards is one grid, so the group carries false and each card its
+     * own classes, drawn on the card itself: a wrapper around the grid would animate the cards as one, and one around a
+     * card would take it out of the grid.
+     *
      * @param array $blocks Normalised blocks.
+     * @param bool $top Whether they are the document's own blocks.
      * @return array
      */
-    private static function export_blocks(array $blocks): array {
+    private static function export_blocks(array $blocks, bool $top = false): array {
         $out = [];
         $apart = false;
         foreach ($blocks as $block) {
@@ -1154,7 +1738,7 @@ class document {
                 // A table with nothing to list renders nothing; it still ends a run of flip cards, as in normalise().
                 $apart = empty(self::$render['toc']);
                 if (!$apart) {
-                    $out[] = self::export_node($block);
+                    $out[] = self::animated(self::export_node($block), $block, $top);
                 }
                 continue;
             }
@@ -1162,15 +1746,42 @@ class document {
                 $last = count($out) - 1;
                 if ($apart || $last < 0 || !$out[$last]['isflipcards']) {
                     $apart = false;
-                    $out[] = self::context('isflipcards', ['cards' => []]);
+                    $out[] = self::animated(self::context('isflipcards', ['cards' => []]), [], $top);
                     $last++;
                 }
-                $out[$last]['cards'][] = self::export_card($block);
+                $out[$last]['cards'][] = self::animated(self::export_card($block), $block, $top);
                 continue;
             }
-            $out[] = self::export_node($block);
+            $out[] = self::animated(self::export_node($block), $block, $top);
         }
         return $out;
+    }
+
+    /**
+     * A context with the classes of its block's entrance animation, for a block of the document's own; other contexts
+     * are left as they are.
+     *
+     * @param array $context The block's context.
+     * @param array $block The normalised block.
+     * @param bool $top Whether it is one of the document's own blocks.
+     * @return array
+     */
+    private static function animated(array $context, array $block, bool $top): array {
+        if ($top) {
+            $context['animclasses'] = self::animation_classes($block);
+        }
+        return $context;
+    }
+
+    /**
+     * The classes of a block's entrance animation, looked up in ANIMATION_CLASSES by the stored name, or false when it
+     * has none or names one not listed.
+     *
+     * @param array $block A normalised block.
+     * @return string|false
+     */
+    private static function animation_classes(array $block) {
+        return self::ANIMATION_CLASSES[$block['attrs']['animate'] ?? ''] ?? false;
     }
 
     /**
@@ -1221,7 +1832,7 @@ class document {
             case 'image':
                 $caption = $attrs['caption'];
                 return self::context('isimage', [
-                    'url' => self::image_url($attrs['src']),
+                    'url' => self::file_url($attrs['src']),
                     // Without an alternative text, the caption stands in, as it did in the Editor.js line.
                     'alt' => $attrs['alt'] !== '' ? $attrs['alt'] : $caption,
                     'caption' => $caption,
@@ -1230,17 +1841,43 @@ class document {
                 ]);
             case 'embed':
                 $caption = $attrs['caption'];
+                $frame = embed::frame($attrs['service']);
                 return self::context('isembed', [
                     'src' => embed::player_url($attrs['service'], $attrs['id']),
+                    'embedservice' => $attrs['service'],
+                    'sandbox' => $frame['sandbox'],
+                    'allow' => $frame['allow'],
+                    'fullscreen' => $frame['fullscreen'],
                     'title' => $caption !== '' ? $caption : embed::service_name($attrs['service']),
                     'caption' => $caption,
                     'hascaption' => $caption !== '',
                 ]);
+            case 'button':
+                return self::context('isbutton', [
+                    'text' => $attrs['text'],
+                    'url' => $attrs['url'],
+                    'align' => $attrs['align'] ?? self::BUTTON_ALIGNMENTS[0],
+                ]);
+            case 'gallery':
+                return self::export_gallery($attrs);
+            case 'file':
+                return self::export_file($attrs);
+            case 'audio':
+                return self::context('isaudio', [
+                    'url' => self::file_url($attrs['src']),
+                    'audiotitle' => $attrs['title'],
+                    'hasaudiotitle' => $attrs['title'] !== '',
+                ]);
+            case 'video':
+                return self::export_video($attrs);
             case 'table':
                 return self::export_table($content);
             case 'callout':
                 $title = self::plain_text($content[0]);
                 return self::context('iscallout', [
+                    'calloutclasses' => self::CALLOUT_CLASSES[$attrs['tone'] ?? self::CALLOUT_DEFAULT_TONE],
+                    'emoji' => $attrs['emoji'] ?? '',
+                    'hasemoji' => ($attrs['emoji'] ?? '') !== '',
                     'title' => $title,
                     'hastitle' => trim($title) !== '',
                     'children' => self::export_blocks(end($content)['content']),
@@ -1301,6 +1938,126 @@ class document {
     }
 
     /**
+     * The context of a gallery: its images in the rows of gallery_rows(), in order, and its caption.
+     *
+     * Each image is a link to the image itself, the same pluginfile URL, with no target and no script. An image with an
+     * alternative text names its link through it; one without has an empty alt, and the link is named by the image's
+     * caption, or else by "Open image n of total". The width and height are the stored intrinsic size (false when none),
+     * written as the img's attributes, from which the browser reserves the image's proportions: no style attribute is built
+     * from stored data. Every image context carries every key the template reads, since Mustache looks a missing one up
+     * in the gallery's context.
+     *
+     * @param array $attrs The normalised gallery's attributes.
+     * @return array
+     */
+    private static function export_gallery(array $attrs): array {
+        $images = $attrs['images'];
+        $total = count($images);
+        $exported = [];
+        foreach ($images as $index => $image) {
+            $caption = $image['caption'];
+            $label = false;
+            if ($image['alt'] === '') {
+                $label = $caption !== '' ? $caption
+                    : get_string('galleryopenimage', 'local_ivblocks', (object) ['n' => $index + 1, 'total' => $total]);
+            }
+            $exported[] = [
+                'url' => self::file_url($image['src']),
+                'alt' => $image['alt'],
+                'label' => $label,
+                'width' => $image['width'] ?? false,
+                'height' => $image['height'] ?? false,
+                'caption' => $caption,
+                'hascaption' => $caption !== '',
+            ];
+        }
+        $rows = [];
+        $offset = 0;
+        foreach (self::gallery_rows($total) as $size) {
+            $rows[] = ['images' => array_slice($exported, $offset, $size)];
+            $offset += $size;
+        }
+        return self::context('isgallery', [
+            'rows' => $rows,
+            'gallerycaption' => $attrs['caption'],
+            'hasgallerycaption' => $attrs['caption'] !== '',
+        ]);
+    }
+
+    /**
+     * The context of a file card: a download link to the file, its icon, its title (the file's name when it has none, the
+     * name in its URL when a row stored without the form carries no name either), its caption and its size.
+     *
+     * The icon is core's for the file's extension (file_extension_icon(), a key of core's pix such as f/pdf), drawn by the
+     * template's pix helper, decorative beside the text. The size is core's display_size() of the stored byte count.
+     *
+     * @param array $attrs The normalised file card's attributes.
+     * @return array
+     */
+    private static function export_file(array $attrs): array {
+        $name = $attrs['name'] ?? self::file_path($attrs['src'])[1];
+        $caption = $attrs['caption'];
+        return self::context('isfile', [
+            'url' => self::file_url($attrs['src']),
+            'fileicon' => file_extension_icon($name),
+            'filelabel' => $attrs['title'] !== '' ? $attrs['title'] : $name,
+            'filecaption' => $caption,
+            'hasfilecaption' => $caption !== '',
+            'filesize' => isset($attrs['size']) ? display_size($attrs['size']) : false,
+        ]);
+    }
+
+    /**
+     * The context of a video: its source with core's mimetype for its name, its poster, `loop`, its subtitle tracks and
+     * its caption.
+     *
+     * The page's media filter (filter_mediaplugin, through the format_text() of main::get_content()) turns the plain
+     * `video` into Moodle's player and keeps the poster, `loop` and the tracks on 4.5, 5.2 and 5.3 (main_test). Every
+     * track context carries every key the template reads, under names of its own, since Mustache looks a missing one up
+     * in the video's context; a track without a label is named by its language.
+     *
+     * @param array $attrs The normalised video's attributes.
+     * @return array
+     */
+    private static function export_video(array $attrs): array {
+        $mimetype = mimeinfo('type', self::file_path($attrs['src'])[1]);
+        $caption = $attrs['caption'];
+        return self::context('isvideo', [
+            'url' => self::file_url($attrs['src']),
+            'mimetype' => $mimetype !== 'document/unknown' ? $mimetype : false,
+            'posterurl' => $attrs['poster'] !== '' ? self::file_url($attrs['poster']) : false,
+            'loop' => $attrs['loop'],
+            'tracks' => array_map(fn(array $track): array => [
+                'trackurl' => self::file_url($track['src']),
+                'tracklang' => $track['lang'],
+                'tracklabel' => $track['label'] !== '' ? $track['label'] : $track['lang'],
+            ], $attrs['tracks']),
+            'videocaption' => $caption,
+            'hasvideocaption' => $caption !== '',
+        ]);
+    }
+
+    /**
+     * How many images each row of a gallery holds: rows of GALLERY_ROW_MAX in order, except that a count that would
+     * leave one image alone in the last row (4, 7) ends in two rows of two, Koenig's rule. So 2 is [2], 4 is [2, 2],
+     * 5 is [3, 2], 7 is [3, 2, 2] and 9 is [3, 3, 3].
+     *
+     * @param int $count The gallery's images.
+     * @return int[] The images of each row.
+     */
+    private static function gallery_rows(int $count): array {
+        $rows = array_fill(0, intdiv($count, self::GALLERY_ROW_MAX), self::GALLERY_ROW_MAX);
+        $rest = $count % self::GALLERY_ROW_MAX;
+        if ($rest === 1 && $count > 1) {
+            $rows[count($rows) - 1] = 2;
+            $rows[] = 2;
+        } else if ($rest > 0) {
+            $rows[] = $rest;
+        }
+        return $rows;
+    }
+
+    /**
      * The context of one flip card of a grid (PLAN-v3, D5).
      *
      * The front image is named by the front text when there is one, so it is then decorative (an empty alt)
@@ -1315,7 +2072,7 @@ class document {
         $image = false;
         if ($card['content'][1]['type'] === 'image') {
             $attrs = $card['content'][1]['attrs'];
-            $image = ['url' => self::image_url($attrs['src']), 'alt' => $hasfront ? '' : $attrs['alt']];
+            $image = ['url' => self::file_url($attrs['src']), 'alt' => $hasfront ? '' : $attrs['alt']];
         }
         return [
             'front' => $front,
@@ -1391,12 +2148,13 @@ class document {
     }
 
     /**
-     * The URL an image of the item's area is served at.
+     * The URL a file of the item's area is served at: mod_flexbook's pluginfile route, which serves it with
+     * send_stored_file() (X-Sendfile where the site has it).
      *
      * @param string $src The stored @@PLUGINFILE@@ URL.
      * @return string
      */
-    private static function image_url(string $src): string {
+    private static function file_url(string $src): string {
         return file_rewrite_pluginfile_urls(
             $src,
             'pluginfile.php',
@@ -1408,7 +2166,7 @@ class document {
     }
 
     /**
-     * The files of the item's area that the document's images name, nested ones included.
+     * The files of the item's area that the document's nodes name (image_sources()), nested ones included.
      *
      * @param array $document A normalised document.
      * @return string[] Paths as filepath . filename, e.g. "/image.png".
@@ -1425,14 +2183,33 @@ class document {
     }
 
     /**
-     * The `src` of every image in a tree, nested ones included; cli/migrate.php counts an image kept or dropped by it.
+     * The `src` of every file a tree names, nested ones included: an image's, a gallery's images', a file card's, an
+     * audio's, and a video's with its poster and its subtitle tracks. referenced_files() names the files a save keeps by
+     * it, so a file missing here would be pruned from the area; cli/migrate.php counts the images of an Editor.js row,
+     * which holds no other file, kept or dropped by it.
      *
      * @param array $node A node, a document included.
      * @return string[]
      */
     public static function image_sources(array $node): array {
-        if (($node['type'] ?? '') === 'image') {
+        $type = $node['type'] ?? '';
+        if ($type === 'image') {
             return [(string) ($node['attrs']['src'] ?? '')];
+        }
+        if ($type === 'gallery') {
+            $images = self::nodes($node['attrs']['images'] ?? null);
+            return array_map(fn(array $image): string => self::text($image['src'] ?? null), $images);
+        }
+        if ($type === 'file' || $type === 'audio') {
+            return [self::text($node['attrs']['src'] ?? null)];
+        }
+        if ($type === 'video') {
+            $sources = [self::text($node['attrs']['src'] ?? null), self::text($node['attrs']['poster'] ?? null)];
+            foreach (self::nodes($node['attrs']['tracks'] ?? null) as $track) {
+                $sources[] = self::text($track['src'] ?? null);
+            }
+            // A video without a poster stores an empty one, which names no file.
+            return array_values(array_filter($sources, fn(string $src): bool => $src !== ''));
         }
         $sources = [];
         foreach ($node['content'] ?? [] as $child) {
@@ -1884,17 +2661,71 @@ class document {
     }
 
     /**
-     * Whether an image URL names an image file in this interaction's area.
-     *
-     * With no context or item the check is structural only, which is what export_for_template() needs: by
-     * then the row was normalised on save, and a missing file simply fails to load.
+     * Whether an image URL names an image file in this interaction's area: the own-file check with IMAGE_MIMETYPES as
+     * its types.
      *
      * @param string $url The URL from the image.
      * @param int $contextid The module context id, or 0.
      * @param int $itemid The interaction id, or 0.
+     * @param \stored_file|false|null $file Set to the file the check looked up (false when there is none), which is the
+     *     image's file when the check passes; left null when the check is structural only.
      * @return bool
      */
-    private static function is_own_image(string $url, int $contextid, int $itemid): bool {
+    private static function is_own_image(string $url, int $contextid, int $itemid, &$file = null): bool {
+        return self::is_own_file($url, $contextid, $itemid, self::IMAGE_MIMETYPES, $file);
+    }
+
+    /**
+     * Whether a URL names a file of the running normalise()'s item area (is_own_file()), and, when the file was looked
+     * up, whether it fits the context's maxbytes and a cap of the card's own: the check of a file card, an audio, a
+     * video and a subtitle track.
+     *
+     * @param string $url The URL from the node.
+     * @param string[] $mimetypes The stored mimetypes the node accepts.
+     * @param int $cap Bytes the node may hold besides the context's maxbytes (VIDEO_MAX_BYTES), or 0 for none.
+     * @param \stored_file|false|null $file Set as is_own_file() sets it.
+     * @return bool
+     */
+    private static function is_own_media(string $url, array $mimetypes, int $cap, &$file = null): bool {
+        if (!self::is_own_file($url, self::$run['contextid'], self::$run['itemid'], $mimetypes, $file)) {
+            return false;
+        }
+        if (!$file instanceof \stored_file) {
+            return true;
+        }
+        $limits = array_filter([$cap, self::run_max_bytes()], fn(int $bytes): bool => $bytes > 0);
+        return !$limits || $file->get_filesize() <= min($limits);
+    }
+
+    /**
+     * The upload limit of the running normalise()'s context (max_bytes()), read once per run.
+     *
+     * @return int Bytes, or 0 for no limit.
+     */
+    private static function run_max_bytes(): int {
+        if (self::$run['maxbytes'] === null) {
+            self::$run['maxbytes'] = self::max_bytes(self::$run['contextid']);
+        }
+        return self::$run['maxbytes'];
+    }
+
+    /**
+     * Whether a URL names a file in this interaction's area whose stored mimetype is one of a node's types.
+     *
+     * The mimetype is the one core stored with the file, never a guess from the URL: core sets it from the extension at
+     * upload, from the content when the extension is unknown, and keeps what a caller gave it, so a renamed file is what
+     * its record says. With no context or item the check is structural only, which is what export_for_template() needs:
+     * by then the row was normalised on save, and a missing file simply fails to load.
+     *
+     * @param string $url The URL from the node.
+     * @param int $contextid The module context id, or 0.
+     * @param int $itemid The interaction id, or 0.
+     * @param string[] $mimetypes The stored mimetypes the node accepts.
+     * @param \stored_file|false|null $file Set to the file the check looked up (false when there is none), which is the
+     *     node's file when the check passes; left null when the check is structural only.
+     * @return bool
+     */
+    private static function is_own_file(string $url, int $contextid, int $itemid, array $mimetypes, &$file = null): bool {
         $path = self::file_path($url);
         if ($path === null) {
             return false;
@@ -1905,6 +2736,6 @@ class document {
         $file = get_file_storage()->get_file($contextid, self::COMPONENT, self::FILEAREA, $itemid, $path[0], $path[1]);
         // A reference to a repository file is not a copy: the file picker asks for copies only (FILE_INTERNAL), but
         // that option lives in the browser, and a request to repository_ajax.php can bring a reference instead.
-        return $file !== false && !$file->is_external_file() && in_array($file->get_mimetype(), self::IMAGE_MIMETYPES, true);
+        return $file !== false && !$file->is_external_file() && in_array($file->get_mimetype(), $mimetypes, true);
     }
 }

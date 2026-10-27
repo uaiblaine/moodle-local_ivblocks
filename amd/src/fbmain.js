@@ -171,6 +171,8 @@ export default class Blocks extends Base {
         // The server's caps (fbform::editor_context()): the table's, and the blocks' of editor/limits.js.
         const limits = parseJson(holder.dataset.limits);
         const acceptedTypes = Array.isArray(imageTypes) ? imageTypes : [];
+        // The extensions of the file, audio and video cards and of subtitles (document::media_types()).
+        const fileTypes = parseJson(holder.dataset.filetypes);
         const parsed = parseDocument(contentInput.value);
         let blocked = parsed.broken;
 
@@ -178,8 +180,11 @@ export default class Blocks extends Base {
             content: parsed.doc,
             strings: toolConfig,
             imageTypes: acceptedTypes,
+            fileTypes,
             limits,
-            upload: (file) => this.uploadImage(file, draftInput.value, contextInput.value, acceptedTypes),
+            upload: (file, kind) => (kind
+                ? this.uploadFile(file, draftInput.value, contextInput.value, [].concat(fileTypes[kind] || []))
+                : this.uploadImage(file, draftInput.value, contextInput.value, acceptedTypes)),
             pickMoodle: () => pickFromMoodle(filePicker, draftInput, holder),
             // A change refused at a cap: a short note over the modal, which closes by itself.
             notify: (text) => addToast(escapeHtml(text), {type: 'warning'}),
@@ -241,7 +246,7 @@ export default class Blocks extends Base {
     }
 
     /**
-     * Store a file in the form's draft area through mod_flexbook's draft upload endpoint.
+     * Store an image in the form's draft area through mod_flexbook's draft upload endpoint.
      *
      * @param {File} file The image.
      * @param {string} draftitemid The form's draft item id.
@@ -259,10 +264,47 @@ export default class Blocks extends Base {
             }));
             return null;
         }
-        const body = new FormData();
         // A pasted image may have no name, so the fallback repeats: mod_flexbook's draft upload (2026102300,
         // the version.php dependency) stores a repeated name under an unused one.
-        body.append('file', file, file.name || 'image.png');
+        return this.storeDraft(file, file.name || 'image.png', draftitemid, contextid, 'imageuploadfailed');
+    }
+
+    /**
+     * Store a file of a file, audio or video card, or a video's subtitles, in the form's draft area through
+     * mod_flexbook's draft upload endpoint, which takes any type within the course's upload limit.
+     *
+     * The editor routes and checks the file before it gets here (editor/media.js); this repeats the type check, since
+     * the save keeps a file only when core types it as the card accepts, and core types it from its extension.
+     *
+     * @param {File} file The file.
+     * @param {string} draftitemid The form's draft item id.
+     * @param {string} contextid The module context id the form was opened in.
+     * @param {string[]} extensions The extensions the card accepts, with their dot (document::media_types()).
+     * @returns {Promise<string|null>} The file's draft URL, or null when the author was told why there is none.
+     */
+    async uploadFile(file, draftitemid, contextid, extensions) {
+        const name = file.name || '';
+        const dot = name.lastIndexOf('.');
+        if (dot < 0 || !extensions.includes(name.slice(dot).toLowerCase())) {
+            await showError(getString('ed_filetype', 'local_ivblocks'));
+            return null;
+        }
+        return this.storeDraft(file, name, draftitemid, contextid, 'fileuploadfailed');
+    }
+
+    /**
+     * Post a file to mod_flexbook's draft upload endpoint.
+     *
+     * @param {File} file The file.
+     * @param {string} name The name to store it under.
+     * @param {string} draftitemid The form's draft item id.
+     * @param {string} contextid The module context id the form was opened in.
+     * @param {string} failure The string id of the message shown when the upload fails, with the reason in {$a}.
+     * @returns {Promise<string|null>} The file's draft URL, or null when the author was told why there is none.
+     */
+    async storeDraft(file, name, draftitemid, contextid, failure) {
+        const body = new FormData();
+        body.append('file', file, name);
         body.append('sesskey', M.cfg.sesskey);
         body.append('contextid', contextid);
         body.append('draftitemid', draftitemid);
@@ -272,21 +314,34 @@ export default class Blocks extends Base {
         const result = response ? await response.json().catch(() => ({})) : {};
         if (!response || !response.ok || result.error || !result.url) {
             const reason = result.error || (response ? response.status : 0);
-            await showError(getString('imageuploadfailed', 'local_ivblocks', escapeHtml(String(reason))));
+            await showError(getString(failure, 'local_ivblocks', escapeHtml(String(reason))));
             return null;
         }
         return result.url;
     }
 
     /**
-     * Run the filters over the rendered document.
+     * Run the filters over the rendered document, and arm its entrance animations.
+     *
+     * mod_flexbook calls this on the learner's page, the report's view and the editor's preview, each time it puts the
+     * server's render into the item's `.modal-body` ($message is the item's `#message` element). The animation module
+     * is loaded only when the render holds an animated block (local_ivblocks/animate init() leaves a root it armed
+     * alone, so a second call over the same content adds no observers).
      *
      * @param {Object} annotation The interaction.
      * @param {jQuery} $message The interaction's container.
      */
     postContentRender(annotation, $message) {
-        if ($message) {
-            notifyFilter($message.find('.modal-body'));
+        if (!$message) {
+            return;
+        }
+        notifyFilter($message.find('.modal-body'));
+        const roots = [...$message.find('.local-ivblocks-content')]
+            .filter((root) => root.querySelector('.local-ivblocks-anim'));
+        if (roots.length) {
+            import('local_ivblocks/animate')
+                .then(({init}) => roots.forEach((root) => init(root)))
+                .catch(Notification.exception);
         }
     }
 }

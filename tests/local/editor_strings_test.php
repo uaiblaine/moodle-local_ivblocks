@@ -79,14 +79,20 @@ final class editor_strings_test extends \advanced_testcase {
         $config = editor_strings::tool_config(\context_system::instance());
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours'],
+                'media', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones',
+                'animations'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'toc', 'table', 'image', 'moodleImage', 'embed', 'math', 'accordion', 'reveal', 'flipcard', 'callout', 'emoji',
-            'markdown',
+            'toc', 'table', 'image', 'gallery', 'file', 'audio', 'video', 'moodleImage', 'embed', 'math', 'accordion', 'reveal',
+            'flipcard', 'callout', 'button', 'emoji', 'markdown',
+            'paragraphDesc', 'heading2Desc', 'heading3Desc', 'heading4Desc', 'bulletListDesc', 'orderedListDesc', 'quoteDesc',
+            'dividerDesc', 'tocDesc', 'tableDesc', 'imageDesc', 'galleryDesc', 'fileDesc', 'audioDesc', 'videoDesc',
+            'moodleImageDesc', 'embedDesc', 'mathDesc',
+            'accordionDesc', 'revealDesc', 'flipcardDesc', 'calloutDesc', 'buttonDesc', 'emojiDesc',
+            'markdownDesc',
         ], array_keys($config['slash']));
         $this->assertSame([
             'label', 'bold', 'italic', 'underline', 'strike', 'code', 'highlight', 'highlightNone', 'textColor', 'textColorNone',
@@ -94,9 +100,9 @@ final class editor_strings_test extends \advanced_testcase {
             'turnInto',
         ], array_keys($config['selection']));
         $this->assertSame(['add', 'edit', 'url', 'remove', 'invalid', 'ok', 'cancel'], array_keys($config['link']));
-        $this->assertSame(['embed', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
+        $this->assertSame(['embed', 'embedHelp', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
         $this->assertSame(
-            ['label', 'insert', 'grip', 'turnInto', 'duplicate', 'moveUp', 'moveDown', 'delete'],
+            ['label', 'insert', 'grip', 'turnInto', 'duplicate', 'moveUp', 'moveDown', 'delete', 'animate', 'animateNone'],
             array_keys($config['block'])
         );
         $this->assertSame([
@@ -105,7 +111,7 @@ final class editor_strings_test extends \advanced_testcase {
         ], array_keys($config['table']));
         // The keys are the cap names of fbform::editor_limits(), which amd/src/editor/limits.js reads.
         $this->assertSame(
-            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength'],
+            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength', 'gallery'],
             array_keys($config['limits'])
         );
         $this->assertSame(['label', 'undo', 'redo', 'emoji', 'markdown'], array_keys($config['full']));
@@ -119,10 +125,13 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(get_string('ed_toolemoji', 'local_ivblocks'), $config['full']['emoji']);
         $this->assertSame(get_string('ed_emojihelp', 'local_ivblocks'), $config['emoji']['help']);
         $this->assertSame([
-            'delete', 'callout', 'calloutTitle', 'calloutBody', 'accordion', 'exclusive', 'addPanel', 'panel', 'panelOpen',
-            'panelTitle', 'panelBody', 'reveal', 'revealLabel', 'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
+            'delete', 'callout', 'calloutTitle', 'calloutBody', 'calloutTone', 'calloutEmoji', 'calloutEmojiNone',
+            'button', 'buttonText', 'buttonUrl', 'buttonInvalid', 'buttonAlign', 'buttonAlignLeft',
+            'buttonAlignCenter', 'ok', 'cancel', 'accordion',
+            'exclusive', 'addPanel', 'panel', 'panelOpen', 'panelTitle', 'panelBody', 'reveal', 'revealLabel',
+            'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
             'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed', 'toc',
-            'tocEmpty',
+            'tocEmpty', 'gallery', 'galleryAdd', 'galleryRemove', 'galleryMoveLeft', 'galleryMoveRight', 'galleryCaption',
         ], array_keys($config['nodes']));
         $this->assertSame(['image', 'alt', 'caption', 'wide', 'replace', 'pending'], array_keys($config['image']));
         $this->assertSame(
@@ -274,6 +283,191 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The callout tones are exactly the server's list, in its order, each with a name of its own; the callout's
+     * controls have their texts.
+     */
+    public function test_callout_tones_are_the_server_list(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(document::CALLOUT_TONES, array_column($config['callouttones'], 'name'));
+        $labels = array_column($config['callouttones'], 'label');
+        $this->assertSame(count($labels), count(array_unique($labels)), 'Every tone has a name of its own.');
+        foreach ($config['callouttones'] as $tone) {
+            $this->assertNotSame($tone['name'], $tone['label'], 'A lang string, not the fallback.');
+            $this->assertSame(['name', 'label'], array_keys($tone));
+        }
+        $this->assertSame('purple', editor_strings::tone_name('purple'), 'An unknown tone keeps its key.');
+        $this->assertSame(get_string('ed_callouttone', 'local_ivblocks'), $config['nodes']['calloutTone']);
+        $this->assertSame(get_string('ed_calloutemoji', 'local_ivblocks'), $config['nodes']['calloutEmoji']);
+        $this->assertSame(get_string('ed_calloutemojinone', 'local_ivblocks'), $config['nodes']['calloutEmojiNone']);
+    }
+
+    /**
+     * The entrance animations are exactly the server's list, in its order, each with a name of its own; the grip's menu
+     * has its name and its "None".
+     */
+    public function test_animations_are_the_server_list(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(document::ANIMATIONS, array_column($config['animations'], 'name'));
+        $labels = array_column($config['animations'], 'label');
+        $this->assertSame(count($labels), count(array_unique($labels)), 'Every animation has a name of its own.');
+        foreach ($config['animations'] as $animation) {
+            $this->assertNotSame($animation['name'], $animation['label'], 'A lang string, not the fallback.');
+            $this->assertSame(['name', 'label'], array_keys($animation));
+        }
+        $this->assertSame(get_string('ed_animatezoom', 'local_ivblocks'), editor_strings::animation_name('zoom'));
+        $this->assertSame('bounce', editor_strings::animation_name('bounce'), 'An unknown animation keeps its key.');
+        $this->assertSame(get_string('ed_animate', 'local_ivblocks'), $config['block']['animate']);
+        $this->assertSame(get_string('ed_animatenone', 'local_ivblocks'), $config['block']['animateNone']);
+        $this->assertNotContains($config['block']['animateNone'], $labels);
+    }
+
+    /**
+     * The button card's controls have their texts, the link's refusal is the link popover's, and OK and Cancel are core's.
+     */
+    public function test_button_card_strings(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(get_string('ed_toolbutton', 'local_ivblocks'), $config['slash']['button']);
+        $this->assertSame(get_string('ed_slashdesc_button', 'local_ivblocks'), $config['slash']['buttonDesc']);
+        $expected = [
+            'button' => 'ed_toolbutton',
+            'buttonText' => 'ed_buttontext',
+            'buttonUrl' => 'ed_buttonurl',
+            'buttonInvalid' => 'ed_linkinvalid',
+            'buttonAlign' => 'ed_buttonalign',
+            'buttonAlignLeft' => 'ed_buttonalignleft',
+            'buttonAlignCenter' => 'ed_buttonaligncenter',
+        ];
+        foreach ($expected as $key => $string) {
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['nodes'][$key], $key);
+        }
+        $this->assertSame(get_string('ok'), $config['nodes']['ok']);
+        $this->assertSame(get_string('cancel'), $config['nodes']['cancel']);
+        $this->assertSame(
+            $config['link']['invalid'],
+            $config['nodes']['buttonInvalid'],
+            'The editor refuses what the link popover refuses.'
+        );
+        $en = $this->lang_file('en');
+        $ptbr = $this->lang_file('pt_br');
+        $this->assertSame('Button text', $en['ed_buttontext']);
+        $this->assertSame('Texto do botão', $ptbr['ed_buttontext']);
+        $this->assertSame('Botão', $ptbr['ed_toolbutton']);
+        $this->assertSame('Um chamado para ação com link', $ptbr['ed_slashdesc_button']);
+    }
+
+    /**
+     * The gallery card's controls have their texts, its images reuse the image's alternative text and caption, the
+     * limit names the server's cap, and the learner's link name is a string with the image's number and the count.
+     */
+    public function test_gallery_strings(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(get_string('ed_toolgallery', 'local_ivblocks'), $config['slash']['gallery']);
+        $this->assertSame(get_string('ed_slashdesc_gallery', 'local_ivblocks'), $config['slash']['galleryDesc']);
+        $expected = [
+            'gallery' => 'ed_toolgallery',
+            'galleryAdd' => 'ed_galleryadd',
+            'galleryRemove' => 'ed_galleryremove',
+            'galleryMoveLeft' => 'ed_gallerymoveleft',
+            'galleryMoveRight' => 'ed_gallerymoveright',
+            'galleryCaption' => 'ed_gallerycaption',
+        ];
+        foreach ($expected as $key => $string) {
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['nodes'][$key], $key);
+        }
+        $this->assertSame(get_string('ed_imagealt', 'local_ivblocks'), $config['image']['alt']);
+        $this->assertSame(get_string('ed_imagecaption', 'local_ivblocks'), $config['image']['caption']);
+        $this->assertSame(
+            get_string('ed_limitgallery', 'local_ivblocks', document::GALLERY_MAX),
+            $config['limits']['gallery']
+        );
+        $this->assertStringContainsString((string) document::GALLERY_MAX, $config['limits']['gallery']);
+        $en = $this->lang_file('en');
+        $ptbr = $this->lang_file('pt_br');
+        $this->assertSame('A gallery holds at most {$a} images.', $en['ed_limitgallery']);
+        $this->assertSame('Uma galeria tem no máximo {$a} imagens.', $ptbr['ed_limitgallery']);
+        $this->assertSame('Galeria', $ptbr['ed_toolgallery']);
+        $this->assertSame(
+            'Open image 2 of 5',
+            get_string('galleryopenimage', 'local_ivblocks', (object) ['n' => 2, 'total' => 5])
+        );
+        $this->assertSame('Abrir a imagem {$a->n} de {$a->total}', $ptbr['galleryopenimage']);
+    }
+
+    /**
+     * The file, audio and video cards have their texts in a section of their own, the video's caption is the image's,
+     * and the refusals name the context's upload limit in core's display_size(), a video's the smaller of that limit and
+     * document::VIDEO_MAX_BYTES.
+     */
+    public function test_media_strings(): void {
+        $this->resetAfterTest();
+        $context = \context_system::instance();
+        $config = editor_strings::tool_config($context);
+        foreach (['file' => 'ed_toolfile', 'audio' => 'ed_toolaudio', 'video' => 'ed_toolvideo'] as $key => $string) {
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['slash'][$key], $key);
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['media'][$key], $key);
+            $this->assertSame(get_string('ed_slashdesc_' . $key, 'local_ivblocks'), $config['slash'][$key . 'Desc'], $key);
+        }
+        $expected = [
+            'title' => 'ed_filetitle',
+            'caption' => 'ed_filecaption',
+            'videoCaption' => 'ed_imagecaption',
+            'loop' => 'ed_videoloop',
+            'poster' => 'ed_videoposter',
+            'posterRemove' => 'ed_videoposterremove',
+            'tracks' => 'ed_videotracks',
+            'trackAdd' => 'ed_videotrackadd',
+            'trackLang' => 'ed_videotracklang',
+            'trackLabel' => 'ed_videotracklabel',
+            'trackRemove' => 'ed_videotrackremove',
+            'type' => 'ed_filetype',
+        ];
+        foreach ($expected as $key => $string) {
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['media'][$key], $key);
+        }
+        $this->assertSame(
+            ['file', 'audio', 'video', 'title', 'caption', 'videoCaption', 'loop', 'poster', 'posterRemove', 'tracks', 'trackAdd',
+                'trackLang', 'trackLabel', 'trackRemove', 'type', 'tooLarge', 'videoTooLarge'],
+            array_keys($config['media'])
+        );
+        $max = document::upload_max_bytes((int) $context->id);
+        $this->assertSame(get_string('ed_filetoolarge', 'local_ivblocks', display_size($max)), $config['media']['tooLarge']);
+        $this->assertSame(
+            get_string('ed_filetoolarge', 'local_ivblocks', display_size(min($max, document::VIDEO_MAX_BYTES))),
+            $config['media']['videoTooLarge']
+        );
+        set_config('maxbytes', 2048);
+        $small = editor_strings::tool_config($context)['media'];
+        $this->assertSame(get_string('ed_filetoolarge', 'local_ivblocks', display_size(2048)), $small['tooLarge']);
+        $this->assertSame($small['tooLarge'], $small['videoTooLarge'], 'Below the video cap, the site\'s limit is the video\'s.');
+
+        $en = $this->lang_file('en');
+        $ptbr = $this->lang_file('pt_br');
+        $this->assertSame('This type of file cannot be added here.', $en['ed_filetype']);
+        $this->assertSame('O arquivo é maior que {$a}.', $ptbr['ed_filetoolarge']);
+        $this->assertSame('Adicionar legenda (.vtt)', $ptbr['ed_videotrackadd']);
+        $this->assertSame('Um vídeo com player e legendas', $ptbr['ed_slashdesc_video']);
+    }
+
+    /**
+     * Every "/" entry has a description, a string of its own, in both language packs.
+     */
+    public function test_every_slash_entry_has_a_description(): void {
+        $slash = editor_strings::tool_config(\context_system::instance())['slash'];
+        $ptbr = $this->lang_file('pt_br');
+        $entries = array_diff(array_keys($slash), ['label', 'empty']);
+        $ids = array_filter($entries, fn(string $key): bool => substr($key, -4) !== 'Desc');
+        $this->assertCount(25, $ids);
+        foreach ($ids as $id) {
+            $this->assertArrayHasKey($id . 'Desc', $slash, $id);
+            $this->assertNotSame('', trim($slash[$id . 'Desc']), $id);
+            $string = 'ed_slashdesc_' . strtolower($id);
+            $this->assertTrue(get_string_manager()->string_exists($string, 'local_ivblocks'), $string);
+            $this->assertNotSame('', trim($ptbr[$string]), $string);
+            $this->assertNotSame($slash[$id], $slash[$id . 'Desc'], 'The description says more than the name.');
+        }
+    }
+
+    /**
      * Every string id the editor names exists in both language packs, and the packs hold the same keys.
      */
     public function test_language_packs(): void {
@@ -289,7 +483,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ids = array_merge($matches[1], ['contenterror', 'insertfailed', 'imagetypeunsupported', 'imageuploadfailed',
             'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns',
             'ed_limitblocks', 'ed_limitcontainer', 'ed_limitpanels', 'ed_limitflipcards', 'ed_markdownfiletoolarge',
-            'ed_mathtoolong',
+            'ed_mathtoolong', 'ed_limitgallery', 'ed_filetoolarge', 'fileuploadfailed',
             'ed_pasteimagesskipped', 'ed_pasteimagespending', 'ed_pasteblocksdropped', 'ed_pastecolumnsdropped',
             'ed_pastetablesplit', 'ed_pastelistsplit', 'ed_pastelistflattened', 'cli_migratehelp', 'cli_migratebadfilter',
             'cli_migratebothmodes', 'cli_migrateempty', 'cli_migratefailed', 'cli_migrateheadingdryrun',

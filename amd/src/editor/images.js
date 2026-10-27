@@ -35,13 +35,25 @@
  * @param {string[]} types The image mimetypes this site can store, offered by the dialogue.
  * @returns {Promise<File>}
  */
-export const chooseFile = (types) => new Promise((resolve) => {
+export const chooseFile = (types) => chooseFiles(types, false).then((files) => files[0]);
+
+/**
+ * Ask the browser for image files, several at once unless told otherwise (a gallery's images).
+ *
+ * As chooseFile(): a dialogue closed without a file never settles.
+ *
+ * @param {string[]} types The image mimetypes this site can store, offered by the dialogue.
+ * @param {boolean} multiple Whether several files may be chosen.
+ * @returns {Promise<File[]>} The files, in the order the browser lists them; never empty.
+ */
+export const chooseFiles = (types, multiple = true) => new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = types.join(',');
+    input.multiple = multiple;
     input.addEventListener('change', () => {
         if (input.files && input.files.length) {
-            resolve(input.files[0]);
+            resolve(Array.from(input.files));
         }
     });
     input.click();

@@ -173,6 +173,73 @@ final class integration_test extends \advanced_testcase {
     }
 
     /**
+     * Audio and video reach the learner through Moodle's media filter, which format_text() runs over the whole render
+     * (PLAN-v5, D6): with the filter on (the PHPUnit site's default) and VideoJS enabled, each plain element becomes the
+     * player's, and the video keeps its source, poster, `loop` and subtitle tracks, which VideoJS reads from the element;
+     * with the filter off in the activity the learner gets the plain elements, which play by themselves. A file card's
+     * link is no media link and stays as it is.
+     */
+    public function test_media_render_through_the_filter(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/flexbook/lib.php');
+        $this->resetAfterTest();
+        [, $cm, , $student] = $this->setup_interaction();
+        $context = \context_module::instance($cm->id);
+        $item = $this->getDataGenerator()->get_plugin_generator('mod_flexbook')->create_interaction([
+            'flexbookid' => (int) $cm->instance,
+            'type' => 'blocks',
+            'title' => 'Media',
+            'content' => document::encode(['type' => 'doc', 'content' => [
+                ['type' => 'file', 'attrs' => ['src' => '@@PLUGINFILE@@/notes.pdf', 'title' => 'Notes', 'caption' => '',
+                    'name' => 'notes.pdf', 'size' => 2048]],
+                ['type' => 'audio', 'attrs' => ['src' => '@@PLUGINFILE@@/talk.mp3', 'title' => 'Talk']],
+                ['type' => 'video', 'attrs' => ['src' => '@@PLUGINFILE@@/clip.mp4', 'poster' => '@@PLUGINFILE@@/cover.png',
+                    'caption' => 'Clip', 'loop' => true, 'tracks' => [
+                        ['src' => '@@PLUGINFILE@@/en.vtt', 'lang' => 'en', 'label' => 'English'],
+                        ['src' => '@@PLUGINFILE@@/pt.vtt', 'lang' => 'pt-BR', 'label' => 'Português'],
+                    ]]],
+            ]]),
+        ]);
+        $this->setUser($student);
+        $render = function () use ($item): string {
+            \filter_manager::reset_caches();
+            return flexbook_output_fragment_getcontent(['id' => $item->id]);
+        };
+        $base = "/pluginfile.php/{$context->id}/mod_flexbook/content/{$item->id}/";
+
+        $this->assertArrayHasKey('mediaplugin', filter_get_active_in_context($context), 'The site default: the filter on.');
+        $html = $render();
+        $this->assertSame(1, preg_match('~<video\b[^>]*>.*?</video>~s', $html, $video), 'A playable video is left.');
+        $this->assertStringContainsString('video-js', $video[0], 'Moodle\'s player took the element.');
+        $this->assertSame(1, preg_match('~<video\b[^>]*>~', $video[0], $tag));
+        $this->assertStringContainsString(' poster="', $tag[0]);
+        $this->assertStringContainsString($base . 'cover.png"', $tag[0]);
+        $this->assertSame(1, preg_match('~\sloop[\s>]~', $tag[0]), 'loop is kept.');
+        $this->assertStringContainsString($base . 'clip.mp4', $video[0]);
+        $this->assertStringContainsString(
+            '<track kind="subtitles" src="' . $CFG->wwwroot . $base . 'en.vtt" srclang="en" label="English">',
+            $video[0]
+        );
+        $this->assertStringContainsString('srclang="pt-BR" label="Português"', $video[0]);
+        $this->assertSame(1, preg_match('~<audio\b[^>]*>.*?</audio>~s', $html, $audio), 'A playable audio is left.');
+        $this->assertStringContainsString($base . 'talk.mp3', $audio[0]);
+        $this->assertStringContainsString(
+            '<a class="local-ivblocks-file" href="' . $CFG->wwwroot . $base . 'notes.pdf" download>',
+            $html
+        );
+
+        filter_set_local_state('mediaplugin', $context->id, TEXTFILTER_OFF);
+        $html = preg_replace('/>\s+</', '><', $render());
+        $this->assertStringNotContainsString('video-js', $html, 'Off in the activity.');
+        $this->assertStringContainsString('<video controls preload="metadata" poster="' . $CFG->wwwroot . $base . 'cover.png" loop>'
+            . '<source src="' . $CFG->wwwroot . $base . 'clip.mp4" type="video/mp4">', $html);
+        $this->assertStringContainsString(
+            '<audio controls preload="metadata" src="' . $CFG->wwwroot . $base . 'talk.mp3"></audio>',
+            $html
+        );
+    }
+
+    /**
      * Duplicating the activity carries the interaction, its document and its image into the copy.
      */
     public function test_duplicated_activity_keeps_the_document_and_its_image(): void {

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the jsdom harnesses of the block editor in node:22-bookworm (there is no Node on the host).
 #
-#   tests/js/run.sh                 # ui, nodes and paste, one after the other
+#   tests/js/run.sh                 # ui, nodes, paste and animate, one after the other
 #   tests/js/run.sh paste           # one of them
 #   tests/js/run.sh paste --write   # regenerate tests/fixtures/paste/expected-pm/ instead of comparing
 #
@@ -15,11 +15,11 @@ names=
 for arg in "$@"; do
     case "$arg" in
         --write) write=--write ;;
-        ui | nodes | paste) names="$names $arg" ;;
-        *) echo "Unknown argument: $arg (ui, nodes, paste, --write)" >&2; exit 2 ;;
+        ui | nodes | paste | animate) names="$names $arg" ;;
+        *) echo "Unknown argument: $arg (ui, nodes, paste, animate, --write)" >&2; exit 2 ;;
     esac
 done
-[ -n "$names" ] || names="ui nodes paste"
+[ -n "$names" ] || names="ui nodes paste animate"
 exec docker run --rm -v "$root:/p" -v local_ivblocks_jsdom:/p/tests/js/node_modules -w /p/tests/js \
     -e NPM_CONFIG_UPDATE_NOTIFIER=false node:22-bookworm sh -c '
         [ -f node_modules/.package-lock.json ] && cmp -s package-lock.json node_modules/.lock-copy \

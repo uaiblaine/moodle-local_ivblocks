@@ -229,6 +229,185 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
+     * A gallery saved through the form keeps every image's file in the item's area: the save names them, so the prune
+     * that follows deletes only the unused draft file. Each image's size is read from the stored file, not taken from
+     * the client, and a second save of the stored gallery keeps the same files.
+     */
+    public function test_gallery_files_survive_the_save(): void {
+        global $USER;
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $draftitemid = file_get_unused_draft_itemid();
+        $png = function (int $width, int $height): string {
+            $image = imagecreatetruecolor($width, $height);
+            ob_start();
+            imagepng($image);
+            $bytes = ob_get_clean();
+            imagedestroy($image);
+            return $bytes;
+        };
+        $urls = [];
+        foreach (['one.png' => [40, 30], 'two.png' => [20, 50], 'three.png' => [10, 10]] as $name => [$width, $height]) {
+            get_file_storage()->create_file_from_string([
+                'contextid' => \context_user::instance($USER->id)->id,
+                'component' => 'user',
+                'filearea' => 'draft',
+                'itemid' => $draftitemid,
+                'filepath' => '/',
+                'filename' => $name,
+            ], $png($width, $height));
+            $urls[$name] = \moodle_url::make_draftfile_url($draftitemid, '/', $name)->out(false);
+        }
+        $this->draft_file($draftitemid, 'unused.png');
+        $json = json_encode(['type' => 'doc', 'content' => [
+            ['type' => 'gallery', 'attrs' => ['caption' => 'Trip', 'images' => [
+                ['src' => $urls['one.png'], 'alt' => 'One', 'caption' => '', 'width' => 1, 'height' => 1],
+                ['src' => $urls['two.png'], 'alt' => 'Two', 'caption' => 'Second'],
+                ['src' => $urls['three.png'], 'alt' => '', 'caption' => ''],
+            ]]],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => $draftitemid])
+        ));
+        $saved = $form->process_dynamic_submission();
+
+        $stored = document::decode($saved->content);
+        $this->assertSame(['gallery'], array_column($stored['content'], 'type'));
+        $this->assertSame([
+            ['src' => '@@PLUGINFILE@@/one.png', 'alt' => 'One', 'caption' => '', 'width' => 40, 'height' => 30],
+            ['src' => '@@PLUGINFILE@@/two.png', 'alt' => 'Two', 'caption' => 'Second', 'width' => 20, 'height' => 50],
+            ['src' => '@@PLUGINFILE@@/three.png', 'alt' => '', 'caption' => '', 'width' => 10, 'height' => 10],
+        ], $stored['content'][0]['attrs']['images']);
+        $names = function () use ($context, $saved): array {
+            $files = get_file_storage()->get_area_files(
+                $context->id,
+                document::COMPONENT,
+                document::FILEAREA,
+                $saved->id,
+                'filename',
+                false
+            );
+            return array_values(array_map(fn($f) => $f->get_filename(), $files));
+        };
+        $this->assertSame(['one.png', 'three.png', 'two.png'], $names());
+
+        // The edit leg: the stored gallery goes back through a prepared draft area and is saved again unchanged.
+        $editdraft = 0;
+        $content = file_prepare_draft_area(
+            $editdraft,
+            $context->id,
+            document::COMPONENT,
+            document::FILEAREA,
+            $saved->id,
+            null,
+            $saved->content
+        );
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['id' => $saved->id, 'content' => $content, 'blocksdraftitemid' => $editdraft])
+        ));
+        $again = $form->process_dynamic_submission();
+        $this->assertSame($stored, document::decode($again->content));
+        $this->assertSame(['one.png', 'three.png', 'two.png'], $names());
+    }
+
+    /**
+     * A file card, an audio and a video saved through the form keep every file in the item's area, the video's poster
+     * and subtitle tracks included: the save names them, so the prune that follows deletes only the unused draft file.
+     * The file card's name and size are the stored file's, not the client's, and a second save of the stored document
+     * keeps the same files.
+     */
+    public function test_media_files_survive_the_save(): void {
+        global $USER;
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $draftitemid = file_get_unused_draft_itemid();
+        $urls = [];
+        $files = ['notes.pdf' => 'pdf bytes', 'talk.mp3' => 'mp3', 'clip.mp4' => 'mp4', 'en.vtt' => "WEBVTT\n"];
+        foreach ($files as $name => $bytes) {
+            get_file_storage()->create_file_from_string([
+                'contextid' => \context_user::instance($USER->id)->id,
+                'component' => 'user',
+                'filearea' => 'draft',
+                'itemid' => $draftitemid,
+                'filepath' => '/',
+                'filename' => $name,
+            ], $bytes);
+            $urls[$name] = \moodle_url::make_draftfile_url($draftitemid, '/', $name)->out(false);
+        }
+        $image = imagecreatetruecolor(4, 3);
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+        get_file_storage()->create_file_from_string([
+            'contextid' => \context_user::instance($USER->id)->id,
+            'component' => 'user',
+            'filearea' => 'draft',
+            'itemid' => $draftitemid,
+            'filepath' => '/',
+            'filename' => 'cover.png',
+        ], $png);
+        $urls['cover.png'] = \moodle_url::make_draftfile_url($draftitemid, '/', 'cover.png')->out(false);
+        $this->draft_file($draftitemid, 'unused.png');
+        $json = json_encode(['type' => 'doc', 'content' => [
+            ['type' => 'file', 'attrs' => ['src' => $urls['notes.pdf'], 'title' => 'Notes', 'caption' => '', 'name' => 'x.exe',
+                'size' => 1]],
+            ['type' => 'audio', 'attrs' => ['src' => $urls['talk.mp3'], 'title' => 'Talk']],
+            ['type' => 'video', 'attrs' => ['src' => $urls['clip.mp4'], 'poster' => $urls['cover.png'], 'caption' => 'Clip',
+                'loop' => true, 'tracks' => [['src' => $urls['en.vtt'], 'lang' => 'en', 'label' => 'English']]]],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => $draftitemid])
+        ));
+        $saved = $form->process_dynamic_submission();
+
+        $stored = document::decode($saved->content);
+        $this->assertSame(['file', 'audio', 'video'], array_column($stored['content'], 'type'));
+        $this->assertSame(
+            ['src' => '@@PLUGINFILE@@/notes.pdf', 'title' => 'Notes', 'caption' => '', 'name' => 'notes.pdf', 'size' => 9],
+            $stored['content'][0]['attrs']
+        );
+        $this->assertSame(['src' => '@@PLUGINFILE@@/talk.mp3', 'title' => 'Talk'], $stored['content'][1]['attrs']);
+        $this->assertSame([
+            'src' => '@@PLUGINFILE@@/clip.mp4',
+            'poster' => '@@PLUGINFILE@@/cover.png',
+            'caption' => 'Clip',
+            'loop' => true,
+            'tracks' => [['src' => '@@PLUGINFILE@@/en.vtt', 'lang' => 'en', 'label' => 'English']],
+        ], $stored['content'][2]['attrs']);
+        $names = function () use ($context, $saved): array {
+            $files = get_file_storage()->get_area_files(
+                $context->id,
+                document::COMPONENT,
+                document::FILEAREA,
+                $saved->id,
+                'filename',
+                false
+            );
+            return array_values(array_map(fn($f) => $f->get_filename(), $files));
+        };
+        $this->assertSame(['clip.mp4', 'cover.png', 'en.vtt', 'notes.pdf', 'talk.mp3'], $names());
+
+        // The edit leg: the stored document goes back through a prepared draft area and is saved again unchanged.
+        $editdraft = 0;
+        $content = file_prepare_draft_area(
+            $editdraft,
+            $context->id,
+            document::COMPONENT,
+            document::FILEAREA,
+            $saved->id,
+            null,
+            $saved->content
+        );
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['id' => $saved->id, 'content' => $content, 'blocksdraftitemid' => $editdraft])
+        ));
+        $again = $form->process_dynamic_submission();
+        $this->assertSame($stored, document::decode($again->content));
+        $this->assertSame(['clip.mp4', 'cover.png', 'en.vtt', 'notes.pdf', 'talk.mp3'], $names());
+    }
+
+    /**
      * An image whose file never reached this item's area is dropped at save, however its URL is spelt.
      */
     public function test_image_without_a_file_in_the_area_is_dropped(): void {
@@ -421,7 +600,8 @@ final class fbform_test extends \advanced_testcase {
         $config = $attribute('toolconfig');
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours'],
+                'media', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones',
+                'animations'],
             array_keys($config)
         );
         // The formula flags are the activity's: its filters, and its filter settings for a user who may change them.
@@ -446,6 +626,7 @@ final class fbform_test extends \advanced_testcase {
         $this->assertNotEmpty($picker['client_id']);
         $this->assertSame(['id' => (int) $context->id], $picker['context']);
         $this->assertSame(array_keys(document::image_types()), $attribute('imagetypes'));
+        $this->assertSame(document::media_types(), $attribute('filetypes'));
         $limits = $attribute('limits');
         $this->assertSame(
             [
@@ -457,16 +638,26 @@ final class fbform_test extends \advanced_testcase {
                 'flipcardRun' => document::FLIPCARD_RUN_MAX,
                 'toc' => document::TOC_MAX,
                 'mathLength' => document::MATH_MAX,
+                'buttonText' => document::BUTTON_TEXT_MAX,
+                'gallery' => document::GALLERY_MAX,
+                'galleryMin' => document::GALLERY_MIN,
+                'videoBytes' => document::VIDEO_MAX_BYTES,
+                'videoTracks' => document::VIDEO_TRACKS_MAX,
+                'mediaTitle' => document::MEDIA_TITLE_MAX,
+                'fileCaption' => document::FILE_CAPTION_MAX,
+                'trackLabel' => document::TRACK_LABEL_MAX,
                 'listDepth' => document::LIST_MAX_DEPTH,
                 'listItems' => document::LIST_MAX_ITEMS,
+                'maxBytes' => document::upload_max_bytes((int) $context->id),
             ],
             $limits,
             'The editor stops where normalise() cuts.'
         );
-        $this->assertSame(fbform::editor_limits(), $limits);
+        $this->assertSame(fbform::editor_limits() + ['maxBytes' => document::upload_max_bytes((int) $context->id)], $limits);
+        $this->assertGreaterThan(0, $limits['maxBytes'], 'The draft upload\'s limit: never none.');
         // Every cap the block guard enforces has the text that names it, keyed alike (amd/src/editor/limits.js).
         $this->assertSame(
-            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength'],
+            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength', 'gallery'],
             array_keys($config['limits'])
         );
         foreach ($config['limits'] as $cap => $text) {

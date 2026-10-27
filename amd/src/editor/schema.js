@@ -29,6 +29,7 @@
 import {
     StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit, Node, Mark, mergeAttributes, textblockTypeInputRule,
 } from 'local_ivblocks/libraries/tiptap';
+import {EntranceAttribute} from 'local_ivblocks/editor/entrance';
 
 /**
  * The image node with the attributes of D2: the caption, drawn as the figure's figcaption by the learner
@@ -60,6 +61,93 @@ const dataAttribute = (name, fallback, read) => ({
     parseHTML: (element) => read(element.getAttribute(`data-${name}`)),
     renderHTML: (attributes) => ({[`data-${name}`]: String(attributes[name])}),
 });
+
+/**
+ * A gallery's images as a clean list: objects with a string src, their text fields strings, a size kept only when both
+ * values are positive integers. Anything else in the attribute (a paste from elsewhere) is left out.
+ *
+ * @param {*} value The `images` attribute.
+ * @returns {Object[]}
+ */
+export const imagesOf = (value) => (Array.isArray(value) ? value : [])
+    .filter((image) => image && typeof image === 'object' && typeof image.src === 'string' && image.src !== '')
+    .map((image) => {
+        const clean = {
+            src: image.src,
+            alt: typeof image.alt === 'string' ? image.alt : '',
+            caption: typeof image.caption === 'string' ? image.caption : '',
+        };
+        if (Number.isInteger(image.width) && Number.isInteger(image.height) && image.width > 0 && image.height > 0) {
+            clean.width = image.width;
+            clean.height = image.height;
+        }
+        return clean;
+    });
+
+/**
+ * The `images` attribute as the schema reads it from the data attribute of the card's element (editor/schema.js).
+ *
+ * @param {string|null} text The data attribute's JSON.
+ * @returns {Object[]}
+ */
+export const parseImages = (text) => {
+    try {
+        return imagesOf(JSON.parse(text || '[]'));
+    } catch (e) {
+        return [];
+    }
+};
+
+/**
+ * A video's subtitle tracks as a clean list: objects with a string src, their language and label strings. Anything else
+ * in the attribute (a paste from elsewhere) is left out; the server checks each file and language again
+ * (document::video_track()).
+ *
+ * @param {*} value The `tracks` attribute.
+ * @returns {Object[]} {src, lang, label}.
+ */
+export const tracksOf = (value) => (Array.isArray(value) ? value : [])
+    .filter((track) => track && typeof track === 'object' && typeof track.src === 'string' && track.src !== '')
+    .map((track) => ({
+        src: track.src,
+        lang: typeof track.lang === 'string' ? track.lang : '',
+        label: typeof track.label === 'string' ? track.label : '',
+    }));
+
+/**
+ * The `tracks` attribute as the schema reads it from the data attribute of the video card's element.
+ *
+ * @param {string|null} text The data attribute's JSON.
+ * @returns {Object[]}
+ */
+export const parseTracks = (text) => {
+    try {
+        return tracksOf(JSON.parse(text || '[]'));
+    } catch (e) {
+        return [];
+    }
+};
+
+/**
+ * A byte count read from a data attribute: a non-negative integer, or null for none.
+ *
+ * @param {string|null} value The data attribute's text.
+ * @returns {number|null}
+ */
+const bytes = (value) => (/^\d+$/.test(value || '') ? Number(value) : null);
+
+/**
+ * An atom block of our own, drawn by its node view and stored with its attributes as data attributes of a div marked
+ * with `data-iv-<name>`, which also parses it back.
+ *
+ * @param {string} name The node's name, which names the marker too.
+ * @param {Function} attributes Returns the node's attribute specs.
+ * @returns {object} A Tiptap node extension.
+ */
+const card = (name, attributes) => Node.create({name, group: 'block', atom: true, selectable: true, draggable: true,
+    addAttributes: attributes,
+    parseHTML: () => [{tag: `div[data-iv-${name}]`}],
+    renderHTML: ({HTMLAttributes}) => ['div', mergeAttributes(HTMLAttributes, {[`data-iv-${name}`]: ''})]});
 
 /**
  * A flag read from a data attribute: only the text "true" sets it.
@@ -151,9 +239,18 @@ const IvDoc = Node.create({
  * - ivTitle: a container's title, text without marks (an accordion panel's title, a reveal's prompt, a
  *   callout's title, a flip card's front);
  * - ivBody: a container's blocks;
- * - callout, accordion (exclusive) of accordionPanel (open), reveal (label), flipcard (with an optional
+ * - callout (tone, emoji), accordion (exclusive) of accordionPanel (open), reveal (label), flipcard (with an optional
  *   front image): the containers;
  * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render;
+ * - button: an atom block with a text, a URL and an alignment (left, or centre), drawn on the learner's page as the theme's
+ *   primary button (PLAN-v5, D3; document::button());
+ * - gallery: an atom block holding its images in `images`, a list of {src, alt, caption, width, height}, and a caption
+ *   (PLAN-v5, D4; document::gallery()). The list travels as JSON in one data attribute of the card's element, which
+ *   copy and paste inside the editor carry whole, sizes included; child img elements would need a rule per field;
+ * - file, audio and video: atom blocks holding one file of the item's area each (PLAN-v5, D5 and D6; document::file_card(),
+ *   audio(), video()). A file card has a title, a caption and the file's name and size, which the server reads from the
+ *   stored file at save; an audio has a title; a video has an optional poster image, a caption, `loop` and its WebVTT
+ *   subtitle tracks, a list of {src, lang, label} that travels as JSON in one data attribute, as a gallery's images do;
  * - tableOfContents: an atom with no attributes and no content, at the document's top level, at most one (the
  *   limits guard holds the number). It renders as an empty marker: the server lists the document's headings at
  *   render, and the node view draws the same list while editing;
@@ -169,6 +266,10 @@ const ownNodes = () => [
     Node.create({name: 'ivTitle', content: 'text*', marks: '', defining: true, ...marked('data-iv-title')}),
     Node.create({name: 'ivBody', content: 'block+', defining: true, ...marked('data-iv-body')}),
     Node.create({name: 'callout', group: 'container', content: 'ivTitle ivBody', isolating: true,
+        addAttributes: () => ({
+            tone: dataAttribute('tone', 'warning', (value) => value || 'warning'),
+            emoji: dataAttribute('emoji', '', text),
+        }),
         ...marked('data-iv-callout')}),
     Node.create({name: 'accordion', group: 'container', content: 'accordionPanel+', isolating: true,
         addAttributes: () => ({exclusive: dataAttribute('exclusive', false, flag)}),
@@ -192,6 +293,53 @@ const ownNodes = () => [
     Node.create({name: 'tableOfContents', group: 'toc', atom: true, selectable: true, draggable: true,
         parseHTML: () => [{tag: 'div[data-iv-toc]'}],
         renderHTML: () => ['div', {'data-iv-toc': ''}]}),
+    // A button card: an atom block with no content hole. Its target is checked by the server (document::button()).
+    Node.create({name: 'button', group: 'block', atom: true, selectable: true, draggable: true,
+        addAttributes: () => ({
+            text: dataAttribute('text', '', text),
+            url: dataAttribute('url', '', text),
+            align: dataAttribute('align', 'left', (value) => (value === 'center' ? 'center' : 'left')),
+        }),
+        parseHTML: () => [{tag: 'div[data-iv-button]'}],
+        renderHTML: ({HTMLAttributes}) => ['div', mergeAttributes(HTMLAttributes, {'data-iv-button': ''})]}),
+    // A gallery card: an atom block, its images in one JSON data attribute (parseImages()).
+    Node.create({name: 'gallery', group: 'block', atom: true, selectable: true, draggable: true,
+        addAttributes: () => ({
+            images: {
+                'default': [],
+                parseHTML: (element) => parseImages(element.getAttribute('data-images')),
+                renderHTML: (attributes) => ({'data-images': JSON.stringify(imagesOf(attributes.images))}),
+            },
+            caption: dataAttribute('caption', '', text),
+        }),
+        parseHTML: () => [{tag: 'div[data-iv-gallery]'}],
+        renderHTML: ({HTMLAttributes}) => ['div', mergeAttributes(HTMLAttributes, {'data-iv-gallery': ''})]}),
+    card('file', () => ({
+        src: dataAttribute('src', '', text),
+        title: dataAttribute('title', '', text),
+        caption: dataAttribute('caption', '', text),
+        name: dataAttribute('name', '', text),
+        size: {
+            'default': null,
+            parseHTML: (element) => bytes(element.getAttribute('data-size')),
+            renderHTML: (attributes) => (Number.isInteger(attributes.size) ? {'data-size': String(attributes.size)} : {}),
+        },
+    })),
+    card('audio', () => ({
+        src: dataAttribute('src', '', text),
+        title: dataAttribute('title', '', text),
+    })),
+    card('video', () => ({
+        src: dataAttribute('src', '', text),
+        poster: dataAttribute('poster', '', text),
+        caption: dataAttribute('caption', '', text),
+        loop: dataAttribute('loop', false, flag),
+        tracks: {
+            'default': [],
+            parseHTML: (element) => parseTracks(element.getAttribute('data-tracks')),
+            renderHTML: (attributes) => ({'data-tracks': JSON.stringify(tracksOf(attributes.tracks))}),
+        },
+    })),
     Node.create({name: 'inlineMath', group: 'inline', inline: true, atom: true, marks: '', selectable: true,
         addAttributes: () => ({latex: dataAttribute('latex', '', text)}),
         parseHTML: () => [{tag: 'span[data-iv-math]'}],
@@ -212,7 +360,8 @@ const ownNodes = () => [
  * import maps one (editor/markdown.js headingLevel(), PLAN-markdown.md D2): `#` and `##` level 2, `###` level 3,
  * deeper level 4; Heading's own rules start at its lowest level, so `# ` would make nothing. A link renders with
  * rel="noopener" and no target, as the learner page draws it. Details, which the bundle carries, is not here: the
- * accordion and the reveal are our own nodes.
+ * accordion and the reveal are our own nodes. Every type that may sit at the top level takes an entrance animation,
+ * `animate`, a global attribute (editor/entrance.js).
  *
  * @returns {Array} Tiptap extensions.
  */
@@ -249,4 +398,5 @@ export const extensions = () => [
     Superscript,
     TableKit.configure({table: {resizable: false}}),
     ...ownNodes(),
+    EntranceAttribute,
 ];

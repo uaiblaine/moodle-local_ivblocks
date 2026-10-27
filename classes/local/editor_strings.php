@@ -39,7 +39,8 @@ class editor_strings {
      *
      * - label, placeholder and help: the editor's accessible name, the text of its empty line, and the keyboard
      *   help its description reads out (amd/src/editor/editor.js);
-     * - slash: the "/" menu and its entries (amd/src/editor/slash.js), whose keys are the ids of commands.js SLASH_ITEMS;
+     * - slash: the "/" menu and its entries (amd/src/editor/slash.js), whose keys are the ids of commands.js SLASH_ITEMS,
+     *   each with its one-line description under `<id>Desc`;
      * - selection and link: the toolbar over selected text and its link popover (amd/src/editor/bubble.js);
      * - prompt: the video popover;
      * - block: the block handles and the grip's menu (amd/src/editor/handles.js);
@@ -47,7 +48,11 @@ class editor_strings {
      * - limits: what the editor says when it refuses a change at one of the server's block caps
      *   (amd/src/editor/limits.js), keyed by the cap's name in fbform::editor_limits(), its number in the text;
      * - full: the small toolbar shown at full screen (amd/src/editor/toolbar.js);
-     * - nodes and image: the controls of our node views (amd/src/editor/nodes.js);
+     * - nodes and image: the controls of our node views (amd/src/editor/nodes.js, amd/src/editor/gallery.js); a gallery's
+     *   images reuse the image section's alternative text and caption;
+     * - media: the file, audio and video cards (amd/src/editor/media.js), and what the editor says when it refuses a file
+     *   of a type the card does not keep or past the context's upload limit (a video's is the smaller of that limit and
+     *   document::VIDEO_MAX_BYTES), each limit in core's display_size() in its text;
      * - markdown: the Markdown import dialogue (amd/src/editor/markdown.js);
      * - paste: the note on what a paste or an import left out or changed (amd/src/editor/paste.js NOTICES), each text
      *   with `{count}` where the editor puts its number, and the server's caps in it;
@@ -59,11 +64,14 @@ class editor_strings {
      * - highlights: the highlight colours the editor offers, exactly document::HIGHLIGHT_COLOURS, each with
      *   the value the mark stores and its name;
      * - textColours: the text colours the editor offers, exactly document::TEXT_COLOURS, each with its name (the
-     *   palette name the mark stores) and its label.
+     *   palette name the mark stores) and its label;
+     * - callouttones: the callout tones the editor offers, exactly document::CALLOUT_TONES, each with its name and label;
+     * - animations: the entrance animations the grip's menu offers, exactly document::ANIMATIONS, each with its name and
+     *   label (the menu's "None" is block.animateNone).
      *
      * @param \context $context The activity's module context, whose filters and capabilities the `math` section reads.
-     * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'], textColours one of
-     *     ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false.
+     * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'], textColours and
+     *     callouttones and animations lists of ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false.
      */
     public static function tool_config(\context $context): array {
         $highlights = [];
@@ -73,6 +81,14 @@ class editor_strings {
         $textcolours = [];
         foreach (document::TEXT_COLOURS as $name) {
             $textcolours[] = ['name' => $name, 'label' => self::colour_name($name)];
+        }
+        $callouttones = [];
+        foreach (document::CALLOUT_TONES as $name) {
+            $callouttones[] = ['name' => $name, 'label' => self::tone_name($name)];
+        }
+        $animations = [];
+        foreach (document::ANIMATIONS as $name) {
+            $animations[] = ['name' => $name, 'label' => self::animation_name($name)];
         }
         return [
             'label' => self::str('content'),
@@ -92,6 +108,10 @@ class editor_strings {
                 'toc' => self::str('ed_tooltoc'),
                 'table' => self::str('ed_tooltable'),
                 'image' => self::str('ed_toolimage'),
+                'gallery' => self::str('ed_toolgallery'),
+                'file' => self::str('ed_toolfile'),
+                'audio' => self::str('ed_toolaudio'),
+                'video' => self::str('ed_toolvideo'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
                 'embed' => self::str('ed_toolembed'),
                 'math' => self::str('ed_toolmath'),
@@ -99,8 +119,34 @@ class editor_strings {
                 'reveal' => self::str('ed_toolreveal'),
                 'flipcard' => self::str('ed_toolflipcard'),
                 'callout' => self::str('ed_toolwarning'),
+                'button' => self::str('ed_toolbutton'),
                 'emoji' => self::str('ed_toolemoji'),
                 'markdown' => self::str('ed_markdownimport'),
+                'paragraphDesc' => self::str('ed_slashdesc_paragraph'),
+                'heading2Desc' => self::str('ed_slashdesc_heading2'),
+                'heading3Desc' => self::str('ed_slashdesc_heading3'),
+                'heading4Desc' => self::str('ed_slashdesc_heading4'),
+                'bulletListDesc' => self::str('ed_slashdesc_bulletlist'),
+                'orderedListDesc' => self::str('ed_slashdesc_orderedlist'),
+                'quoteDesc' => self::str('ed_slashdesc_quote'),
+                'dividerDesc' => self::str('ed_slashdesc_divider'),
+                'tocDesc' => self::str('ed_slashdesc_toc'),
+                'tableDesc' => self::str('ed_slashdesc_table'),
+                'imageDesc' => self::str('ed_slashdesc_image'),
+                'galleryDesc' => self::str('ed_slashdesc_gallery'),
+                'fileDesc' => self::str('ed_slashdesc_file'),
+                'audioDesc' => self::str('ed_slashdesc_audio'),
+                'videoDesc' => self::str('ed_slashdesc_video'),
+                'moodleImageDesc' => self::str('ed_slashdesc_moodleimage'),
+                'embedDesc' => self::str('ed_slashdesc_embed'),
+                'mathDesc' => self::str('ed_slashdesc_math'),
+                'accordionDesc' => self::str('ed_slashdesc_accordion'),
+                'revealDesc' => self::str('ed_slashdesc_reveal'),
+                'flipcardDesc' => self::str('ed_slashdesc_flipcard'),
+                'calloutDesc' => self::str('ed_slashdesc_callout'),
+                'buttonDesc' => self::str('ed_slashdesc_button'),
+                'emojiDesc' => self::str('ed_slashdesc_emoji'),
+                'markdownDesc' => self::str('ed_slashdesc_markdown'),
             ],
             'selection' => [
                 'label' => self::str('ed_formatting'),
@@ -135,6 +181,7 @@ class editor_strings {
             ],
             'prompt' => [
                 'embed' => self::str('ed_embedurl'),
+                'embedHelp' => self::str('ed_embedhelp'),
                 'embedInvalid' => self::str('ed_embedinvalid'),
                 'ok' => get_string('ok'),
                 'cancel' => get_string('cancel'),
@@ -148,6 +195,8 @@ class editor_strings {
                 'moveUp' => self::str('ed_moveup'),
                 'moveDown' => self::str('ed_movedown'),
                 'delete' => self::str('ed_delete'),
+                'animate' => self::str('ed_animate'),
+                'animateNone' => self::str('ed_animatenone'),
             ],
             'table' => [
                 'label' => self::str('ed_tooltable'),
@@ -171,6 +220,7 @@ class editor_strings {
                 'flipcardRun' => get_string('ed_limitflipcards', 'local_ivblocks', document::FLIPCARD_RUN_MAX),
                 'toc' => self::str('ed_limittoc'),
                 'mathLength' => get_string('ed_mathtoolong', 'local_ivblocks', document::MATH_MAX),
+                'gallery' => get_string('ed_limitgallery', 'local_ivblocks', document::GALLERY_MAX),
             ],
             'full' => [
                 'label' => self::str('ed_fulltoolbar'),
@@ -184,6 +234,18 @@ class editor_strings {
                 'callout' => self::str('ed_toolwarning'),
                 'calloutTitle' => self::str('ed_warningtitle'),
                 'calloutBody' => self::str('ed_warningmessage'),
+                'calloutTone' => self::str('ed_callouttone'),
+                'calloutEmoji' => self::str('ed_calloutemoji'),
+                'calloutEmojiNone' => self::str('ed_calloutemojinone'),
+                'button' => self::str('ed_toolbutton'),
+                'buttonText' => self::str('ed_buttontext'),
+                'buttonUrl' => self::str('ed_buttonurl'),
+                'buttonInvalid' => self::str('ed_linkinvalid'),
+                'buttonAlign' => self::str('ed_buttonalign'),
+                'buttonAlignLeft' => self::str('ed_buttonalignleft'),
+                'buttonAlignCenter' => self::str('ed_buttonaligncenter'),
+                'ok' => get_string('ok'),
+                'cancel' => get_string('cancel'),
                 'accordion' => self::str('ed_toolaccordion'),
                 'exclusive' => self::str('ed_accordionexclusive'),
                 'addPanel' => self::str('ed_accordionaddpanel'),
@@ -207,7 +269,14 @@ class editor_strings {
                 'embed' => self::str('ed_toolembed'),
                 'toc' => self::str('ed_tooltoc'),
                 'tocEmpty' => self::str('ed_tocempty'),
+                'gallery' => self::str('ed_toolgallery'),
+                'galleryAdd' => self::str('ed_galleryadd'),
+                'galleryRemove' => self::str('ed_galleryremove'),
+                'galleryMoveLeft' => self::str('ed_gallerymoveleft'),
+                'galleryMoveRight' => self::str('ed_gallerymoveright'),
+                'galleryCaption' => self::str('ed_gallerycaption'),
             ],
+            'media' => self::media($context),
             'image' => [
                 'image' => self::str('ed_toolimage'),
                 'alt' => self::str('ed_imagealt'),
@@ -247,6 +316,39 @@ class editor_strings {
             'math' => self::math($context),
             'highlights' => $highlights,
             'textColours' => $textcolours,
+            'callouttones' => $callouttones,
+            'animations' => $animations,
+        ];
+    }
+
+    /**
+     * The section of the file, audio and video cards.
+     *
+     * @param \context $context The activity's module context, whose upload limit (document::upload_max_bytes()) the
+     *     refusals name.
+     * @return array Key => text.
+     */
+    private static function media(\context $context): array {
+        $max = document::upload_max_bytes((int) $context->id);
+        $videomax = $max > 0 ? min($max, document::VIDEO_MAX_BYTES) : document::VIDEO_MAX_BYTES;
+        return [
+            'file' => self::str('ed_toolfile'),
+            'audio' => self::str('ed_toolaudio'),
+            'video' => self::str('ed_toolvideo'),
+            'title' => self::str('ed_filetitle'),
+            'caption' => self::str('ed_filecaption'),
+            'videoCaption' => self::str('ed_imagecaption'),
+            'loop' => self::str('ed_videoloop'),
+            'poster' => self::str('ed_videoposter'),
+            'posterRemove' => self::str('ed_videoposterremove'),
+            'tracks' => self::str('ed_videotracks'),
+            'trackAdd' => self::str('ed_videotrackadd'),
+            'trackLang' => self::str('ed_videotracklang'),
+            'trackLabel' => self::str('ed_videotracklabel'),
+            'trackRemove' => self::str('ed_videotrackremove'),
+            'type' => self::str('ed_filetype'),
+            'tooLarge' => get_string('ed_filetoolarge', 'local_ivblocks', display_size($max)),
+            'videoTooLarge' => get_string('ed_filetoolarge', 'local_ivblocks', display_size($videomax)),
         ];
     }
 
@@ -289,6 +391,39 @@ class editor_strings {
             'blue' => self::str('ed_highlightblue'),
             'red' => self::str('ed_highlightred'),
             'grey' => self::str('ed_highlightgrey'),
+            default => $name,
+        };
+    }
+
+    /**
+     * The name of a callout tone; a literal string id per tone, since ids are never built.
+     *
+     * @param string $name A member of document::CALLOUT_TONES.
+     * @return string
+     */
+    public static function tone_name(string $name): string {
+        return match ($name) {
+            'info' => self::str('ed_callouttoneinfo'),
+            'success' => self::str('ed_callouttonesuccess'),
+            'warning' => self::str('ed_callouttonewarning'),
+            'danger' => self::str('ed_callouttonedanger'),
+            'neutral' => self::str('ed_callouttoneneutral'),
+            default => $name,
+        };
+    }
+
+    /**
+     * The name of an entrance animation; a literal string id per animation, since ids are never built.
+     *
+     * @param string $name A member of document::ANIMATIONS.
+     * @return string
+     */
+    public static function animation_name(string $name): string {
+        return match ($name) {
+            'fade' => self::str('ed_animatefade'),
+            'slide-up' => self::str('ed_animateslideup'),
+            'slide-side' => self::str('ed_animateslideside'),
+            'zoom' => self::str('ed_animatezoom'),
             default => $name,
         };
     }

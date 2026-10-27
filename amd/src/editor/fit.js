@@ -32,7 +32,8 @@
  * room for (none when it holds one already) and drops the others, wherever they sit, which the caller reports with
  * the limits note of the `toc` cap (tocsDropped). A formula whose TeX is longer than caps.mathLength is left out
  * whole, never cut (a cut formula is a wrong one, document::tex()), and reported with the limits note of that cap
- * (mathDropped).
+ * (mathDropped). A gallery of more than caps.gallery images keeps its first ones, as document::gallery() does, and is
+ * reported with the limits note of the `gallery` cap (galleriesCut).
  *
  * The content is ProseMirror JSON in fitContent(), so the same rules serve the Office paste, the Markdown paste
  * and import, and any other paste.
@@ -316,6 +317,26 @@ const withoutLongMath = (nodes, cap, room) => nodes.flatMap((node) => {
 });
 
 /**
+ * Nodes whose galleries hold at most a number of images, the first ones kept, wherever they sit.
+ *
+ * @param {Object[]} nodes The nodes.
+ * @param {number} cap The most images of a gallery.
+ * @param {Object} room {galleriesCut: how many galleries lost images}, updated.
+ * @returns {Object[]}
+ */
+const withGalleriesCut = (nodes, cap, room) => nodes.map((node) => {
+    if (node && node.type === 'gallery') {
+        const images = node.attrs && Array.isArray(node.attrs.images) ? node.attrs.images : [];
+        if (images.length <= cap) {
+            return node;
+        }
+        room.galleriesCut++;
+        return {...node, attrs: {...node.attrs, images: images.slice(0, cap)}};
+    }
+    return node && Array.isArray(node.content) ? {...node, content: withGalleriesCut(node.content, cap, room)} : node;
+});
+
+/**
  * Content brought within the caps that apply inside its blocks.
  *
  * @param {Object[]|null} nodes The content's top-level blocks, as JSON (a Fragment's toJSON()).
@@ -323,16 +344,18 @@ const withoutLongMath = (nodes, cap, room) => nodes.flatMap((node) => {
  * @param {number} lists How many lists enclose the place it goes to.
  * @param {number} tocs How many tables of contents the document holds already.
  * @returns {Object} {nodes, notices (newNotices()), changed: whether anything was changed, tocsDropped: the
- *     tables of contents left out, mathDropped: the formulas left out}.
+ *     tables of contents left out, mathDropped: the formulas left out, galleriesCut: the galleries cut to caps.gallery}.
  */
 export const fitContent = (nodes, caps, lists = 0, tocs = 0) => {
     const notices = newNotices();
     const before = Array.isArray(nodes) ? nodes : [];
-    const room = {left: Math.max(0, caps.toc - tocs), dropped: 0, mathDropped: 0};
+    const room = {left: Math.max(0, caps.toc - tocs), dropped: 0, mathDropped: 0, galleriesCut: 0};
     const cap = caps.mathLength === undefined ? Infinity : caps.mathLength;
-    const after = withoutTocs(withoutLongMath(before, cap, room).flatMap((node) => fitNode(node, caps, notices, lists)), room);
+    const images = caps.gallery === undefined ? Infinity : caps.gallery;
+    const fitted = withoutLongMath(withGalleriesCut(before, images, room), cap, room);
+    const after = withoutTocs(fitted.flatMap((node) => fitNode(node, caps, notices, lists)), room);
     return {nodes: after, notices, changed: JSON.stringify(after) !== JSON.stringify(before), tocsDropped: room.dropped,
-        mathDropped: room.mathDropped};
+        mathDropped: room.mathDropped, galleriesCut: room.galleriesCut};
 };
 
 /**

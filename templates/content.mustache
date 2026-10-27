@@ -22,6 +22,12 @@
     \local_ivblocks\local\document::export_for_template(), where every node carries every is* flag; the
     nested nodes of this example set their parent's flag to false for the same reason (see node.mustache).
 
+    A block of the document's own with an entrance animation carries `animclasses`, the classes the server takes from its
+    list (never from the stored name), and is drawn inside a div of those classes; every other one carries false and is
+    drawn as it always was. A run of flip cards is drawn as one grid whose cards carry their own (see node.mustache).
+    The markup hides nothing: local_ivblocks/animate arms the wrappers, and styles.css hides an armed one only until it
+    enters the viewport, so without JavaScript every block is there.
+
     Example context (json):
     {
         "hasblocks": true,
@@ -44,13 +50,14 @@
              "alt": "A caption", "caption": "A caption", "hascaption": true, "wide": false},
             {"isblockquote": true, "children": [
                 {"isparagraph": true, "isblockquote": false, "html": "A quote", "align": false} ]},
-            {"ishorizontalrule": true},
+            {"ishorizontalrule": true, "animclasses": "local-ivblocks-anim local-ivblocks-anim-fade"},
             {"istable": true, "hashead": true,
              "head": {"cells": [{"scope": "col", "colspan": false, "rowspan": false, "children": [
                  {"isparagraph": true, "istable": false, "html": "Name", "align": false} ]} ]},
              "rows": [{"cells": [{"isheader": false, "scope": false, "colspan": 1, "rowspan": false, "children": [
                  {"isparagraph": true, "istable": false, "html": "a", "align": false} ]} ]} ]},
-            {"iscallout": true, "title": "Note", "hastitle": true, "children": [
+            {"iscallout": true, "calloutclasses": "local-ivblocks-callout local-ivblocks-callout-info alert alert-info",
+             "hasemoji": true, "emoji": "💡", "title": "Note", "hastitle": true, "children": [
                 {"isparagraph": true, "iscallout": false, "html": "Read this first.", "align": false} ]},
             {"isembed": true, "src": "https://www.youtube-nocookie.com/embed/abcdefghijk", "title": "A video",
              "caption": "A video", "hascaption": true},
@@ -63,14 +70,32 @@
             {"isreveal": true, "prompt": "What is 2 + 2?", "hasprompt": true, "label": "Show answer", "children": [
                 {"isparagraph": true, "isreveal": false, "html": "4", "align": false} ]},
             {"isflipcards": true, "cards": [
-                {"front": "Term", "hasfront": true, "image": false, "children": [
+                {"front": "Term", "hasfront": true, "image": false,
+                 "animclasses": "local-ivblocks-anim local-ivblocks-anim-zoom", "children": [
                     {"isparagraph": true, "isflipcards": false, "html": "Definition", "align": false} ]},
                 {"front": "", "hasfront": false, "image": {"url": "https://example.com/b.png", "alt": "A heart"},
+                 "animclasses": false,
                  "children": [{"isparagraph": true, "isflipcards": false, "html": "The heart", "align": false} ]}
-            ]}
+            ]},
+            {"isgallery": true, "gallerycaption": "A field trip", "hasgallerycaption": true, "rows": [
+                {"images": [
+                    {"url": "https://example.com/c.png", "alt": "A river", "label": false, "width": 800, "height": 600,
+                     "caption": "", "hascaption": false},
+                    {"url": "https://example.com/d.png", "alt": "", "label": "Open image 2 of 2", "width": false,
+                     "height": false, "caption": "", "hascaption": false} ]} ]},
+            {"isfile": true, "url": "https://example.com/pluginfile.php/1/mod_flexbook/content/1/notes.pdf",
+             "fileicon": "f/pdf", "filelabel": "Lesson notes", "filecaption": "Read before class", "hasfilecaption": true,
+             "filesize": "1.2 MB"},
+            {"isaudio": true, "url": "https://example.com/pluginfile.php/1/mod_flexbook/content/1/talk.mp3",
+             "audiotitle": "The interview", "hasaudiotitle": true},
+            {"isvideo": true, "url": "https://example.com/pluginfile.php/1/mod_flexbook/content/1/clip.mp4",
+             "mimetype": "video/mp4", "posterurl": "https://example.com/pluginfile.php/1/mod_flexbook/content/1/cover.png",
+             "loop": false, "videocaption": "The experiment", "hasvideocaption": true, "tracks": [
+                {"trackurl": "https://example.com/pluginfile.php/1/mod_flexbook/content/1/en.vtt", "tracklang": "en",
+                 "tracklabel": "English"} ]}
         ]
     }
 }}
 <div class="local-ivblocks-content p-3">
-    {{#nodes}}{{> local_ivblocks/node }}{{/nodes}}
+    {{#nodes}}{{#animclasses}}<div class="{{animclasses}}">{{/animclasses}}{{> local_ivblocks/node }}{{#animclasses}}</div>{{/animclasses}}{{/nodes}}
 </div>

@@ -97,13 +97,14 @@ final class schema_lockstep_test extends \basic_testcase {
     }
 
     /**
-     * Each node's and mark's attributes are the editor's, less the ones dropped on purpose.
+     * Each node's and mark's attributes are the editor's, less the ones dropped on purpose and the global ones, which
+     * test_global_attributes_sit_on_the_top_level_types() checks.
      */
     public function test_attributes_agree(): void {
         $schema = self::schema();
         foreach (document::NODE_ATTRS as $type => $kept) {
             $editor = array_keys($schema['nodes'][$type]['attrs']);
-            $expected = array_values(array_diff($editor, self::DROPPED_NODE_ATTRS[$type] ?? []));
+            $expected = array_values(array_diff($editor, self::DROPPED_NODE_ATTRS[$type] ?? [], document::GLOBAL_ATTRS));
             sort($kept);
             sort($expected);
             $this->assertSame($expected, $kept, $type);
@@ -114,6 +115,27 @@ final class schema_lockstep_test extends \basic_testcase {
             sort($kept);
             sort($expected);
             $this->assertSame($expected, $kept, $type);
+        }
+    }
+
+    /**
+     * The editor's global attributes (the entrance animation, PLAN-v5 D11) sit on exactly the types the server lets
+     * stand at the document's top level, where document::normalise() keeps them, and on no other; none is also a type's
+     * own attribute.
+     */
+    public function test_global_attributes_sit_on_the_top_level_types(): void {
+        $nodes = self::schema()['nodes'];
+        $top = array_merge(document::BLOCK_TYPES, document::CONTAINER_TYPES, document::TOC_TYPES);
+        sort($top);
+        $this->assertSame(['animate'], document::GLOBAL_ATTRS);
+        foreach (document::GLOBAL_ATTRS as $name) {
+            $carriers = array_keys(array_filter($nodes, fn(array $node): bool => array_key_exists($name, $node['attrs'])));
+            sort($carriers);
+            $this->assertSame($top, $carriers, $name);
+            $this->assertSame(['default' => null], $nodes['paragraph']['attrs'][$name], 'Nothing stored for none.');
+        }
+        foreach (document::NODE_ATTRS as $type => $kept) {
+            $this->assertSame([], array_intersect($kept, document::GLOBAL_ATTRS), $type);
         }
     }
 

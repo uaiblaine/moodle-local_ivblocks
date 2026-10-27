@@ -1,0 +1,464 @@
+[
+  {
+    "label": "youtube watch",
+    "service": "youtube",
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "id": "dQw4w9WgXcQ"
+  },
+  {
+    "label": "youtube watch with time",
+    "service": "youtube",
+    "url": "https://youtube.com/watch?v=dQw4w9WgXcQ&t=42",
+    "id": "dQw4w9WgXcQ"
+  },
+  {
+    "label": "youtube short link",
+    "service": "youtube",
+    "url": "https://youtu.be/dQw4w9WgXcQ",
+    "id": "dQw4w9WgXcQ"
+  },
+  {
+    "label": "youtube shorts",
+    "service": "youtube",
+    "url": "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+    "id": "dQw4w9WgXcQ"
+  },
+  {
+    "label": "youtube embed",
+    "service": "youtube",
+    "url": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+    "id": "dQw4w9WgXcQ"
+  },
+  {
+    "label": "youtube id too short",
+    "service": "youtube",
+    "url": "https://www.youtube.com/watch?v=abc",
+    "id": null
+  },
+  {
+    "label": "youtube id with quote",
+    "service": "youtube",
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgX\"Q",
+    "id": null
+  },
+  {
+    "label": "youtube id with encoded newline",
+    "service": "youtube",
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ%0A",
+    "id": null
+  },
+  {
+    "label": "youtube lookalike host",
+    "service": "youtube",
+    "url": "https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ",
+    "id": null
+  },
+  {
+    "label": "youtube javascript scheme",
+    "service": "youtube",
+    "url": "javascript://youtube.com/watch?v=dQw4w9WgXcQ",
+    "id": null
+  },
+  {
+    "label": "youtube id on another service host",
+    "service": "youtube",
+    "url": "https://vimeo.com/dQw4w9WgXcQ",
+    "id": null
+  },
+  {
+    "label": "vimeo page",
+    "service": "vimeo",
+    "url": "https://vimeo.com/76979871",
+    "id": "76979871"
+  },
+  {
+    "label": "vimeo player",
+    "service": "vimeo",
+    "url": "https://player.vimeo.com/video/76979871",
+    "id": "76979871"
+  },
+  {
+    "label": "vimeo non numeric",
+    "service": "vimeo",
+    "url": "https://vimeo.com/channels/staffpicks",
+    "id": null
+  },
+  {
+    "label": "vimeo other host",
+    "service": "vimeo",
+    "url": "https://evil.example/76979871",
+    "id": null
+  },
+  {
+    "label": "slides pub",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": "2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8"
+  },
+  {
+    "label": "slides pub with query",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub?start=false&loop=false&delayms=3000",
+    "id": "2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8"
+  },
+  {
+    "label": "slides embed",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/embed?start=false",
+    "id": "2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8"
+  },
+  {
+    "label": "slides trailing slash",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub/",
+    "id": "2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8"
+  },
+  {
+    "label": "slides mixed case host",
+    "service": "googleslides",
+    "url": "https://DOCS.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": "2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8"
+  },
+  {
+    "label": "slides http",
+    "service": "googleslides",
+    "url": "http://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "slides edit link (not published)",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit",
+    "id": null
+  },
+  {
+    "label": "slides suffix host",
+    "service": "googleslides",
+    "url": "https://docs.google.com.evil.example/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "slides prefix host",
+    "service": "googleslides",
+    "url": "https://evildocs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "slides userinfo host",
+    "service": "googleslides",
+    "url": "https://docs.google.com@evil.example/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "slides www host",
+    "service": "googleslides",
+    "url": "https://www.docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "slides document path",
+    "service": "googleslides",
+    "url": "https://docs.google.com/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "slides wrong tail",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/export/pdf",
+    "id": null
+  },
+  {
+    "label": "slides id too short",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-short/pub",
+    "id": null
+  },
+  {
+    "label": "slides id too long",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/pub",
+    "id": null
+  },
+  {
+    "label": "slides id with encoded newline",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8%0A/pub",
+    "id": null
+  },
+  {
+    "label": "slides id with raw newline",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8\n/pub",
+    "id": null
+  },
+  {
+    "label": "slides id with dot",
+    "service": "googleslides",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8.x/pub",
+    "id": null
+  },
+  {
+    "label": "docs pub",
+    "service": "googledocs",
+    "url": "https://docs.google.com/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": "2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8"
+  },
+  {
+    "label": "docs pub with query",
+    "service": "googledocs",
+    "url": "https://docs.google.com/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub?embedded=true",
+    "id": "2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8"
+  },
+  {
+    "label": "docs embed tail is not a doc link",
+    "service": "googledocs",
+    "url": "https://docs.google.com/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/embed",
+    "id": null
+  },
+  {
+    "label": "docs http",
+    "service": "googledocs",
+    "url": "http://docs.google.com/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "docs edit link",
+    "service": "googledocs",
+    "url": "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit",
+    "id": null
+  },
+  {
+    "label": "docs suffix host",
+    "service": "googledocs",
+    "url": "https://docs.google.com.evil.example/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "docs slides path",
+    "service": "googledocs",
+    "url": "https://docs.google.com/presentation/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8/pub",
+    "id": null
+  },
+  {
+    "label": "docs id too long",
+    "service": "googledocs",
+    "url": "https://docs.google.com/document/d/e/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB/pub",
+    "id": null
+  },
+  {
+    "label": "docs id with encoded newline",
+    "service": "googledocs",
+    "url": "https://docs.google.com/document/d/e/2PACX-1vTxJhs1SMd4q3t78e-n8-cwAYEVgOrEHMDl-xCkTUCJJbObv6syRsuYjjIWYPGmiTTk8944Uz_6RzB8%0a/pub",
+    "id": null
+  },
+  {
+    "label": "h5p content",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/content/1290543345800395558",
+    "id": "demo/1290543345800395558"
+  },
+  {
+    "label": "h5p embed",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/content/1290543345800395558/embed",
+    "id": "demo/1290543345800395558"
+  },
+  {
+    "label": "h5p with query",
+    "service": "h5p",
+    "url": "https://my-school-1.h5p.com/content/12345/?foo=1",
+    "id": "my-school-1/12345"
+  },
+  {
+    "label": "h5p http",
+    "service": "h5p",
+    "url": "http://demo.h5p.com/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p suffix tenant",
+    "service": "h5p",
+    "url": "https://evil-h5p.com/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p suffix domain",
+    "service": "h5p",
+    "url": "https://demo.h5p.com.evil.org/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p bare domain",
+    "service": "h5p",
+    "url": "https://h5p.com/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p two labels",
+    "service": "h5p",
+    "url": "https://a.b.h5p.com/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p www is not a tenant",
+    "service": "h5p",
+    "url": "https://www.h5p.com/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p tenant starting with hyphen",
+    "service": "h5p",
+    "url": "https://-demo.h5p.com/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p tenant ending with hyphen",
+    "service": "h5p",
+    "url": "https://demo-.h5p.com/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p tenant label too long",
+    "service": "h5p",
+    "url": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.h5p.com/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p userinfo host",
+    "service": "h5p",
+    "url": "https://demo.h5p.com@evil.org/content/12345",
+    "id": null
+  },
+  {
+    "label": "h5p non numeric id",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/content/12a45",
+    "id": null
+  },
+  {
+    "label": "h5p id too long",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/content/1111111111111111111111111111111",
+    "id": null
+  },
+  {
+    "label": "h5p id of 30 digits",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/content/111111111111111111111111111111",
+    "id": "demo/111111111111111111111111111111"
+  },
+  {
+    "label": "h5p wrong path",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/hub/12345",
+    "id": null
+  },
+  {
+    "label": "h5p extra tail",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/content/12345/embed/x",
+    "id": null
+  },
+  {
+    "label": "h5p id with encoded newline",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/content/12345%0A",
+    "id": null
+  },
+  {
+    "label": "h5p id with raw newline",
+    "service": "h5p",
+    "url": "https://demo.h5p.com/content/12\n345",
+    "id": null
+  },
+  {
+    "label": "geogebra m",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org/m/mcqjbpqy",
+    "id": "mcqjbpqy"
+  },
+  {
+    "label": "geogebra m without www",
+    "service": "geogebra",
+    "url": "https://geogebra.org/m/mcqjbpqy",
+    "id": "mcqjbpqy"
+  },
+  {
+    "label": "geogebra material show",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org/material/show/id/23587",
+    "id": "23587"
+  },
+  {
+    "label": "geogebra material show with query",
+    "service": "geogebra",
+    "url": "https://geogebra.org/material/show/id/23587?x=1",
+    "id": "23587"
+  },
+  {
+    "label": "geogebra m trailing slash",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org/m/mcqjbpqy/",
+    "id": "mcqjbpqy"
+  },
+  {
+    "label": "geogebra http",
+    "service": "geogebra",
+    "url": "http://www.geogebra.org/m/mcqjbpqy",
+    "id": null
+  },
+  {
+    "label": "geogebra suffix host",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org.evil.org/m/mcqjbpqy",
+    "id": null
+  },
+  {
+    "label": "geogebra prefix host",
+    "service": "geogebra",
+    "url": "https://evilgeogebra.org/m/mcqjbpqy",
+    "id": null
+  },
+  {
+    "label": "geogebra other subdomain",
+    "service": "geogebra",
+    "url": "https://evil.geogebra.org/m/mcqjbpqy",
+    "id": null
+  },
+  {
+    "label": "geogebra id too short",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org/m/abc",
+    "id": null
+  },
+  {
+    "label": "geogebra id too long",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org/m/aaaaaaaaaaaaaaaaa",
+    "id": null
+  },
+  {
+    "label": "geogebra id with dash",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org/m/mcq-jbpqy",
+    "id": null
+  },
+  {
+    "label": "geogebra id with encoded newline",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org/m/mcqjbpqy%0A",
+    "id": null
+  },
+  {
+    "label": "geogebra iframe path is not a share link",
+    "service": "geogebra",
+    "url": "https://www.geogebra.org/material/iframe/id/mcqjbpqy",
+    "id": null
+  },
+  {
+    "label": "service not allowed",
+    "service": "instagram",
+    "url": "https://www.instagram.com/p/abc/",
+    "id": null
+  }
+]
