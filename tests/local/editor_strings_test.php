@@ -85,11 +85,11 @@ final class editor_strings_test extends \advanced_testcase {
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
         $this->assertSame([
             'label', 'empty', 'paragraph', 'heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'quote', 'divider',
-            'toc', 'table', 'image', 'moodleImage', 'embed', 'math', 'accordion', 'reveal', 'flipcard', 'callout', 'button',
-            'emoji', 'markdown',
+            'toc', 'table', 'image', 'gallery', 'moodleImage', 'embed', 'math', 'accordion', 'reveal', 'flipcard', 'callout',
+            'button', 'emoji', 'markdown',
             'paragraphDesc', 'heading2Desc', 'heading3Desc', 'heading4Desc', 'bulletListDesc', 'orderedListDesc', 'quoteDesc',
-            'dividerDesc', 'tocDesc', 'tableDesc', 'imageDesc', 'moodleImageDesc', 'embedDesc', 'mathDesc', 'accordionDesc',
-            'revealDesc', 'flipcardDesc', 'calloutDesc', 'buttonDesc', 'emojiDesc',
+            'dividerDesc', 'tocDesc', 'tableDesc', 'imageDesc', 'galleryDesc', 'moodleImageDesc', 'embedDesc', 'mathDesc',
+            'accordionDesc', 'revealDesc', 'flipcardDesc', 'calloutDesc', 'buttonDesc', 'emojiDesc',
             'markdownDesc',
         ], array_keys($config['slash']));
         $this->assertSame([
@@ -109,7 +109,7 @@ final class editor_strings_test extends \advanced_testcase {
         ], array_keys($config['table']));
         // The keys are the cap names of fbform::editor_limits(), which amd/src/editor/limits.js reads.
         $this->assertSame(
-            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength'],
+            ['maxBlocks', 'containerBlocks', 'accordionPanels', 'flipcardRun', 'toc', 'mathLength', 'gallery'],
             array_keys($config['limits'])
         );
         $this->assertSame(['label', 'undo', 'redo', 'emoji', 'markdown'], array_keys($config['full']));
@@ -129,7 +129,7 @@ final class editor_strings_test extends \advanced_testcase {
             'exclusive', 'addPanel', 'panel', 'panelOpen', 'panelTitle', 'panelBody', 'reveal', 'revealLabel',
             'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
             'flipcardFront', 'flipcardBack', 'flipcardImage', 'front', 'back', 'imageUpload', 'moodleImage', 'embed', 'toc',
-            'tocEmpty',
+            'tocEmpty', 'gallery', 'galleryAdd', 'galleryRemove', 'galleryMoveLeft', 'galleryMoveRight', 'galleryCaption',
         ], array_keys($config['nodes']));
         $this->assertSame(['image', 'alt', 'caption', 'wide', 'replace', 'pending'], array_keys($config['image']));
         $this->assertSame(
@@ -334,6 +334,44 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The gallery card's controls have their texts, its images reuse the image's alternative text and caption, the
+     * limit names the server's cap, and the learner's link name is a string with the image's number and the count.
+     */
+    public function test_gallery_strings(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(get_string('ed_toolgallery', 'local_ivblocks'), $config['slash']['gallery']);
+        $this->assertSame(get_string('ed_slashdesc_gallery', 'local_ivblocks'), $config['slash']['galleryDesc']);
+        $expected = [
+            'gallery' => 'ed_toolgallery',
+            'galleryAdd' => 'ed_galleryadd',
+            'galleryRemove' => 'ed_galleryremove',
+            'galleryMoveLeft' => 'ed_gallerymoveleft',
+            'galleryMoveRight' => 'ed_gallerymoveright',
+            'galleryCaption' => 'ed_gallerycaption',
+        ];
+        foreach ($expected as $key => $string) {
+            $this->assertSame(get_string($string, 'local_ivblocks'), $config['nodes'][$key], $key);
+        }
+        $this->assertSame(get_string('ed_imagealt', 'local_ivblocks'), $config['image']['alt']);
+        $this->assertSame(get_string('ed_imagecaption', 'local_ivblocks'), $config['image']['caption']);
+        $this->assertSame(
+            get_string('ed_limitgallery', 'local_ivblocks', document::GALLERY_MAX),
+            $config['limits']['gallery']
+        );
+        $this->assertStringContainsString((string) document::GALLERY_MAX, $config['limits']['gallery']);
+        $en = $this->lang_file('en');
+        $ptbr = $this->lang_file('pt_br');
+        $this->assertSame('A gallery holds at most {$a} images.', $en['ed_limitgallery']);
+        $this->assertSame('Uma galeria tem no máximo {$a} imagens.', $ptbr['ed_limitgallery']);
+        $this->assertSame('Galeria', $ptbr['ed_toolgallery']);
+        $this->assertSame(
+            'Open image 2 of 5',
+            get_string('galleryopenimage', 'local_ivblocks', (object) ['n' => 2, 'total' => 5])
+        );
+        $this->assertSame('Abrir a imagem {$a->n} de {$a->total}', $ptbr['galleryopenimage']);
+    }
+
+    /**
      * Every "/" entry has a description, a string of its own, in both language packs.
      */
     public function test_every_slash_entry_has_a_description(): void {
@@ -341,7 +379,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ptbr = $this->lang_file('pt_br');
         $entries = array_diff(array_keys($slash), ['label', 'empty']);
         $ids = array_filter($entries, fn(string $key): bool => substr($key, -4) !== 'Desc');
-        $this->assertCount(21, $ids);
+        $this->assertCount(22, $ids);
         foreach ($ids as $id) {
             $this->assertArrayHasKey($id . 'Desc', $slash, $id);
             $this->assertNotSame('', trim($slash[$id . 'Desc']), $id);
@@ -368,7 +406,7 @@ final class editor_strings_test extends \advanced_testcase {
         $ids = array_merge($matches[1], ['contenterror', 'insertfailed', 'imagetypeunsupported', 'imageuploadfailed',
             'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns',
             'ed_limitblocks', 'ed_limitcontainer', 'ed_limitpanels', 'ed_limitflipcards', 'ed_markdownfiletoolarge',
-            'ed_mathtoolong',
+            'ed_mathtoolong', 'ed_limitgallery',
             'ed_pasteimagesskipped', 'ed_pasteimagespending', 'ed_pasteblocksdropped', 'ed_pastecolumnsdropped',
             'ed_pastetablesplit', 'ed_pastelistsplit', 'ed_pastelistflattened', 'cli_migratehelp', 'cli_migratebadfilter',
             'cli_migratebothmodes', 'cli_migrateempty', 'cli_migratefailed', 'cli_migrateheadingdryrun',

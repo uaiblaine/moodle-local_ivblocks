@@ -2015,4 +2015,353 @@ final class document_test extends \advanced_testcase {
             document::clean_inline("\u{E000}math\u{E001}x\u{E000}/math\u{E001}")
         );
     }
+
+    /**
+     * A gallery block.
+     *
+     * @param array $images Its images: URLs, or arrays of attributes.
+     * @param string $caption Its caption.
+     * @return array
+     */
+    private static function gallery(array $images, string $caption = ''): array {
+        return ['type' => 'gallery', 'attrs' => [
+            'images' => array_map(fn($image): array => is_array($image) ? $image : ['src' => $image], $images),
+            'caption' => $caption,
+        ]];
+    }
+
+    /**
+     * Store a PNG of a size in an item's content area.
+     *
+     * @param int $contextid Context id.
+     * @param string $filename File name.
+     * @param int $width Its width.
+     * @param int $height Its height.
+     * @param int $itemid Item id.
+     * @return void
+     */
+    private function store_png(int $contextid, string $filename, int $width, int $height, int $itemid = 7): void {
+        $image = imagecreatetruecolor($width, $height);
+        ob_start();
+        imagepng($image);
+        $bytes = ob_get_clean();
+        imagedestroy($image);
+        get_file_storage()->create_file_from_string([
+            'contextid' => $contextid,
+            'component' => document::COMPONENT,
+            'filearea' => document::FILEAREA,
+            'itemid' => $itemid,
+            'filepath' => '/',
+            'filename' => $filename,
+        ], $bytes);
+    }
+
+    /**
+     * The sources of a normalised gallery, or of whatever replaced it.
+     *
+     * @param array $document A normalised document.
+     * @return string[]
+     */
+    private static function gallery_sources(array $document): array {
+        return document::image_sources($document);
+    }
+
+    /**
+     * Each image of a gallery passes the own-file check of an image block, wherever the gallery sits: a foreign URL, a
+     * draft URL, an SVG, another item's file and a missing one are dropped, and the rest keep their order.
+     */
+    public function test_gallery_images_must_be_own_image_files(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        $this->store_png($contextid, 'a.png', 2, 2);
+        $this->store_png($contextid, 'b.png', 2, 2);
+        $this->store($contextid, 'icon.svg');
+        $this->store($contextid, 'other.png', 8);
+        $gallery = self::gallery([
+            '@@PLUGINFILE@@/a.png',
+            'https://example.com/a.png',
+            'https://www.example.com/moodle/draftfile.php/5/user/draft/1/a.png',
+            '@@PLUGINFILE@@/icon.svg',
+            '@@PLUGINFILE@@/other.png',
+            '@@PLUGINFILE@@/missing.png',
+            '@@PLUGINFILE@@/../a.png',
+            '@@PLUGINFILE@@/b.png',
+        ], 'Trip');
+        $placements = [
+            fn(array $block): array => $block,
+            fn(array $block): array => self::titled('callout', 'c', [$block]),
+            fn(array $block): array => ['type' => 'bulletList', 'content' => [
+                ['type' => 'listItem', 'content' => [self::p('i'), $block]],
+            ]],
+            fn(array $block): array => ['type' => 'table', 'content' => [['type' => 'tableRow', 'content' => [
+                ['type' => 'tableCell', 'content' => [$block]],
+            ]]]],
+            fn(array $block): array => ['type' => 'blockquote', 'content' => [$block]],
+        ];
+        foreach ($placements as $index => $place) {
+            $doc = document::normalise(self::doc($place($gallery)), $contextid, 7);
+            $this->assertSame(['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/b.png'], self::gallery_sources($doc), (string) $index);
+            $this->assertStringContainsString('"type":"gallery"', document::encode($doc), (string) $index);
+        }
+        // Without a context the check is structural: a pluginfile URL passes, anything else does not.
+        $structural = document::normalise(self::doc($gallery));
+        $this->assertSame(
+            ['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/icon.svg', '@@PLUGINFILE@@/other.png', '@@PLUGINFILE@@/missing.png',
+                '@@PLUGINFILE@@/b.png'],
+            self::gallery_sources($structural)
+        );
+    }
+
+    /**
+     * A gallery keeps GALLERY_MAX images in order, the cut counting kept images; one left with a single image becomes an
+     * image block carrying that image's text (the gallery's caption is dropped); one left with none goes.
+     */
+    public function test_gallery_count_rules(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        $sources = [];
+        for ($i = 1; $i <= 12; $i++) {
+            $this->store_png($contextid, "i{$i}.png", 2, 2);
+            $sources[] = "@@PLUGINFILE@@/i{$i}.png";
+        }
+        $this->assertSame(9, document::GALLERY_MAX);
+        $this->assertSame(2, document::GALLERY_MIN);
+        $kept = document::normalise(self::doc(self::gallery($sources)), $contextid, 7);
+        $this->assertSame(array_slice($sources, 0, 9), self::gallery_sources($kept));
+        // A dropped image does not take a place: the cut counts the images kept.
+        $withforeign = array_merge(['https://example.com/x.png'], $sources);
+        $kept = document::normalise(self::doc(self::gallery($withforeign)), $contextid, 7);
+        $this->assertSame(array_slice($sources, 0, 9), self::gallery_sources($kept));
+
+        $one = document::normalise(self::doc(self::gallery([
+            ['src' => 'https://example.com/x.png', 'alt' => 'Foreign'],
+            ['src' => '@@PLUGINFILE@@/i1.png', 'alt' => ' A river ', 'caption' => 'Its bank', 'width' => 4, 'height' => 3],
+        ], 'The trip')), $contextid, 7);
+        $this->assertSame(self::doc(['type' => 'image', 'attrs' => [
+            'src' => '@@PLUGINFILE@@/i1.png',
+            'alt' => 'A river',
+            'caption' => 'Its bank',
+            'wide' => false,
+        ]]), $one);
+        $this->assertSame($one, document::normalise($one, $contextid, 7));
+
+        $none = document::normalise(self::doc(self::p('x'), self::gallery(['https://example.com/x.png'])), $contextid, 7);
+        $this->assertSame(['paragraph'], self::types($none));
+        $this->assertSame(['paragraph'], self::types(document::normalise(self::doc(self::p('x'), self::gallery([])))));
+        $this->assertSame(
+            ['paragraph'],
+            self::types(document::normalise(self::doc(self::p('x'), ['type' => 'gallery', 'attrs' => ['images' => 'a.png']])))
+        );
+    }
+
+    /**
+     * An image's alternative text and caption follow an image block's rules, the gallery's caption is plain text, and
+     * only the allowed attributes are kept, in one order, so the result normalises to itself through storage too.
+     */
+    public function test_gallery_text_rules_and_idempotence(): void {
+        $hostile = self::gallery([
+            ['src' => '@@PLUGINFILE@@/a.png', 'alt' => str_repeat('a', 300), 'caption' => "<b>x</b>\u{0007}\u{E000}",
+                'onclick' => 'x', 'width' => 4, 'height' => 3],
+            ['src' => '@@PLUGINFILE@@/b.png', 'alt' => ['not text'], 'caption' => 12],
+            'not an image',
+        ], " A <i>caption</i>\u{0001} ");
+        $once = document::normalise(self::doc($hostile));
+        $images = $once['content'][0]['attrs']['images'];
+        $this->assertCount(2, $images);
+        $this->assertSame(document::IMAGE_ALT_MAX, \core_text::strlen($images[0]['alt']));
+        $this->assertSame('<b>x</b>', $images[0]['caption'], 'Text, never markup: the render escapes it.');
+        $this->assertSame(['src', 'alt', 'caption', 'width', 'height'], array_keys($images[0]));
+        $this->assertSame(['src' => '@@PLUGINFILE@@/b.png', 'alt' => '', 'caption' => '12'], $images[1]);
+        $this->assertSame('A <i>caption</i>', $once['content'][0]['attrs']['caption']);
+        $this->assertSame(['images', 'caption'], array_keys($once['content'][0]['attrs']));
+        $this->assert_allowed_attributes($once);
+        $this->assertSame($once, document::normalise($once));
+        $this->assertSame($once, document::normalise(document::decode(document::encode($once))), 'Through storage too.');
+        $this->assertSame($once, document::normalise($once, 0, 0, false), 'The render keeps a stored row as it is.');
+    }
+
+    /**
+     * At save the size is the stored file's, whatever the client sent; a file whose size cannot be read stores none.
+     * The result normalises to itself at save and on render.
+     */
+    public function test_gallery_sizes_come_from_the_stored_file(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        $this->store_png($contextid, 'wide.png', 40, 30);
+        $this->store_png($contextid, 'tall.png', 20, 50);
+        get_file_storage()->create_file_from_string([
+            'contextid' => $contextid,
+            'component' => document::COMPONENT,
+            'filearea' => document::FILEAREA,
+            'itemid' => 7,
+            'filepath' => '/',
+            'filename' => 'broken.png',
+        ], str_repeat('Not an image at all. ', 8));
+        $doc = self::doc(self::gallery([
+            ['src' => '@@PLUGINFILE@@/wide.png', 'width' => 1, 'height' => 1],
+            ['src' => '@@PLUGINFILE@@/tall.png'],
+            ['src' => '@@PLUGINFILE@@/broken.png', 'width' => 800, 'height' => 600],
+        ]));
+        $once = document::normalise($doc, $contextid, 7);
+        $images = $once['content'][0]['attrs']['images'];
+        $this->assertSame([40, 30], [$images[0]['width'], $images[0]['height']], 'The client\'s 1 by 1 is ignored.');
+        $this->assertSame([20, 50], [$images[1]['width'], $images[1]['height']]);
+        $this->assertArrayNotHasKey('width', $images[2], 'No size can be read from a file that is no image.');
+        $this->assertArrayNotHasKey('height', $images[2]);
+        $this->assertSame($once, document::normalise($once, $contextid, 7));
+        $this->assertSame($once, document::normalise($once));
+        $this->assertSame($once, document::normalise($once, 0, 0, false));
+    }
+
+    /**
+     * Without the file (the render, the structural check), a stored size is kept only when both values are positive
+     * integers; a document without sizes still renders, without the img's width and height.
+     */
+    public function test_gallery_sizes_kept_on_render(): void {
+        $this->resetAfterTest();
+        $size = function ($width, $height): ?array {
+            $doc = document::normalise(self::doc(self::gallery([
+                ['src' => '@@PLUGINFILE@@/a.png', 'width' => $width, 'height' => $height],
+                '@@PLUGINFILE@@/b.png',
+            ])), 0, 0, false);
+            $image = $doc['content'][0]['attrs']['images'][0];
+            return isset($image['width']) ? [$image['width'], $image['height']] : null;
+        };
+        $this->assertSame([800, 600], $size(800, 600));
+        $this->assertNull($size('800', 600));
+        $this->assertNull($size(800, 0));
+        $this->assertNull($size(-1, 600));
+        $this->assertNull($size(1.5, 600));
+        $this->assertNull($size(800, null));
+        $this->assertNull($size(true, 600));
+
+        $html = $this->render(self::doc(self::gallery(['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/b.png'])));
+        $this->assertSame(2, substr_count($html, '<img '));
+        $this->assertStringNotContainsString('width=', $html);
+        $this->assertStringNotContainsString('height=', $html);
+    }
+
+    /**
+     * A gallery is one block where blocks are counted, and each image one node besides the gallery's toward MAX_NODES:
+     * the images that do not fit are cut, and the result normalises to itself.
+     */
+    public function test_gallery_counts(): void {
+        $pair = self::gallery(['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/b.png']);
+        $blocks = array_fill(0, document::CONTAINER_MAX_BLOCKS + 1, $pair);
+        $body = document::normalise(self::doc(self::titled('callout', 'c', $blocks)));
+        $this->assertCount(document::CONTAINER_MAX_BLOCKS, $body['content'][0]['content'][1]['content']);
+
+        // The paragraph and its texts leave room for the gallery and two of its three images.
+        $texts = [];
+        for ($i = 0; $i < document::MAX_NODES - 4; $i++) {
+            $texts[] = self::t('t', $i % 2 ? [['type' => 'bold']] : []);
+        }
+        $doc = document::normalise(self::doc(
+            ['type' => 'paragraph', 'content' => $texts],
+            self::gallery(['@@PLUGINFILE@@/a.png', '@@PLUGINFILE@@/b.png', '@@PLUGINFILE@@/c.png'])
+        ));
+        $this->assertSame(['paragraph', 'gallery'], self::types($doc));
+        $this->assertCount(2, $doc['content'][1]['attrs']['images']);
+        $this->assertSame($doc, document::normalise($doc));
+    }
+
+    /**
+     * The rows of a gallery follow Koenig's rule for every count from 2 to 9: rows of three in order, and two rows of two
+     * at the end of a count that would leave one image alone.
+     */
+    public function test_render_gallery_rows(): void {
+        $this->resetAfterTest();
+        $expected = [2 => [2], 3 => [3], 4 => [2, 2], 5 => [3, 2], 6 => [3, 3], 7 => [3, 2, 2], 8 => [3, 3, 2], 9 => [3, 3, 3]];
+        foreach ($expected as $count => $rows) {
+            $sources = array_map(fn(int $i): string => "@@PLUGINFILE@@/i{$i}.png", range(1, $count));
+            $html = $this->render(document::normalise(self::doc(self::gallery($sources))));
+            preg_match_all('~<div class="local-ivblocks-gallery-row">(.*?)</div>~s', $html, $matches);
+            $this->assertSame($rows, array_map(fn(string $row): int => substr_count($row, '<img '), $matches[1]), (string) $count);
+            preg_match_all('~/i(\d+)\.png" alt~', $html, $order);
+            $this->assertSame(range(1, $count), array_map('intval', $order[1]), "{$count}: in order");
+        }
+    }
+
+    /**
+     * Each image is a plain link to the image itself, with no target and no script; its alternative text and caption,
+     * and the gallery's caption, are escaped; the size is the img's width and height, never a style attribute; an image
+     * without an alternative text names its link by its caption, or by its number.
+     */
+    public function test_render_gallery(): void {
+        $this->resetAfterTest();
+        $html = $this->render(document::normalise(self::doc(self::gallery([
+            ['src' => '@@PLUGINFILE@@/a.png', 'alt' => 'A "river" <b>', 'caption' => 'Bank & <i>shore</i>', 'width' => 800,
+                'height' => 600],
+            ['src' => '@@PLUGINFILE@@/b%20c.png', 'alt' => '', 'caption' => 'Second "one"'],
+            ['src' => '@@PLUGINFILE@@/d.png'],
+        ], 'Trip <script>x</script> "day"')), 0, 0, false));
+        $url = fn(string $name): string => 'https://www.example.com/moodle/pluginfile.php/1/mod_flexbook/content/7/' . $name;
+        $this->assertStringContainsString('<figure class="local-ivblocks-gallery">', $html);
+        $this->assertStringContainsString(
+            '<figure class="local-ivblocks-gallery-cell"><a href="' . $url('a.png') . '" class="local-ivblocks-gallery-item">'
+                . '<img src="' . $url('a.png') . '" alt="A &quot;river&quot; &lt;b&gt;" width="800" height="600" loading="lazy">'
+                . '</a><figcaption class="local-ivblocks-gallery-imagecaption text-muted small">Bank &amp; &lt;i&gt;shore&lt;/i&gt;'
+                . '</figcaption></figure>',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<a href="' . $url('b%20c.png') . '" class="local-ivblocks-gallery-item" aria-label="Second &quot;one&quot;">'
+                . '<img src="' . $url('b%20c.png') . '" alt="" loading="lazy"></a>',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<a href="' . $url('d.png') . '" class="local-ivblocks-gallery-item" aria-label="Open image 3 of 3">',
+            $html
+        );
+        $this->assertStringContainsString(
+            '<figcaption class="local-ivblocks-gallery-caption text-muted small mt-1">Trip &lt;script&gt;x&lt;/script&gt; '
+                . '&quot;day&quot;</figcaption></figure>',
+            $html
+        );
+        $this->assertStringNotContainsString('<script', $html);
+        $this->assertStringNotContainsString('style=', $html);
+        $this->assertStringNotContainsString('target', $html);
+        $this->assertSame(3, substr_count($html, 'class="local-ivblocks-gallery-item"'));
+        // An image with an alternative text needs no other name, and a gallery without a caption draws none.
+        $plain = $this->render(document::normalise(self::doc(self::gallery([
+            ['src' => '@@PLUGINFILE@@/a.png', 'alt' => 'One'],
+            ['src' => '@@PLUGINFILE@@/b.png', 'alt' => 'Two'],
+        ]))));
+        $this->assertStringNotContainsString('aria-label', $plain);
+        $this->assertStringNotContainsString('figcaption', $plain);
+        // A row stored without the form renders as normalise() keeps it: a hostile size is not an attribute.
+        $row = $this->render(self::doc(self::gallery([
+            ['src' => '@@PLUGINFILE@@/a.png', 'width' => '1" onerror="x', 'height' => 2],
+            ['src' => 'javascript:alert(1)'],
+            ['src' => '@@PLUGINFILE@@/b.png'],
+        ])));
+        $this->assertStringNotContainsString('onerror', $row);
+        $this->assertStringNotContainsString('javascript', $row);
+        $this->assertSame(2, substr_count($row, '<img '));
+    }
+
+    /**
+     * referenced_files() names every image of a gallery, nested ones included, so pruning keeps them and deletes only the
+     * orphans; a gallery's images count in image_sources(), which cli/migrate.php counts by.
+     */
+    public function test_prune_files_keeps_gallery_images(): void {
+        $this->resetAfterTest();
+        $contextid = (int) \context_system::instance()->id;
+        foreach (['g1.png', 'g2.png', 'g3.png', 'n1.png', 'n2.png', 'orphan.png'] as $name) {
+            $this->store_png($contextid, $name, 2, 2);
+        }
+        $doc = document::normalise(self::doc(
+            self::gallery(['@@PLUGINFILE@@/g1.png', '@@PLUGINFILE@@/g2.png', '@@PLUGINFILE@@/g3.png']),
+            self::titled('reveal', 'q', [self::gallery(['@@PLUGINFILE@@/n1.png', '@@PLUGINFILE@@/n2.png'])])
+        ), $contextid, 7);
+
+        $this->assertSame(['/g1.png', '/g2.png', '/g3.png', '/n1.png', '/n2.png'], document::referenced_files($doc));
+        $this->assertCount(1, document::orphan_files($doc, $contextid, 7));
+        $this->assertSame(1, document::prune_files($doc, $contextid, 7));
+        $fs = get_file_storage();
+        foreach (['g1.png', 'g2.png', 'g3.png', 'n1.png', 'n2.png'] as $name) {
+            $this->assertTrue($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', $name), $name);
+        }
+        $this->assertFalse($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', 'orphan.png'));
+    }
 }

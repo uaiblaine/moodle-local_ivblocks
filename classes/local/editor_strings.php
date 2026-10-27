@@ -48,7 +48,8 @@ class editor_strings {
      * - limits: what the editor says when it refuses a change at one of the server's block caps
      *   (amd/src/editor/limits.js), keyed by the cap's name in fbform::editor_limits(), its number in the text;
      * - full: the small toolbar shown at full screen (amd/src/editor/toolbar.js);
-     * - nodes and image: the controls of our node views (amd/src/editor/nodes.js);
+     * - nodes and image: the controls of our node views (amd/src/editor/nodes.js, amd/src/editor/gallery.js); a gallery's
+     *   images reuse the image section's alternative text and caption;
      * - markdown: the Markdown import dialogue (amd/src/editor/markdown.js);
      * - paste: the note on what a paste or an import left out or changed (amd/src/editor/paste.js NOTICES), each text
      *   with `{count}` where the editor puts its number, and the server's caps in it;
@@ -98,6 +99,7 @@ class editor_strings {
                 'toc' => self::str('ed_tooltoc'),
                 'table' => self::str('ed_tooltable'),
                 'image' => self::str('ed_toolimage'),
+                'gallery' => self::str('ed_toolgallery'),
                 'moodleImage' => self::str('ed_toolmoodleimage'),
                 'embed' => self::str('ed_toolembed'),
                 'math' => self::str('ed_toolmath'),
@@ -119,6 +121,7 @@ class editor_strings {
                 'tocDesc' => self::str('ed_slashdesc_toc'),
                 'tableDesc' => self::str('ed_slashdesc_table'),
                 'imageDesc' => self::str('ed_slashdesc_image'),
+                'galleryDesc' => self::str('ed_slashdesc_gallery'),
                 'moodleImageDesc' => self::str('ed_slashdesc_moodleimage'),
                 'embedDesc' => self::str('ed_slashdesc_embed'),
                 'mathDesc' => self::str('ed_slashdesc_math'),
@@ -199,6 +202,7 @@ class editor_strings {
                 'flipcardRun' => get_string('ed_limitflipcards', 'local_ivblocks', document::FLIPCARD_RUN_MAX),
                 'toc' => self::str('ed_limittoc'),
                 'mathLength' => get_string('ed_mathtoolong', 'local_ivblocks', document::MATH_MAX),
+                'gallery' => get_string('ed_limitgallery', 'local_ivblocks', document::GALLERY_MAX),
             ],
             'full' => [
                 'label' => self::str('ed_fulltoolbar'),
@@ -247,6 +251,12 @@ class editor_strings {
                 'embed' => self::str('ed_toolembed'),
                 'toc' => self::str('ed_tooltoc'),
                 'tocEmpty' => self::str('ed_tocempty'),
+                'gallery' => self::str('ed_toolgallery'),
+                'galleryAdd' => self::str('ed_galleryadd'),
+                'galleryRemove' => self::str('ed_galleryremove'),
+                'galleryMoveLeft' => self::str('ed_gallerymoveleft'),
+                'galleryMoveRight' => self::str('ed_gallerymoveright'),
+                'galleryCaption' => self::str('ed_gallerycaption'),
             ],
             'image' => [
                 'image' => self::str('ed_toolimage'),

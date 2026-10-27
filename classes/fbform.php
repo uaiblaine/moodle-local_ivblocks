@@ -202,8 +202,8 @@ class fbform extends \mod_flexbook\form\base_form {
     /**
      * The caps of document::normalise() that the editor enforces before a save would cut there: the table toolbar
      * (amd/src/editor/tablebar.js), the block caps' guard (amd/src/editor/limits.js), which reads each name, and the
-     * shaping of pasted and imported content (amd/src/editor/fit.js), the formula popover (amd/src/editor/math.js) and the
-     * button card's text (amd/src/editor/nodes.js).
+     * shaping of pasted and imported content (amd/src/editor/fit.js), the formula popover (amd/src/editor/math.js), the
+     * button card's text (amd/src/editor/nodes.js) and the gallery card's images (amd/src/editor/gallery.js).
      *
      * @return array Cap name => the server's constant.
      */
@@ -218,6 +218,8 @@ class fbform extends \mod_flexbook\form\base_form {
             'toc' => document::TOC_MAX,
             'mathLength' => document::MATH_MAX,
             'buttonText' => document::BUTTON_TEXT_MAX,
+            'gallery' => document::GALLERY_MAX,
+            'galleryMin' => document::GALLERY_MIN,
             'listDepth' => document::LIST_MAX_DEPTH,
             'listItems' => document::LIST_MAX_ITEMS,
         ];

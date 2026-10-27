@@ -97,6 +97,21 @@ class document {
     public const BUTTON_ALIGNMENTS = ['left', 'center'];
 
     /**
+     * @var int Images kept in a gallery, in order: the rest are cut. The editor holds the same cap through data-limits
+     * (fbform::editor_limits(), `gallery`).
+     */
+    public const GALLERY_MAX = 9;
+
+    /**
+     * @var int Images a gallery needs: one left with fewer becomes an image block (one image) or goes (none). The editor
+     * reads it through data-limits (`galleryMin`) to insert an image block when one file is chosen.
+     */
+    public const GALLERY_MIN = 2;
+
+    /** @var int Images in one row of a gallery at render, Koenig's MAX_PER_ROW (gallery_rows()). */
+    private const GALLERY_ROW_MAX = 3;
+
+    /**
      * @var int Characters a formula's TeX may hold (inlineMath, blockMath), counted after tex() has cleaned it. A longer
      * formula is dropped whole, never cut: a truncated formula is a wrong formula. The editor holds the same cap
      * (fbform::editor_limits(), `mathLength`), so only a document written without it reaches this one.
@@ -197,6 +212,7 @@ class document {
         'ivBody' => [],
         'tableOfContents' => [],
         'button' => ['text', 'url', 'align'],
+        'gallery' => ['images', 'caption'],
         'inlineMath' => ['latex'],
         'blockMath' => ['latex'],
     ];
@@ -220,7 +236,7 @@ class document {
 
     /** @var string[] Block nodes (the schema's `block` group): they sit in the document, an ivBody, a quote, an item or a cell. */
     public const BLOCK_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'image',
-        'embed', 'table', 'blockMath', 'button'];
+        'embed', 'table', 'blockMath', 'button', 'gallery'];
 
     /**
      * @var string[] The nodes holding an ivBody. They sit in the document only, since an ivBody holds blocks and
@@ -264,7 +280,7 @@ class document {
      */
     private const RENDER_FLAGS = ['isparagraph', 'isheading', 'isbulletlist', 'isorderedlist', 'isblockquote',
         'ishorizontalrule', 'isimage', 'isembed', 'istable', 'iscallout', 'isaccordion', 'isreveal', 'isflipcards', 'istoc',
-        'ismath', 'isbutton'];
+        'ismath', 'isbutton', 'isgallery'];
 
     /** @var string Opens a highlight while clean_inline() runs the purifier: private-use characters, never text. */
     private const MARK_OPEN = "\u{E000}mark";
@@ -502,6 +518,8 @@ class document {
                 return $latex === null ? null : ['type' => 'blockMath', 'attrs' => ['latex' => $latex]];
             case 'button':
                 return self::button($attrs);
+            case 'gallery':
+                return self::gallery($attrs);
             case 'image':
                 $src = self::text($attrs['src'] ?? null);
                 if (!self::is_own_image($src, self::$run['contextid'], self::$run['itemid'])) {
@@ -562,6 +580,111 @@ class document {
             $out['align'] = $align;
         }
         return ['type' => 'button', 'attrs' => $out];
+    }
+
+    /**
+     * A gallery: its images in order, each kept by the rules of an image block, at most GALLERY_MAX of them, and its
+     * caption as plain text.
+     *
+     * Each image passes the own-file check of an image block (is_own_image()) and gets its alternative text and caption
+     * rules; one that fails is dropped and the next takes its place, so the cut at GALLERY_MAX counts kept images. Each
+     * kept image counts as a node toward MAX_NODES besides the gallery's own: the gallery is one block, but every image
+     * is a file looked up at save and an `img` drawn at render, which MAX_NODES bounds for image blocks too.
+     *
+     * A gallery left with one image becomes an image block holding that image's source, alternative text and caption;
+     * the gallery's own caption is dropped then, since the image keeps its own. A gallery left with none goes.
+     *
+     * @param array $attrs The submitted attributes.
+     * @return array|null The gallery, an image block, or null to drop it.
+     */
+    private static function gallery(array $attrs): ?array {
+        $images = [];
+        foreach (self::nodes($attrs['images'] ?? null) as $image) {
+            if (count($images) >= self::GALLERY_MAX) {
+                break;
+            }
+            $kept = self::gallery_image($image);
+            if ($kept === null) {
+                continue;
+            }
+            if (!self::enter()) {
+                break;
+            }
+            $images[] = $kept;
+        }
+        if (!$images) {
+            return null;
+        }
+        if (count($images) < self::GALLERY_MIN) {
+            // The image is the one node block() counted for the gallery: its own count is given back.
+            self::$run['nodes']--;
+            return ['type' => 'image', 'attrs' => [
+                'src' => $images[0]['src'],
+                'alt' => $images[0]['alt'],
+                'caption' => $images[0]['caption'],
+                'wide' => false,
+            ]];
+        }
+        return ['type' => 'gallery', 'attrs' => [
+            'images' => $images,
+            'caption' => self::plain_field($attrs['caption'] ?? null, 0),
+        ]];
+    }
+
+    /**
+     * One image of a gallery, or null to drop it: its source by the own-file check of an image block, its alternative
+     * text and caption by an image block's rules, and its intrinsic size.
+     *
+     * The size is the recorded fact where there is one: with the item's context, the file's own (stored_file's
+     * get_imageinfo()), whatever the client sent. Without it (export_for_template(), the structural check) the stored
+     * width and height are kept when both are positive integers, so a second pass keeps what the save read. A file whose
+     * size cannot be read stores none, and the page then draws the image without reserving its proportions.
+     *
+     * @param array $image The submitted image: src, alt, caption, width, height.
+     * @return array|null src, alt, caption, then width and height together or neither.
+     */
+    private static function gallery_image(array $image): ?array {
+        $src = self::text($image['src'] ?? null);
+        $file = null;
+        if (!self::is_own_image($src, self::$run['contextid'], self::$run['itemid'], $file)) {
+            return null;
+        }
+        $out = [
+            'src' => $src,
+            'alt' => self::plain_field($image['alt'] ?? null, self::IMAGE_ALT_MAX),
+            'caption' => self::plain_field($image['caption'] ?? null, 0),
+        ];
+        $size = $file instanceof \stored_file ? self::stored_size($file) : self::kept_size($image);
+        if ($size !== null) {
+            $out['width'] = $size[0];
+            $out['height'] = $size[1];
+        }
+        return $out;
+    }
+
+    /**
+     * The intrinsic size of a stored image, or null when it cannot be read.
+     *
+     * @param \stored_file $file The image's file.
+     * @return int[]|null [width, height].
+     */
+    private static function stored_size(\stored_file $file): ?array {
+        $info = $file->get_imageinfo();
+        $width = is_array($info) ? ($info['width'] ?? 0) : 0;
+        $height = is_array($info) ? ($info['height'] ?? 0) : 0;
+        return is_int($width) && is_int($height) && $width > 0 && $height > 0 ? [$width, $height] : null;
+    }
+
+    /**
+     * A stored size kept as it is: both values positive integers, or none.
+     *
+     * @param array $image The image's values.
+     * @return int[]|null [width, height].
+     */
+    private static function kept_size(array $image): ?array {
+        $width = $image['width'] ?? null;
+        $height = $image['height'] ?? null;
+        return is_int($width) && is_int($height) && $width > 0 && $height > 0 ? [$width, $height] : null;
     }
 
     /**
@@ -1360,6 +1483,8 @@ class document {
                     'url' => $attrs['url'],
                     'align' => $attrs['align'] ?? self::BUTTON_ALIGNMENTS[0],
                 ]);
+            case 'gallery':
+                return self::export_gallery($attrs);
             case 'table':
                 return self::export_table($content);
             case 'callout':
@@ -1425,6 +1550,73 @@ class document {
             }
         }
         return self::context('istable', ['hashead' => $head !== false, 'head' => $head, 'rows' => $exported]);
+    }
+
+    /**
+     * The context of a gallery: its images in the rows of gallery_rows(), in order, and its caption.
+     *
+     * Each image is a link to the image itself, the same pluginfile URL, with no target and no script. An image with an
+     * alternative text names its link through it; one without has an empty alt, and the link is named by the image's
+     * caption, or else by "Open image n of total". The width and height are the stored intrinsic size (false when none),
+     * written as the img's attributes, from which the browser reserves the image's proportions: no style attribute is built
+     * from stored data. Every image context carries every key the template reads, since Mustache looks a missing one up
+     * in the gallery's context.
+     *
+     * @param array $attrs The normalised gallery's attributes.
+     * @return array
+     */
+    private static function export_gallery(array $attrs): array {
+        $images = $attrs['images'];
+        $total = count($images);
+        $exported = [];
+        foreach ($images as $index => $image) {
+            $caption = $image['caption'];
+            $label = false;
+            if ($image['alt'] === '') {
+                $label = $caption !== '' ? $caption
+                    : get_string('galleryopenimage', 'local_ivblocks', (object) ['n' => $index + 1, 'total' => $total]);
+            }
+            $exported[] = [
+                'url' => self::image_url($image['src']),
+                'alt' => $image['alt'],
+                'label' => $label,
+                'width' => $image['width'] ?? false,
+                'height' => $image['height'] ?? false,
+                'caption' => $caption,
+                'hascaption' => $caption !== '',
+            ];
+        }
+        $rows = [];
+        $offset = 0;
+        foreach (self::gallery_rows($total) as $size) {
+            $rows[] = ['images' => array_slice($exported, $offset, $size)];
+            $offset += $size;
+        }
+        return self::context('isgallery', [
+            'rows' => $rows,
+            'gallerycaption' => $attrs['caption'],
+            'hasgallerycaption' => $attrs['caption'] !== '',
+        ]);
+    }
+
+    /**
+     * How many images each row of a gallery holds: rows of GALLERY_ROW_MAX in order, except that a count that would
+     * leave one image alone in the last row (4, 7) ends in two rows of two, Koenig's rule. So 2 is [2], 4 is [2, 2],
+     * 5 is [3, 2], 7 is [3, 2, 2] and 9 is [3, 3, 3].
+     *
+     * @param int $count The gallery's images.
+     * @return int[] The images of each row.
+     */
+    private static function gallery_rows(int $count): array {
+        $rows = array_fill(0, intdiv($count, self::GALLERY_ROW_MAX), self::GALLERY_ROW_MAX);
+        $rest = $count % self::GALLERY_ROW_MAX;
+        if ($rest === 1 && $count > 1) {
+            $rows[count($rows) - 1] = 2;
+            $rows[] = 2;
+        } else if ($rest > 0) {
+            $rows[] = $rest;
+        }
+        return $rows;
     }
 
     /**
@@ -1552,7 +1744,9 @@ class document {
     }
 
     /**
-     * The `src` of every image in a tree, nested ones included; cli/migrate.php counts an image kept or dropped by it.
+     * The `src` of every image in a tree, nested ones and a gallery's included; cli/migrate.php counts an image kept or
+     * dropped by it, and referenced_files() names the files a save keeps by it, so a gallery image missing here would be
+     * pruned from the area.
      *
      * @param array $node A node, a document included.
      * @return string[]
@@ -1560,6 +1754,10 @@ class document {
     public static function image_sources(array $node): array {
         if (($node['type'] ?? '') === 'image') {
             return [(string) ($node['attrs']['src'] ?? '')];
+        }
+        if (($node['type'] ?? '') === 'gallery') {
+            $images = self::nodes($node['attrs']['images'] ?? null);
+            return array_map(fn(array $image): string => self::text($image['src'] ?? null), $images);
         }
         $sources = [];
         foreach ($node['content'] ?? [] as $child) {
@@ -2019,9 +2217,11 @@ class document {
      * @param string $url The URL from the image.
      * @param int $contextid The module context id, or 0.
      * @param int $itemid The interaction id, or 0.
+     * @param \stored_file|false|null $file Set to the file the check looked up (false when there is none), which is the
+     *     image's file when the check passes; left null when the check is structural only.
      * @return bool
      */
-    private static function is_own_image(string $url, int $contextid, int $itemid): bool {
+    private static function is_own_image(string $url, int $contextid, int $itemid, &$file = null): bool {
         $path = self::file_path($url);
         if ($path === null) {
             return false;

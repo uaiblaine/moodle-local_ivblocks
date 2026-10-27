@@ -720,5 +720,180 @@ check('an editor refuses a table of contents inside a body at the schema', (() =
     }
 })());
 
+// 12. The gallery card (PLAN-v5, D4): its rows, fields, moves, removal, the cap, files dropped on it, the held submit.
+{
+    const {fitContent} = load('local_ivblocks/editor/fit');
+    const {galleryRows, moved, newGallery} = load('local_ivblocks/editor/gallery');
+    const galleryStrings = {...strings,
+        nodes: {...strings.nodes, gallery: 'Gallery', galleryAdd: 'Add images', galleryRemove: 'Remove image',
+            galleryMoveLeft: 'Move left', galleryMoveRight: 'Move right', galleryCaption: 'Gallery caption'},
+        limits: {...strings.limits, gallery: 'A gallery holds at most 9 images.'}};
+    const galleryLimits = {...LIMITS, gallery: 9, galleryMin: 2};
+    let served = 0;
+    const image = (n) => ({src: `http://x/g${n}.png`, alt: '', caption: ''});
+    const gallery = (count, caption = '') => ({type: 'gallery', attrs: {images: Array.from({length: count}, (v, i) => image(i + 1)),
+        caption}});
+    const open = (content, extra = {}) => fresh(content, {strings: galleryStrings, limits: galleryLimits,
+        upload: async() => `http://x/up${++served}.png`, ...extra});
+    const card = () => holder.querySelector('.local-ivblocks-ed-gallery');
+    const sources = (editor) => editor.state.doc.child(0).attrs.images.map((item) => item.src.replace('http://x/', ''));
+    const control = (index, label) => card().querySelectorAll('.local-ivblocks-ed-galleryitem')[index]
+        .querySelector(`[aria-label="${label}"]`);
+    const click = (element) => element.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    const drop = (files) => {
+        const event = new window.Event('drop', {bubbles: true, cancelable: true});
+        Object.defineProperty(event, 'dataTransfer', {value: {types: ['Files'], files}});
+        card().dispatchEvent(event);
+        return event;
+    };
+
+    check('the rows follow the server\'s rule for 2 to 9', [2, 3, 4, 5, 6, 7, 8, 9].map((n) => galleryRows(n).join('+')).join(' ')
+        === '2 3 2+2 3+2 3+3 3+2+2 3+3+2 3+3+3');
+    check('moved() swaps one place and never leaves the list', moved([1, 2, 3], 0, 1).join() === '2,1,3'
+        && moved([1, 2, 3], 0, -1).join() === '1,2,3' && moved([1, 2, 3], 2, 1).join() === '1,2,3');
+    check('newGallery(): one image is an image block, two a gallery, none nothing',
+        newGallery(['a'], 2).type === 'image' && newGallery(['a', 'b'], 2).type === 'gallery'
+        && newGallery([], 2) === null && newGallery(['a', 'b'], undefined).type === 'gallery');
+
+    let made = open(doc(gallery(5, 'Trip'), p('after')));
+    let {editor} = made;
+    check('a stored gallery opens with no content error', made.errors.length === 0, made.errors);
+    const node = editor.state.doc.child(0);
+    check('the node is an atom block, selectable and draggable', node.isAtom && node.isBlock
+        && node.type.spec.selectable === true && node.type.spec.draggable === true);
+    const rows = [...card().querySelectorAll('.local-ivblocks-ed-galleryrow')]
+        .map((row) => row.querySelectorAll('.local-ivblocks-ed-galleryitem').length);
+    check('its thumbnails sit in the learner\'s rows', rows.join('+') === '3+2', rows);
+    check('every control is named', [...card().querySelectorAll('button')]
+        .every((b) => (b.getAttribute('aria-label') || b.textContent).trim() !== ''));
+
+    // Alt text and caption of an image, and the gallery's caption.
+    const fields = card().querySelectorAll('.local-ivblocks-ed-galleryitem')[1].querySelectorAll('input');
+    fields[0].value = 'A river';
+    fields[0].dispatchEvent(new window.Event('input'));
+    fields[1].value = 'Its bank';
+    fields[1].dispatchEvent(new window.Event('input'));
+    const captionInput = [...card().querySelectorAll('input')].pop();
+    captionInput.value = 'Day one';
+    captionInput.dispatchEvent(new window.Event('input'));
+    let attrs = editor.state.doc.child(0).attrs;
+    check('the alt and caption fields write the image\'s own', attrs.images[1].alt === 'A river'
+        && attrs.images[1].caption === 'Its bank' && attrs.images[0].alt === '', attrs.images);
+    check('the gallery caption field writes the gallery\'s', attrs.caption === 'Day one');
+    check('a field keeps its focus while typing (no redraw)', card().querySelectorAll('.local-ivblocks-ed-galleryitem')[1]
+        .querySelectorAll('input')[0] === fields[0]);
+
+    // Moves, by keyboard-reachable buttons.
+    check('the first image cannot move left, the last cannot move right', control(0, 'Move left').getAttribute('aria-disabled')
+        === 'true' && control(4, 'Move right').getAttribute('aria-disabled') === 'true'
+        && control(1, 'Move left').getAttribute('aria-disabled') === 'false');
+    click(control(0, 'Move left'));
+    check('an unavailable move does nothing', sources(editor).join() === 'g1.png,g2.png,g3.png,g4.png,g5.png');
+    click(control(0, 'Move right'));
+    check('move right swaps with the next image', sources(editor).join() === 'g2.png,g1.png,g3.png,g4.png,g5.png',
+        sources(editor));
+    check('the focus follows the moved image', document.activeElement === control(1, 'Move right'));
+    check('its text moved with it', editor.state.doc.child(0).attrs.images[0].alt === 'A river');
+    click(control(4, 'Move left'));
+    check('move left swaps with the previous image', sources(editor).join() === 'g2.png,g1.png,g3.png,g5.png,g4.png');
+    click(control(0, 'Move left'));
+    click(control(1, 'Move left'));
+    check('moved to the first place, the focus goes to its other move', sources(editor)[0] === 'g1.png'
+        && document.activeElement === control(0, 'Move right'));
+
+    // Removal; the last image takes the card with it.
+    click(control(2, 'Remove image'));
+    check('remove takes one image out', sources(editor).join() === 'g1.png,g2.png,g5.png,g4.png', sources(editor));
+    made = open(doc(gallery(1), p('after')));
+    ({editor} = made);
+    click(control(0, 'Remove image'));
+    check('removing the last image removes the card', editor.state.doc.child(0).type.name === 'paragraph'
+        && !holder.querySelector('.local-ivblocks-ed-gallery'), outline(editor.getJSON()));
+
+    // Files dropped on the card join it, within the cap, the rest refused with the limits note.
+    made = open(doc(gallery(7), p('after')));
+    ({editor} = made);
+    served = 0;
+    const event = drop([png(), png(), png(), png()]);
+    await made.settled();
+    await tick(10);
+    check('files dropped on the card are added, up to the cap', sources(editor).length === 9
+        && sources(editor).slice(7).join() === 'up1.png,up2.png', sources(editor));
+    check('the drop is the card\'s, not the editor\'s', event.defaultPrevented && editor.state.doc.childCount <= 3);
+    check('the author is told of the cap', toasts.includes('A gallery holds at most 9 images.'), toasts);
+    // A fresh editor for each refusal below: the same note is not repeated within two seconds (editor.js).
+    made = open(doc(gallery(9), p('after')));
+    ({editor} = made);
+    const add = card().querySelector('[aria-haspopup="menu"]');
+    check('a full gallery\'s add says why it does nothing', add.getAttribute('aria-disabled') === 'true'
+        && add.title === 'A gallery holds at most 9 images.');
+    click(add);
+    check('…and tells the author on a click', toasts.length === 1 && add.getAttribute('aria-expanded') === 'false', toasts);
+
+    // The caps' guard refuses a gallery past the cap, whatever made it.
+    made = open(doc(gallery(9), p('after')));
+    ({editor} = made);
+    const before = JSON.stringify(editor.getJSON());
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, {...editor.state.doc.child(0).attrs,
+        images: Array.from({length: 10}, (v, i) => image(i + 1))}));
+    check('the guard refuses a tenth image', JSON.stringify(editor.getJSON()) === before && toasts.length === 1, toasts);
+    check('limits.js names the cap', limits.CAPS.includes('gallery') && limits.capsOf(galleryLimits).gallery === 9
+        && limits.capsOf(galleryLimits).galleryMin === 2);
+
+    // The held submit waits for a file dropped on the card.
+    let release = null;
+    made = open(doc(gallery(2), p('after')), {upload: () => new Promise((resolve) => {
+        release = () => resolve('http://x/late.png');
+    })});
+    ({editor} = made);
+    drop([png()]);
+    let settled = false;
+    made.settled().then(() => {
+        settled = true;
+        return null;
+    }).catch(() => null);
+    await tick(20);
+    check('while the upload runs, settled() waits', settled === false && sources(editor).length === 2);
+    release();
+    await made.settled();
+    await tick(10);
+    check('once it is in, settled() resolves and the image is in the gallery', sources(editor).join() === 'g1.png,g2.png,late.png',
+        sources(editor));
+
+    // Copy and paste inside the editor: the JSON data attribute carries every image's fields.
+    made = open(doc(p('x')));
+    ({editor} = made);
+    const stored = {type: 'gallery', attrs: {images: [
+        {src: 'http://x/a.png', alt: 'A "q" <b>', caption: 'one', width: 40, height: 30},
+        {src: 'http://x/b.png', alt: '', caption: ''},
+    ], caption: 'C'}};
+    editor.commands.setContent(doc(stored));
+    const html = editor.getHTML();
+    editor.commands.setContent(html);
+    check('the HTML round trip keeps the gallery whole', JSON.stringify(editor.getJSON().content[0]) === JSON.stringify(stored),
+        [html, editor.getJSON().content[0]]);
+    editor.commands.setContent('<div data-iv-gallery="" data-images="not json" data-caption="x"></div>'
+        + '<div data-iv-gallery="" data-images="[{&quot;src&quot;:1},{&quot;src&quot;:&quot;http://x/c.png&quot;,&quot;width&quot;:-1}]"></div>');
+    const parsed = editor.getJSON().content;
+    check('a foreign data attribute parses to clean images', parsed[0].attrs.images.length === 0
+        && JSON.stringify(parsed[1].attrs.images) === '[{"src":"http://x/c.png","alt":"","caption":""}]', parsed);
+
+    // A paste of a gallery past the cap keeps its first images (fit.js), as the server would.
+    const cut = fitContent([{type: 'gallery', attrs: {images: Array.from({length: 12}, (v, i) => image(i + 1)), caption: ''}}],
+        limits.capsOf(galleryLimits));
+    check('fitContent() cuts a gallery to the cap and counts it', cut.galleriesCut === 1 && cut.changed
+        && cut.nodes[0].attrs.images.length === 9 && cut.nodes[0].attrs.images[8].src === 'http://x/g9.png');
+    if (typeof editor.view.pasteHTML === 'function') {
+        made = open(doc(p('x')));
+        ({editor} = made);
+        const twelve = JSON.stringify(Array.from({length: 12}, (v, i) => image(i + 1))).replace(/"/g, '&quot;');
+        editor.view.pasteHTML(`<div data-iv-gallery="" data-images="${twelve}" data-caption=""></div>`);
+        await tick(10);
+        const pasted = editor.getJSON().content.find((block) => block.type === 'gallery');
+        check('a pasted gallery of 12 is cut to 9 with the limits note', pasted && pasted.attrs.images.length === 9
+            && toasts.includes('A gallery holds at most 9 images.'), [pasted, toasts]);
+    }
+}
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

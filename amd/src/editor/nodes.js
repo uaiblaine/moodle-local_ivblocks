@@ -659,7 +659,8 @@ const buttonView = (node, getPos, editor, ctx) => {
  *     messages: cap name => the text that names it; refuse: (cap name) => void, which tells the author; math:
  *     editor/math.js mathSupport(); button: what openButton() takes, or none for no view of a button card;
  *     calloutTones: the tool config's `callouttones`, a list of {name, label};
- *     pickEmoji: (reference, onPick) => void, which opens the emoji grid and gives the chosen character to onPick}.
+ *     pickEmoji: (reference, onPick) => void, which opens the emoji grid and gives the chosen character to onPick;
+ *     gallery: the gallery card's node view constructor (editor/gallery.js galleryView(), bound by editor.js), or none}.
  * @returns {Object} Node type => node view constructor.
  */
 const views = (options) => {
@@ -791,6 +792,7 @@ const views = (options) => {
         embed: ({node, getPos, editor}) => embedView(node, getPos, editor, s),
         tableOfContents: ({node, getPos, editor}) => tocView(node, getPos, editor, s),
         ...(options.button ? {button: ({node, getPos, editor}) => buttonView(node, getPos, editor, options.button)} : {}),
+        ...(options.gallery ? {gallery: options.gallery} : {}),
         // The formulas' views come from editor/math.js, which shares one context with their popover.
         ...(options.math ? options.math.views : {}),
     };

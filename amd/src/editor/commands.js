@@ -53,6 +53,7 @@ export const SLASH_ITEMS = [
     {id: 'toc', icon: 'toc', keys: 'toc contents summary index', kind: 'toc'},
     {id: 'table', icon: 'table', keys: 'table grid', kind: 'table'},
     {id: 'image', icon: 'image', keys: 'image picture photo upload', kind: 'image'},
+    {id: 'gallery', icon: 'gallery', keys: 'gallery images photos album', kind: 'gallery'},
     {id: 'moodleImage', icon: 'moodleImage', keys: 'image picture moodle files repository', kind: 'image'},
     {id: 'embed', icon: 'embed', keys: 'video youtube vimeo embed', kind: 'embed'},
     {id: 'math', icon: 'math', keys: 'math formula equation tex latex', kind: 'math'},
@@ -570,6 +571,10 @@ export const slashRefusal = (editor, item, range = null) => {
             break;
         case 'image':
             tr = insertBlockTransaction(state, {type: 'image', attrs: {src: 'about:blank'}});
+            break;
+        case 'gallery':
+            // An image block when one file is chosen: the same one block in the same spot.
+            tr = insertBlockTransaction(state, {type: 'gallery', attrs: {images: [], caption: ''}});
             break;
         case 'embed':
             tr = insertBlockTransaction(state, {type: 'embed'});

@@ -35,7 +35,8 @@ import {
     blockPosition, frontCardAt, frontImageTransaction, leaveTitle, openButton, withBehaviour,
 } from 'local_ivblocks/editor/nodes';
 import {capsOf, limitGuard} from 'local_ivblocks/editor/limits';
-import {chooseFile, focusWhenFree} from 'local_ivblocks/editor/images';
+import {chooseFile, chooseFiles, focusWhenFree} from 'local_ivblocks/editor/images';
+import {galleryView} from 'local_ivblocks/editor/gallery';
 import {EscapeKeys, createFullToolbar, escapeGuard, toolbarKeys} from 'local_ivblocks/editor/toolbar';
 import {MoveKeys, linkHref} from 'local_ivblocks/editor/commands';
 import {slashMenu} from 'local_ivblocks/editor/slash';
@@ -184,6 +185,38 @@ export const mount = (holder, options) => {
     };
 
     /**
+     * Upload files one after the other, as many as there is room for, the rest refused with the gallery's limits note.
+     * The uploads count as running, so the submit waits for them.
+     *
+     * @param {File[]} files The files.
+     * @param {number} room How many may be kept.
+     * @returns {Promise<string[]>} The URLs of the files uploaded, in order; a failed upload is left out (the upload told
+     *     the author).
+     */
+    const uploadImages = (files, room) => {
+        if (files.length > room) {
+            refuse('gallery');
+        }
+        const sources = [];
+        const run = files.slice(0, Math.max(0, room)).reduce((previous, file) => previous
+            .then(() => options.upload(file))
+            .then((src) => {
+                if (src) {
+                    sources.push(src);
+                }
+                return sources;
+            }), Promise.resolve(sources));
+        return track(run).catch(() => sources);
+    };
+
+    /**
+     * The images of a new gallery, from the file dialogue: several files, uploaded in order, at most the gallery's cap.
+     *
+     * @returns {Promise<string[]>}
+     */
+    const chooseImages = () => chooseFiles(options.imageTypes || []).then((files) => uploadImages(files, caps.gallery));
+
+    /**
      * Ask for a video's link in a popover at the caret.
      *
      * @returns {Promise<Object|null>} {service, id}, or null when the author cancels.
@@ -247,6 +280,19 @@ export const mount = (holder, options) => {
     });
     // The button card's popover checks its link with the rule of the link popover (commands.js linkHref()).
     const buttonContext = {host: holder, strings: strings.nodes || {}, caps, linkHref};
+    // The gallery card adds files through the same upload and the same count of running uploads as every image.
+    const galleryContext = {
+        strings: {...(strings.nodes || {}), ...(strings.image || {})},
+        caps,
+        refuse,
+        full: messages.gallery,
+        addFiles: uploadImages,
+        chooseFiles: () => chooseFiles(options.imageTypes || []),
+        pickMoodle: () => options.pickMoodle().then((src) => {
+            focusWhenFree(editor.view);
+            return src;
+        }),
+    };
     const selection = selectionToolbar(() => editor, holder, strings, caps);
     const table = tableToolbar(() => editor, strings.table, caps);
     const handles = blockHandles(holder, strings);
@@ -265,6 +311,7 @@ export const mount = (holder, options) => {
                 refuse,
                 math,
                 button: buttonContext,
+                gallery: ({node, getPos, editor: view}) => galleryView(node, getPos, view, galleryContext),
                 calloutTones: strings.callouttones || [],
                 pickEmoji: (reference, onPick) => openEmojiPicker(holder, reference, editor, strings.emoji || {}, {onPick}),
             }),
@@ -292,6 +339,8 @@ export const mount = (holder, options) => {
                 strings: strings.slash || {},
                 actions: {
                     chooseImage,
+                    chooseImages,
+                    galleryMin: caps.galleryMin,
                     askVideo,
                     importMarkdown,
                     pickEmoji,

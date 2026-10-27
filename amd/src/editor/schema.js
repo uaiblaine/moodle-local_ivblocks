@@ -62,6 +62,42 @@ const dataAttribute = (name, fallback, read) => ({
 });
 
 /**
+ * A gallery's images as a clean list: objects with a string src, their text fields strings, a size kept only when both
+ * values are positive integers. Anything else in the attribute (a paste from elsewhere) is left out.
+ *
+ * @param {*} value The `images` attribute.
+ * @returns {Object[]}
+ */
+export const imagesOf = (value) => (Array.isArray(value) ? value : [])
+    .filter((image) => image && typeof image === 'object' && typeof image.src === 'string' && image.src !== '')
+    .map((image) => {
+        const clean = {
+            src: image.src,
+            alt: typeof image.alt === 'string' ? image.alt : '',
+            caption: typeof image.caption === 'string' ? image.caption : '',
+        };
+        if (Number.isInteger(image.width) && Number.isInteger(image.height) && image.width > 0 && image.height > 0) {
+            clean.width = image.width;
+            clean.height = image.height;
+        }
+        return clean;
+    });
+
+/**
+ * The `images` attribute as the schema reads it from the data attribute of the card's element (editor/schema.js).
+ *
+ * @param {string|null} text The data attribute's JSON.
+ * @returns {Object[]}
+ */
+export const parseImages = (text) => {
+    try {
+        return imagesOf(JSON.parse(text || '[]'));
+    } catch (e) {
+        return [];
+    }
+};
+
+/**
  * A flag read from a data attribute: only the text "true" sets it.
  *
  * @param {string|null} value The data attribute's text.
@@ -156,6 +192,9 @@ const IvDoc = Node.create({
  * - embed: a YouTube or Vimeo video by service and id, its player URL rebuilt by the server on render;
  * - button: an atom block with a text, a URL and an alignment (left, or centre), drawn on the learner's page as the theme's
  *   primary button (PLAN-v5, D3; document::button());
+ * - gallery: an atom block holding its images in `images`, a list of {src, alt, caption, width, height}, and a caption
+ *   (PLAN-v5, D4; document::gallery()). The list travels as JSON in one data attribute of the card's element, which
+ *   copy and paste inside the editor carry whole, sizes included; child img elements would need a rule per field;
  * - tableOfContents: an atom with no attributes and no content, at the document's top level, at most one (the
  *   limits guard holds the number). It renders as an empty marker: the server lists the document's headings at
  *   render, and the node view draws the same list while editing;
@@ -207,6 +246,18 @@ const ownNodes = () => [
         }),
         parseHTML: () => [{tag: 'div[data-iv-button]'}],
         renderHTML: ({HTMLAttributes}) => ['div', mergeAttributes(HTMLAttributes, {'data-iv-button': ''})]}),
+    // A gallery card: an atom block, its images in one JSON data attribute (parseImages()).
+    Node.create({name: 'gallery', group: 'block', atom: true, selectable: true, draggable: true,
+        addAttributes: () => ({
+            images: {
+                'default': [],
+                parseHTML: (element) => parseImages(element.getAttribute('data-images')),
+                renderHTML: (attributes) => ({'data-images': JSON.stringify(imagesOf(attributes.images))}),
+            },
+            caption: dataAttribute('caption', '', text),
+        }),
+        parseHTML: () => [{tag: 'div[data-iv-gallery]'}],
+        renderHTML: ({HTMLAttributes}) => ['div', mergeAttributes(HTMLAttributes, {'data-iv-gallery': ''})]}),
     Node.create({name: 'inlineMath', group: 'inline', inline: true, atom: true, marks: '', selectable: true,
         addAttributes: () => ({latex: dataAttribute('latex', '', text)}),
         parseHTML: () => [{tag: 'span[data-iv-math]'}],

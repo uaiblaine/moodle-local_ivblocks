@@ -240,6 +240,18 @@
         }
       }
     },
+    "gallery": {
+      "group": "block",
+      "atom": true,
+      "attrs": {
+        "caption": {
+          "default": ""
+        },
+        "images": {
+          "default": []
+        }
+      }
+    },
     "inlineMath": {
       "group": "inline",
       "inline": true,

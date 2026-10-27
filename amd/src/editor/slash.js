@@ -31,6 +31,7 @@ import {
     insertBlock, insertButton, insertMath, insertNewContainer, insertToc, newTable, placeOf, slashItems, slashRefusal, turnInto,
 } from 'local_ivblocks/editor/commands';
 import {icon} from 'local_ivblocks/editor/icons';
+import {newGallery} from 'local_ivblocks/editor/gallery';
 
 /** @type {number} A counter for the list's id, unique in the page. */
 let serial = 0;
@@ -43,7 +44,9 @@ let serial = 0;
  * @param {Object} actions {chooseImage: (source) => Promise of an image URL or null, askVideo: () => Promise of
  *     {service, id} or null, importMarkdown: () => void, which opens the Markdown import dialogue,
  *     pickEmoji: () => void, which opens the emoji picker at the caret, editMath: (pos) => void, which opens the formula
- *     popover on the formula at a position, editButton: (pos) => void, which opens the button popover on the card at one}.
+ *     popover on the formula at a position, editButton: (pos) => void, which opens the button popover on the card at one,
+ *     chooseImages: () => Promise of the URLs of the images chosen and uploaded, in order, at most the gallery cap of them;
+ *     galleryMin: the fewest images of a gallery (limits.js caps.galleryMin)}.
  */
 export const runItem = (editor, item, actions) => {
     switch (item.kind) {
@@ -60,6 +63,16 @@ export const runItem = (editor, item, actions) => {
             actions.chooseImage(item.id === 'moodleImage' ? 'moodle' : 'upload').then((src) => {
                 if (src) {
                     insertBlock(editor, {type: 'image', attrs: {src, alt: '', caption: '', wide: false}});
+                }
+                return null;
+            }).catch(() => null);
+            break;
+        case 'gallery':
+            // One file chosen makes an image block, as the server makes one of a gallery of one.
+            actions.chooseImages().then((sources) => {
+                const block = newGallery(sources || [], actions.galleryMin);
+                if (block) {
+                    insertBlock(editor, block);
                 }
                 return null;
             }).catch(() => null);

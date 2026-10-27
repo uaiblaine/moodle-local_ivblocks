@@ -46,12 +46,18 @@
     A button card (isbutton) is a link drawn as the theme's primary button, for a destination the server has purified
     (document::button()); it carries no target, as a link in text has none. Its alignment is a class of its own.
 
+    A gallery (isgallery) is a figure of rows, computed by the server (document::gallery_rows()), each image a link to
+    the image itself with no target and no script. Every image context carries every key read here (url, alt, label,
+    width, height, caption, hascaption), because a missing one would be looked up in the gallery's context. `label` names
+    the link when the image has no alternative text (false otherwise), and `width` and `height` are the stored intrinsic
+    size or false: the browser reserves the proportions from them, so no style attribute is built from stored data.
+
     Example context (json):
     {
         "isparagraph": true, "isheading": false, "isbulletlist": false, "isorderedlist": false,
         "isblockquote": false, "ishorizontalrule": false, "isimage": false, "isembed": false,
         "istable": false, "iscallout": false, "isaccordion": false, "isreveal": false, "isflipcards": false,
-        "istoc": false, "ismath": false, "isbutton": false,
+        "istoc": false, "ismath": false, "isbutton": false, "isgallery": false,
         "html": "Some <strong>bold</strong> text.", "align": "center"
     }
 }}
@@ -160,6 +166,23 @@
 {{#isbutton}}
     <p class="local-ivblocks-button local-ivblocks-align-{{align}}"><a class="btn btn-primary" href="{{url}}" rel="noopener">{{text}}</a></p>
 {{/isbutton}}
+{{#isgallery}}
+    <figure class="local-ivblocks-gallery">
+        {{#rows}}
+            <div class="local-ivblocks-gallery-row">
+                {{#images}}
+                    <figure class="local-ivblocks-gallery-cell">{{!
+                        }}<a href="{{url}}" class="local-ivblocks-gallery-item"{{#label}} aria-label="{{label}}"{{/label}}>{{!
+                        }}<img src="{{url}}" alt="{{alt}}"{{#width}} width="{{width}}"{{/width}}{{#height}} height="{{height}}"{{/height}} loading="lazy">{{!
+                        }}</a>{{!
+                        }}{{#hascaption}}<figcaption class="local-ivblocks-gallery-imagecaption text-muted small">{{caption}}</figcaption>{{/hascaption}}{{!
+                    }}</figure>
+                {{/images}}
+            </div>
+        {{/rows}}
+        {{#hasgallerycaption}}<figcaption class="local-ivblocks-gallery-caption text-muted small mt-1">{{gallerycaption}}</figcaption>{{/hasgallerycaption}}
+    </figure>
+{{/isgallery}}
 {{#istoc}}
     <nav class="local-ivblocks-toc" aria-labelledby="{{tocid}}">
         <p class="local-ivblocks-toc-title" id="{{tocid}}">{{toctitle}}</p>

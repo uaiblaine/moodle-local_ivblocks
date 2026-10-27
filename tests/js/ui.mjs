@@ -79,7 +79,7 @@ const strings = {
     label: 'Content', placeholder: 'Type / for blocks', help: 'Keyboard help',
     slash: {label: 'Insert a block', empty: 'Nothing found', paragraph: 'Text', heading2: 'Título 2', heading3: 'Heading 3',
         heading4: 'Heading 4', bulletList: 'Bulleted list', orderedList: 'Numbered list', quote: 'Quote', divider: 'Divider', toc: 'Table of contents',
-        table: 'Table', image: 'Image', moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
+        table: 'Table', image: 'Image', gallery: 'Gallery', moodleImage: 'Image from Moodle files', embed: 'Video', math: 'Formula (TeX)',
         accordion: 'Accordion', reveal: 'Reveal', flipcard: 'Flip card', callout: 'Callout', button: 'Button', emoji: 'Emoji',
         markdown: 'Import Markdown'},
     selection: {label: 'Formatting', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
@@ -180,7 +180,7 @@ const caret = (editor) => {
 // 1. The "/" menu's entries and filter.
 const top = {inTitle: false, inBody: false, inCell: false};
 const ids = (items) => items.map((item) => item.id).join(',');
-check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 21);
+check('"/" offers every insertable block at the top level', commands.slashItems(strings.slash, '', top).length === 22);
 check('the table of contents follows the divider, with its icon and keywords', ids(commands.slashItems(strings.slash, '', top))
     .includes('divider,toc,table') && ids(commands.slashItems(strings.slash, 'summary', top)) === 'toc'
     && ids(commands.slashItems(strings.slash, 'index', top)) === 'toc' && commands.SLASH_ITEMS.find((item) => item.id === 'toc').icon === 'toc');
@@ -191,11 +191,11 @@ check('"/h2" finds heading 2 by its short name', ids(commands.slashItems(strings
 check('accents fold: "/titulo" finds "Título 2"', ids(commands.slashItems(strings.slash, 'titulo', top)) === 'heading2');
 check('"/zzz" finds nothing', commands.slashItems(strings.slash, 'zzz', top).length === 0);
 const inBody = commands.slashItems(strings.slash, '', {...top, inBody: true});
-check('no container is offered inside a container body', inBody.length === 16
+check('no container is offered inside a container body', inBody.length === 17
     && !inBody.some((item) => item.kind === 'container'), ids(inBody));
 check('nor the table of contents, which sits at the top level only', !inBody.some((item) => item.id === 'toc'), ids(inBody));
 const inCell = commands.slashItems(strings.slash, '', {...top, inCell: true});
-check('no container and no table inside a table cell', inCell.length === 15 && !inCell.some((item) => item.id === 'table'),
+check('no container and no table inside a table cell', inCell.length === 16 && !inCell.some((item) => item.id === 'table'),
     ids(inCell));
 check('nor the table of contents in a cell', !inCell.some((item) => item.id === 'toc'), ids(inCell));
 
@@ -1178,7 +1178,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
     editor.commands.insertContent('/');
     await tick();
     const rows = [...holder.querySelectorAll('[role="listbox"] [role="option"]')];
-    check('every option shows a description under its label', rows.length === 21 && rows.every((row) => {
+    check('every option shows a description under its label', rows.length === 22 && rows.every((row) => {
         const note = row.querySelector('.local-ivblocks-ed-optiondesc');
         return note && note.textContent.length > 0 && row.querySelector('.local-ivblocks-ed-optiontext').children[0].textContent !== note.textContent;
     }), rows.length);
@@ -1186,7 +1186,7 @@ check('from a list item it lands after the list, at the top level', outline(edit
         const note = row.querySelector('.local-ivblocks-ed-optiondesc');
         return note.id && row.getAttribute('aria-describedby') === note.id && document.getElementById(note.id) === note;
     }));
-    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 21);
+    check('the description ids are unique', new Set(rows.map((row) => row.getAttribute('aria-describedby'))).size === 22);
     key(editor, 'Escape');
 }
 
@@ -1320,6 +1320,44 @@ check('from a list item it lands after the list, at the top level', outline(edit
         && fields().text.value === 'B');
     click('Cancel');
     check('a card opened with text is not removed by Cancel', buttons() === 2, outline(editor.getJSON()));
+}
+
+// 13e. The gallery's "/" entry (PLAN-v5, D4): several images make a gallery, one makes an image block.
+{
+    const {runItem} = load('local_ivblocks/editor/slash');
+    const entry = commands.SLASH_ITEMS.find((i) => i.id === 'gallery');
+    check('"/" has a Gallery entry after the image, with its icon, keywords and description',
+        ids(commands.slashItems(strings.slash, '', top)).includes('image,gallery,moodleImage') && entry.icon === 'gallery'
+        && ids(commands.slashItems(strings.slash, 'album', top)) === 'gallery'
+        && ids(commands.slashItems(strings.slash, 'photos', top)) === 'gallery'
+        && pt.gallery === 'Galeria' && pt.galleryDesc === 'De duas a nove imagens em linhas');
+    check('the gallery is offered in a body and in a cell, as an image is',
+        ids(commands.slashItems(strings.slash, 'gallery', {...top, inBody: true})) === 'gallery'
+        && ids(commands.slashItems(strings.slash, 'gallery', {...top, inCell: true})) === 'gallery');
+    check('the icon exists', load('local_ivblocks/editor/icons').icon('gallery').startsWith('<svg'));
+    const types = (ed) => ed.getJSON().content.map((block) => block.type).join(',');
+    const run = async(sources, min = 2) => {
+        made = fresh(doc(p('a'), p('')));
+        ({editor} = made);
+        caretIn(editor, '', 0);
+        check(`slashRefusal lets a gallery in (${sources.length})`, commands.slashRefusal(editor, entry) === null);
+        runItem(editor, entry, {chooseImages: async() => sources, galleryMin: min});
+        await tick(20);
+        return editor;
+    };
+    let ed = await run(['http://x/one.png']);
+    const lone = ed.getJSON().content.find((block) => block.type === 'image');
+    check('one image chosen inserts an image block, not a gallery', types(ed).startsWith('paragraph,image')
+        && lone.attrs.src === 'http://x/one.png' && !types(ed).includes('gallery'), types(ed));
+    ed = await run(['http://x/one.png', 'http://x/two.png', 'http://x/three.png']);
+    const made3 = ed.getJSON().content.find((block) => block.type === 'gallery');
+    check('several images insert a gallery holding them in order', made3
+        && made3.attrs.images.map((i) => i.src).join() === 'http://x/one.png,http://x/two.png,http://x/three.png'
+        && made3.attrs.caption === '', types(ed));
+    ed = await run([]);
+    check('no image chosen inserts nothing', !types(ed).includes('gallery') && !types(ed).includes('image'), types(ed));
+    ed = await run(['http://x/one.png', 'http://x/two.png'], undefined);
+    check('without the server\'s galleryMin, two images still make a gallery', types(ed).includes('gallery'), types(ed));
 }
 
 // 14. Item 4 still opens whole.
