@@ -234,6 +234,9 @@ class document {
      */
     public const CALLOUT_EMOJI_MAX_BYTES = 64;
 
+    /** @var int ICU's UCHAR_EXTENDED_PICTOGRAPHIC, which PHP's IntlChar names no constant for (emoji()). */
+    private const ICU_EXTENDED_PICTOGRAPHIC = 64;
+
     /**
      * @var string[] Tone => the classes of the callout's box. The warning keeps the class of the box it always was,
      * so a theme's rules for it still match; the other tones carry the callout classes. The alert class pairs the
@@ -1297,8 +1300,19 @@ class document {
         if (!is_string($first) || $first === '' || strlen($first) > self::CALLOUT_EMOJI_MAX_BYTES) {
             return '';
         }
-        $picture = preg_match('/\p{Extended_Pictographic}|^\p{Regional_Indicator}{2}$|^[0-9#*]\x{FE0F}?\x{20E3}$/u', $first);
-        return $picture === 1 ? $first : '';
+        // A flag is two regional indicators and a keycap a digit, # or * with U+20E3; neither needs a Unicode property.
+        if (preg_match('/^[\x{1F1E6}-\x{1F1FF}]{2}$|^[0-9#*]\x{FE0F}?\x{20E3}$/u', $first) === 1) {
+            return $first;
+        }
+        // Extended_Pictographic through ICU, not PCRE: \p{Extended_Pictographic} needs PCRE2 10.40, which PHP 8.1
+        // does not bundle (the 4.5 leg on 8.1 failed to compile it). PHP defines no IntlChar constant for the
+        // property, so its ICU number, UCHAR_EXTENDED_PICTOGRAPHIC, is spelled here.
+        foreach (preg_split('//u', $first, -1, PREG_SPLIT_NO_EMPTY) as $char) {
+            if (\IntlChar::hasBinaryProperty(\IntlChar::ord($char), self::ICU_EXTENDED_PICTOGRAPHIC)) {
+                return $first;
+            }
+        }
+        return '';
     }
 
     /**
