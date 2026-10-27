@@ -398,7 +398,8 @@ export const popover = (host, reference, options) => new Promise((resolve) => {
  * @param {HTMLElement} host Where it goes: the editor's holder.
  * @param {Object} reference What it sits beside (see floatAt()).
  * @param {Object} options {label: the menu's name, groups: [{label (optional), items: [{label, icon, run,
- *     enabled}]}], onClose: called once it is closed, with true when an entry ran}.
+ *     enabled, active (optional: whether the entry is the current choice, which makes it a menuitemradio)}]}], onClose:
+ *     called once it is closed, with true when an entry ran}.
  * @returns {Object} {element, close}.
  */
 export const actionMenu = (host, reference, options) => {
@@ -438,6 +439,10 @@ export const actionMenu = (host, reference, options) => {
         group.items.forEach((item) => {
             const entry = menuEntry(item, () => close(true));
             setDisabled(entry, item.enabled ? !item.enabled() : false);
+            if (item.active) {
+                entry.setAttribute('role', 'menuitemradio');
+                entry.setAttribute('aria-checked', item.active() ? 'true' : 'false');
+            }
             entries.push(entry);
             box.append(entry);
         });

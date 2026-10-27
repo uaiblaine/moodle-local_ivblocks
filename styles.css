@@ -433,6 +433,34 @@
     border: 0;
 }
 
+/* The markers of animated blocks (amd/src/editor/entrance.js): a layer beside the document, each badge placed by the
+   script at the top of its block, in the block's top right corner. They take no pointer events, so the block under one
+   stays as easy to reach. */
+.local-ivblocks-editor .local-ivblocks-ed-animmarks {
+    position: absolute;
+    top: 0;
+    right: 0.25rem;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-animmark {
+    position: absolute;
+    right: 0;
+    display: inline-flex;
+    padding: 0.125rem;
+    line-height: 1;
+    color: var(--local-ivblocks-ed-focus);
+    background-color: var(--local-ivblocks-ed-bg);
+    border: 1px solid var(--local-ivblocks-ed-border);
+    border-radius: 0.375rem;
+}
+
+.local-ivblocks-editor .local-ivblocks-ed-animmark svg {
+    width: 14px;
+    height: 14px;
+}
+
 /* The document: the theme's text pair, and the look of the blocks while they are edited. */
 .local-ivblocks-editor .local-ivblocks-ed-content {
     min-height: 10rem;
@@ -1447,6 +1475,42 @@
 
     .local-ivblocks-content .local-ivblocks-flipcard-back {
         animation: none;
+    }
+}
+
+/* Entrance animations (PLAN-v5, D11). A block is held in its start state only under the armed class, which
+   amd/src/animate.js adds to the content root, so without JavaScript nothing is hidden; it plays when the module gives
+   it local-ivblocks-anim-in, on first entering the viewport. The editor's preview plays the same motion
+   (amd/src/editor/entrance.js PREVIEW). */
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim {
+    transition: opacity 600ms ease-out, transform 600ms ease-out;
+}
+
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim:not(.local-ivblocks-anim-in) {
+    opacity: 0;
+}
+
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim-slide-up:not(.local-ivblocks-anim-in) {
+    transform: translateY(24px);
+}
+
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim-slide-side:not(.local-ivblocks-anim-in) {
+    transform: translateX(24px);
+}
+
+.local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim-zoom:not(.local-ivblocks-anim-in) {
+    transform: scale(0.96);
+}
+
+/* Belt and braces beside the module's own check: a reader who asked for reduced motion sees every block, still. */
+@media (prefers-reduced-motion: reduce) {
+    .local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim {
+        transition: none;
+    }
+
+    .local-ivblocks-content.local-ivblocks-anim-armed .local-ivblocks-anim:not(.local-ivblocks-anim-in) {
+        opacity: 1;
+        transform: none;
     }
 }
 

@@ -88,6 +88,7 @@ const PATHS = {
         + 'fill="currentColor" fill-opacity="0.3"/>',
     merge: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2"/>',
     split: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M5 12h4M15 12h4"/>',
+    animate: '<circle cx="15" cy="12" r="5"/><path d="M2 9h5M3 12h4M2 15h5"/>',
 };
 
 /**

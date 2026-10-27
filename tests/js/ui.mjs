@@ -92,7 +92,7 @@ const strings = {
         cancel: 'Cancel'},
     prompt: {embed: 'Link to embed', embedHelp: 'Paste a link from a service', embedInvalid: 'Not a supported link', ok: 'OK', cancel: 'Cancel'},
     block: {label: 'Block actions', insert: 'Insert below', grip: 'Drag', turnInto: 'Turn into', duplicate: 'Duplicate',
-        moveUp: 'Move up', moveDown: 'Move down', delete: 'Delete'},
+        moveUp: 'Move up', moveDown: 'Move down', delete: 'Delete', animate: 'Entrance animation', animateNone: 'None'},
     table: {label: 'Table', addRowAbove: 'Row above', addRowBelow: 'Row below', addColumnLeft: 'Column left',
         addColumnRight: 'Column right', deleteRow: 'Delete row', deleteColumn: 'Delete column', headerRow: 'Header row',
         merge: 'Merge', split: 'Split', delete: 'Delete table', maxRows: 'At most 50 rows.', maxColumns: 'At most 12 columns.'},
@@ -115,6 +115,8 @@ const strings = {
         {name: 'grey', label: 'Grey'}],
     callouttones: [{name: 'info', label: 'Information'}, {name: 'success', label: 'Success'}, {name: 'warning', label: 'Warning'},
         {name: 'danger', label: 'Danger'}, {name: 'neutral', label: 'Neutral'}],
+    animations: [{name: 'fade', label: 'Fade'}, {name: 'slide-up', label: 'Slide up'},
+        {name: 'slide-side', label: 'Slide in from the side'}, {name: 'zoom', label: 'Zoom'}],
 };
 
 const {mount} = load('local_ivblocks/editor/editor');
@@ -1260,12 +1262,12 @@ check('from a list item it lands after the list, at the top level', outline(edit
     fields().align.value = 'center';
     click('OK');
     check('OK sets text, link and alignment, and closes', popoverOf() === null
-        && JSON.stringify(attrsOf()) === JSON.stringify([{text: 'Enroll now', url: 'https://a.example/x', align: 'center'}]), attrsOf());
+        && JSON.stringify(attrsOf()) === JSON.stringify([{animate: null, text: 'Enroll now', url: 'https://a.example/x', align: 'center'}]), attrsOf());
     const shown = editor.view.dom.querySelector('.local-ivblocks-ed-button');
     check('the card now shows its text and its alignment', shown.querySelector('button').textContent === 'Enroll now'
         && shown.classList.contains('local-ivblocks-ed-button-center'));
     check('the server keeps it as stored: it normalises to the same attributes', JSON.stringify(editor.getJSON().content.find((n) => n.type === 'button').attrs)
-        === '{"text":"Enroll now","url":"https://a.example/x","align":"center"}');
+        === '{"animate":null,"text":"Enroll now","url":"https://a.example/x","align":"center"}');
 
     // A click opens the popover on the stored values; the www. spelling gets https as the link popover gives it.
     shown.querySelector('button').click();
@@ -1499,6 +1501,113 @@ check('from a list item it lands after the list, at the top level', outline(edit
     await tick(20);
     check('a link of an accepted service is then inserted', embeds(ed).length === 1 && embeds(ed)[0].service === 'googledocs'
         && holder.querySelector('[role="dialog"]') === null, embeds(ed));
+}
+
+// 13h. Entrance animations (PLAN-v5, D11): the grip's menu sets and clears a top-level block's animation, marks the
+// choice, plays it once unless reduced motion is asked for, and offers nothing below the top level; a marker names it.
+{
+    const entrance = load('local_ivblocks/editor/entrance');
+    const click = (element) => element.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+    const played = [];
+    let reduced = false;
+    window.matchMedia = (query) => ({matches: reduced && query === '(prefers-reduced-motion: reduce)', media: query});
+    window.HTMLElement.prototype.animate = function(keyframes, options) {
+        played.push({element: this, keyframes, options});
+        return {cancel: () => null};
+    };
+    const hover = (pos) => {
+        const drag = editor.extensionManager.extensions.find((extension) => extension.name === 'dragHandle');
+        drag.options.onNodeChange({node: editor.state.doc.nodeAt(pos), pos});
+    };
+    const openMenu = () => {
+        click(holder.querySelector('.local-ivblocks-ed-grip'));
+        return actionMenuOpen();
+    };
+    // The grip's menus float in the holder; a callout's tone menu is a list of its own bar, always in the page.
+    const actionMenuOpen = () => holder.querySelector('.local-ivblocks-ed-floating[role="menu"]');
+    const entryNamed = (menu, label) => [...menu.querySelectorAll('[role^="menuitem"]')].find((e) => e.textContent === label);
+    const animations = () => editor.getJSON().content.map((block) => (block.attrs || {}).animate || null);
+    const marks = () => [...holder.querySelectorAll('.local-ivblocks-ed-animmark')];
+    const nestedAnimations = () => JSON.stringify(editor.getJSON().content.map((block) => block.content || []))
+        .includes('"animate":"');
+
+    made = fresh(doc(p('Top'), titled('callout', 'T', [p('Inner')]), p('Other')));
+    ({editor} = made);
+    check('a document opens with no animation and no marker', animations().every((a) => a === null) && marks().length === 0);
+
+    hover(0);
+    let menu = openMenu();
+    const item = menu && entryNamed(menu, 'Entrance animation');
+    check('the grip\'s menu of a top-level block offers "Entrance animation"', item !== undefined, menu && menu.textContent);
+    click(item);
+    menu = actionMenuOpen();
+    check('which opens a menu of its own, named after it', menu && menu.getAttribute('aria-label') === 'Entrance animation');
+    const radios = [...menu.querySelectorAll('[role="menuitemradio"]')];
+    check('listing None and the server\'s four, by name', radios.map((e) => e.textContent).join()
+        === 'None,Fade,Slide up,Slide in from the side,Zoom', radios.map((e) => e.textContent));
+    check('None is the current choice', radios.map((e) => e.getAttribute('aria-checked')).join() === 'true,false,false,false,false');
+    click(entryNamed(menu, 'Slide up'));
+    await tick(40);
+    check('Slide up sets the attribute on that block only', animations().join() === 'slide-up,,', animations());
+    check('and closes the menu', actionMenuOpen() === null);
+    check('the choice plays once on the block, with the page\'s motion', played.length === 1
+        && played[0].element === editor.view.nodeDOM(0) && played[0].options.duration === 600
+        && played[0].options.easing === 'ease-out'
+        && JSON.stringify(played[0].keyframes) === JSON.stringify(entrance.PREVIEW['slide-up']), played.map((x) => x.options));
+    check('a marker names the animation', marks().length === 1 && marks()[0].getAttribute('aria-label') === 'Slide up'
+        && marks()[0].getAttribute('role') === 'img', marks().map((m) => m.outerHTML));
+
+    hover(0);
+    click(entryNamed(openMenu(), 'Entrance animation'));
+    menu = actionMenuOpen();
+    check('the menu marks the current choice', [...menu.querySelectorAll('[aria-checked="true"]')].map((e) => e.textContent).join()
+        === 'Slide up');
+    reduced = true;
+    click(entryNamed(menu, 'Zoom'));
+    await tick(40);
+    check('under reduced motion the choice is set and nothing plays', animations()[0] === 'zoom' && played.length === 1,
+        [animations(), played.length]);
+    check('the marker follows', marks().length === 1 && marks()[0].getAttribute('aria-label') === 'Zoom');
+    reduced = false;
+
+    hover(0);
+    click(entryNamed(openMenu(), 'Entrance animation'));
+    click(entryNamed(actionMenuOpen(), 'None'));
+    await tick(40);
+    check('None clears it, and plays nothing', animations()[0] === null && played.length === 1, animations());
+    check('and the marker goes', marks().length === 0);
+
+    const innerPos = findPos(editor, (node) => node.type.name === 'paragraph' && node.textContent === 'Inner');
+    hover(innerPos);
+    menu = openMenu();
+    check('a block inside a container is offered no animation', menu && entryNamed(menu, 'Entrance animation') === undefined
+        && entryNamed(menu, 'Duplicate') !== undefined, menu && menu.textContent);
+    key(editor, 'Escape');
+    menu.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    check('nor can one be set there', entrance.setAnimation(editor.state, innerPos, 'fade') === null
+        && entrance.animationAt(editor.state.doc, innerPos) === null);
+    check('a name of another shape is refused at the top level', entrance.setAnimation(editor.state, 0, 'Fade" x') === null);
+    hover(findPos(editor, (node) => node.type.name === 'callout'));
+    menu = openMenu();
+    check('the container itself is offered one', menu && entryNamed(menu, 'Entrance animation') !== undefined);
+    menu.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+
+    // A block that arrives below the top level with an animation loses it, as the server's save would drop it.
+    editor.view.dispatch(editor.state.tr.insert(innerPos, editor.schema.nodes.paragraph.create({animate: 'fade'},
+        editor.schema.text('Moved'))));
+    check('a block put into a container loses its animation at once', !nestedAnimations()
+        && editor.getText().includes('Moved'), JSON.stringify(editor.getJSON()));
+
+    made = fresh(doc({...p('Stored'), attrs: {animate: 'fade'}}, titled('flipcard', 'F', [p('B')], {animate: 'zoom'})));
+    ({editor} = made);
+    await tick(40);
+    check('a stored animation opens with its markers', made.errors.length === 0 && animations().join() === 'fade,zoom'
+        && marks().map((m) => m.getAttribute('aria-label')).join() === 'Fade,Zoom', [made.errors, animations()]);
+    check('the editor\'s HTML carries it as data-iv-animate', editor.getHTML().includes('data-iv-animate="fade"'));
+    editor.commands.setContent('<p data-iv-animate="Bad name">x</p><p data-iv-animate="slide-side">y</p>');
+    check('parsing keeps a name of the right shape only', animations().join() === ',slide-side', animations());
+    delete window.HTMLElement.prototype.animate;
+    delete window.matchMedia;
 }
 
 // 14. Item 4 still opens whole.

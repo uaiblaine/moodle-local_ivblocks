@@ -31,7 +31,9 @@
     accordion's name itself (false when it is not exclusive); the examples use non-exclusive accordions
     because the validator the template lint runs predates `name` on <details>. A flip card is a
     <details> too: its front (the text and an optional image) is the <summary>, and its back, a sequence
-    of blocks, is the body, so it turns with no script and reads front then back with CSS off.
+    of blocks, is the body, so it turns with no script and reads front then back with CSS off. Each card carries its
+    entrance animation's classes (`animclasses`, from the server's list, or false), drawn on the card itself so the run
+    stays one grid.
 
     A callout carries its box's classes (`calloutclasses`, from the server's tone map, never from the stored tone) and,
     when it has one, an `emoji` drawn before the title and hidden from assistive technology: the title carries the meaning.
@@ -160,7 +162,7 @@
 {{#isflipcards}}
     <div class="local-ivblocks-flipcards">
         {{#cards}}
-            <details class="local-ivblocks-flipcard">
+            <details class="local-ivblocks-flipcard{{#animclasses}} {{animclasses}}{{/animclasses}}">
                 <summary class="local-ivblocks-flipcard-front">{{!
                 }}<span class="local-ivblocks-sr">{{#str}}ed_flipcardfront, local_ivblocks{{/str}}: </span>{{!
                 }}{{#image}}<img src="{{url}}" alt="{{alt}}" class="local-ivblocks-flipcard-image">{{/image}}{{!

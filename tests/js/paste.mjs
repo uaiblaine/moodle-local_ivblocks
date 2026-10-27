@@ -373,7 +373,8 @@ tables.map((t) => `${t.content.length}x${t.content[0].content.length}`));
 check('…and the note names both', oversize.note.includes('Columns left out: 2') && oversize.note.includes('Table split'), oversize.note);
 const bold = tree('gdocs-bold-wrapper.chrome').doc;
 check('Google Docs: the bold wrapper is removed', JSON.stringify(bold) === JSON.stringify({type: 'doc', content: [
-    {type: 'paragraph', attrs: {textAlign: null}, content: [{type: 'text', text: 'Hello world'}]}]}), JSON.stringify(bold));
+    {type: 'paragraph', attrs: {textAlign: null, animate: null}, content: [{type: 'text', text: 'Hello world'}]}]}),
+    JSON.stringify(bold));
 const gnested = tree('gdocs-nested-ordered-lists.chrome').doc;
 check('Google Docs: a list inside a list belongs to the item before it', gnested.content[0].content[0].content[1]
     && gnested.content[0].content[0].content[1].type === 'orderedList' && textOf(gnested.content[0].content[0].content[0]) === '1');

@@ -65,11 +65,13 @@ class editor_strings {
      *   the value the mark stores and its name;
      * - textColours: the text colours the editor offers, exactly document::TEXT_COLOURS, each with its name (the
      *   palette name the mark stores) and its label;
-     * - callouttones: the callout tones the editor offers, exactly document::CALLOUT_TONES, each with its name and label.
+     * - callouttones: the callout tones the editor offers, exactly document::CALLOUT_TONES, each with its name and label;
+     * - animations: the entrance animations the grip's menu offers, exactly document::ANIMATIONS, each with its name and
+     *   label (the menu's "None" is block.animateNone).
      *
      * @param \context $context The activity's module context, whose filters and capabilities the `math` section reads.
      * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'], textColours and
-     *     callouttones lists of ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false.
+     *     callouttones and animations lists of ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false.
      */
     public static function tool_config(\context $context): array {
         $highlights = [];
@@ -83,6 +85,10 @@ class editor_strings {
         $callouttones = [];
         foreach (document::CALLOUT_TONES as $name) {
             $callouttones[] = ['name' => $name, 'label' => self::tone_name($name)];
+        }
+        $animations = [];
+        foreach (document::ANIMATIONS as $name) {
+            $animations[] = ['name' => $name, 'label' => self::animation_name($name)];
         }
         return [
             'label' => self::str('content'),
@@ -189,6 +195,8 @@ class editor_strings {
                 'moveUp' => self::str('ed_moveup'),
                 'moveDown' => self::str('ed_movedown'),
                 'delete' => self::str('ed_delete'),
+                'animate' => self::str('ed_animate'),
+                'animateNone' => self::str('ed_animatenone'),
             ],
             'table' => [
                 'label' => self::str('ed_tooltable'),
@@ -309,6 +317,7 @@ class editor_strings {
             'highlights' => $highlights,
             'textColours' => $textcolours,
             'callouttones' => $callouttones,
+            'animations' => $animations,
         ];
     }
 
@@ -399,6 +408,22 @@ class editor_strings {
             'warning' => self::str('ed_callouttonewarning'),
             'danger' => self::str('ed_callouttonedanger'),
             'neutral' => self::str('ed_callouttoneneutral'),
+            default => $name,
+        };
+    }
+
+    /**
+     * The name of an entrance animation; a literal string id per animation, since ids are never built.
+     *
+     * @param string $name A member of document::ANIMATIONS.
+     * @return string
+     */
+    public static function animation_name(string $name): string {
+        return match ($name) {
+            'fade' => self::str('ed_animatefade'),
+            'slide-up' => self::str('ed_animateslideup'),
+            'slide-side' => self::str('ed_animateslideside'),
+            'zoom' => self::str('ed_animatezoom'),
             default => $name,
         };
     }

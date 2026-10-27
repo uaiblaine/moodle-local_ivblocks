@@ -32,6 +32,7 @@ import {
 import {actionMenu, iconButton} from 'local_ivblocks/editor/ui';
 import {allows} from 'local_ivblocks/editor/limits';
 import {icon} from 'local_ivblocks/editor/icons';
+import {animationAt, isTopLevel, playPreview, setAnimation} from 'local_ivblocks/editor/entrance';
 
 /** @type {Object} The icon of each kind of "turn into", as the "/" menu shows it. */
 const KIND_ICONS = {paragraph: 'text', heading2: 'heading2', heading3: 'heading3', heading4: 'heading4',
@@ -110,7 +111,8 @@ export const insertBelow = (editor, pos) => {
 };
 
 /**
- * The handles and the grip's menu.
+ * The handles and the grip's menu. On a block of the document's own the menu offers its entrance animation too, in a
+ * menu of its own (editor/entrance.js), which marks the current choice and plays the one chosen.
  *
  * @param {HTMLElement} host The editor's holder, where the menu goes.
  * @param {Object} strings The tool config.
@@ -162,6 +164,43 @@ export const blockHandles = (host, strings) => {
         },
     });
 
+    /**
+     * The menu of a top-level block's entrance animations: None, then the server's list, the current one checked.
+     *
+     * @param {number} pos The block's position.
+     */
+    const openAnimationMenu = (pos) => {
+        if (!editor || menu || !isTopLevel(editor.state.doc, pos)) {
+            return;
+        }
+        const current = animationAt(editor.state.doc, pos);
+        const choices = [{name: null, label: s.animateNone}].concat(strings.animations || []);
+        editor.commands.lockDragHandle();
+        menu = actionMenu(host, grip, {
+            label: s.animate,
+            groups: [{
+                items: choices.map((choice) => ({
+                    label: choice.label,
+                    active: () => current === choice.name,
+                    run: () => {
+                        const tr = setAnimation(editor.state, pos, choice.name);
+                        if (tr) {
+                            editor.view.dispatch(tr);
+                            if (choice.name) {
+                                playPreview(editor.view, pos, choice.name);
+                            }
+                        }
+                    },
+                })),
+            }],
+            onClose: () => {
+                menu = null;
+                editor.commands.unlockDragHandle();
+                editor.view.focus();
+            },
+        });
+    };
+
     const openMenu = () => {
         if (!editor || !hovered || menu || !editor.state.doc.nodeAt(hovered.pos)) {
             return;
@@ -190,7 +229,9 @@ export const blockHandles = (host, strings) => {
                         blockAction(s.delete, 'trash', deleteNodeAt, pos),
                     ],
                 },
-            ],
+            ].concat(isTopLevel(editor.state.doc, pos) ? [{
+                items: [{label: s.animate, icon: 'animate', run: () => openAnimationMenu(pos)}],
+            }] : []),
             onClose: () => {
                 menu = null;
                 editor.commands.unlockDragHandle();

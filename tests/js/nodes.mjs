@@ -863,7 +863,8 @@ check('an editor refuses a table of contents inside a body at the schema', (() =
     // Copy and paste inside the editor: the JSON data attribute carries every image's fields.
     made = open(doc(p('x')));
     ({editor} = made);
-    const stored = {type: 'gallery', attrs: {images: [
+    // Its entrance animation travels too (data-iv-animate, editor/entrance.js).
+    const stored = {type: 'gallery', attrs: {animate: 'fade', images: [
         {src: 'http://x/a.png', alt: 'A "q" <b>', caption: 'one', width: 40, height: 30},
         {src: 'http://x/b.png', alt: '', caption: ''},
     ], caption: 'C'}};
@@ -1135,9 +1136,9 @@ check('an editor refuses a table of contents inside a body at the schema', (() =
     made = open(doc(p('x')));
     ({editor} = made);
     const stored = [
-        {type: 'file', attrs: {src: 'http://x/a.pdf', title: 'A "t"', caption: 'c', name: 'a.pdf', size: 12}},
-        {type: 'audio', attrs: {src: 'http://x/a.mp3', title: 'T'}},
-        {type: 'video', attrs: {src: 'http://x/a.mp4', poster: 'http://x/p.png', caption: 'C', loop: true,
+        {type: 'file', attrs: {animate: 'zoom', src: 'http://x/a.pdf', title: 'A "t"', caption: 'c', name: 'a.pdf', size: 12}},
+        {type: 'audio', attrs: {animate: null, src: 'http://x/a.mp3', title: 'T'}},
+        {type: 'video', attrs: {animate: 'slide-up', src: 'http://x/a.mp4', poster: 'http://x/p.png', caption: 'C', loop: true,
             tracks: [{src: 'http://x/en.vtt', lang: 'en', label: 'E <b>'}]}},
     ];
     editor.commands.setContent(doc(...stored));

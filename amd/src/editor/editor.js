@@ -50,6 +50,7 @@ import {pasteHandler} from 'local_ivblocks/editor/paste';
 import {openEmojiPicker} from 'local_ivblocks/editor/emoji';
 import {askMarkdown} from 'local_ivblocks/editor/markdown';
 import {mathSupport} from 'local_ivblocks/editor/math';
+import {entranceMarks} from 'local_ivblocks/editor/entrance';
 
 /** @type {Object} The document of a new item: one empty paragraph, since a document holds one block at least. */
 export const EMPTY_DOCUMENT = {type: 'doc', content: [{type: 'paragraph'}]};
@@ -468,6 +469,7 @@ export const mount = (holder, options) => {
             MoveKeys,
             math.extension,
             limitGuard(caps, refuse),
+            entranceMarks(strings),
             linkKeys(holder, strings.link || {}),
             EscapeKeys,
         ],

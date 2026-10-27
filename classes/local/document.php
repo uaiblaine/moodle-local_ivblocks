@@ -248,6 +248,31 @@ class document {
     ];
 
     /**
+     * @var string[] The entrance animations a block at the document's top level may carry (PLAN-v5, D11). None is no
+     * choice at all, so nothing is stored for it. A name is a name: the page draws it through ANIMATION_CLASSES, never
+     * from the stored string. Keep in step with the editor (editor_strings::tool_config() `animations`) and styles.css.
+     */
+    public const ANIMATIONS = ['fade', 'slide-up', 'slide-side', 'zoom'];
+
+    /**
+     * @var string[] The attributes the editor puts on every type that may sit at the document's top level, on top of
+     * its NODE_ATTRS (amd/src/editor/entrance.js, a global attribute). They are kept on top-level blocks only
+     * (top_level_attrs()): a block in a container moves with its container.
+     */
+    public const GLOBAL_ATTRS = ['animate'];
+
+    /**
+     * @var string[] Animation => the classes of the wrapper the learner's page draws around the block. amd/src/animate.js
+     * arms the ones it finds, and styles.css hides an armed one until it enters the viewport.
+     */
+    private const ANIMATION_CLASSES = [
+        'fade' => 'local-ivblocks-anim local-ivblocks-anim-fade',
+        'slide-up' => 'local-ivblocks-anim local-ivblocks-anim-slide-up',
+        'slide-side' => 'local-ivblocks-anim local-ivblocks-anim-slide-side',
+        'zoom' => 'local-ivblocks-anim local-ivblocks-anim-zoom',
+    ];
+
+    /**
      * @var array Every node type a stored document may hold => the attributes kept on it. The schema's other
      * attributes are dropped; schema_lockstep_test names them. Keep in step with amd/src/editor/schema.js.
      */
@@ -616,6 +641,9 @@ class document {
                 self::restore($saved);
                 continue;
             }
+            if ($where === 'doc') {
+                $block = self::top_level_attrs($block, self::attrs($node));
+            }
             // A run is counted over the kept nodes, which are the ones export_for_template() groups.
             $cards = $type === 'flipcard' ? $cards + 1 : 0;
             if ($counted) {
@@ -627,6 +655,22 @@ class document {
             $kept[] = $block;
         }
         return $kept;
+    }
+
+    /**
+     * A top-level block with the global attributes it keeps (GLOBAL_ATTRS): its entrance animation when the name is
+     * one of ANIMATIONS. Called for the document's own blocks only, so a block below the top level never keeps one.
+     *
+     * @param array $block The normalised block.
+     * @param array $attrs The submitted attributes.
+     * @return array
+     */
+    private static function top_level_attrs(array $block, array $attrs): array {
+        $animate = self::text($attrs['animate'] ?? null);
+        if (in_array($animate, self::ANIMATIONS, true)) {
+            $block['attrs']['animate'] = $animate;
+        }
+        return $block;
     }
 
     /**
@@ -1587,7 +1631,7 @@ class document {
             $content = self::anchored($content, $itemid, false, $number, $entries);
         }
         self::$render = ['contextid' => $contextid, 'itemid' => $itemid, 'accordions' => 0, 'toc' => self::toc_tree($entries)];
-        $nodes = self::export_blocks($content);
+        $nodes = self::export_blocks($content, true);
         return ['hasblocks' => !empty($nodes), 'nodes' => $nodes];
     }
 
@@ -1663,10 +1707,16 @@ class document {
     /**
      * The contexts of a sequence of blocks, consecutive flip cards grouped.
      *
+     * The document's own blocks (`$top`) each carry `animclasses`, the classes of the wrapper content.mustache draws
+     * around an animated block, or false. A run of flip cards is one grid, so the group carries false and each card its
+     * own classes, drawn on the card itself: a wrapper around the grid would animate the cards as one, and one around a
+     * card would take it out of the grid.
+     *
      * @param array $blocks Normalised blocks.
+     * @param bool $top Whether they are the document's own blocks.
      * @return array
      */
-    private static function export_blocks(array $blocks): array {
+    private static function export_blocks(array $blocks, bool $top = false): array {
         $out = [];
         $apart = false;
         foreach ($blocks as $block) {
@@ -1674,7 +1724,7 @@ class document {
                 // A table with nothing to list renders nothing; it still ends a run of flip cards, as in normalise().
                 $apart = empty(self::$render['toc']);
                 if (!$apart) {
-                    $out[] = self::export_node($block);
+                    $out[] = self::animated(self::export_node($block), $block, $top);
                 }
                 continue;
             }
@@ -1682,15 +1732,42 @@ class document {
                 $last = count($out) - 1;
                 if ($apart || $last < 0 || !$out[$last]['isflipcards']) {
                     $apart = false;
-                    $out[] = self::context('isflipcards', ['cards' => []]);
+                    $out[] = self::animated(self::context('isflipcards', ['cards' => []]), [], $top);
                     $last++;
                 }
-                $out[$last]['cards'][] = self::export_card($block);
+                $out[$last]['cards'][] = self::animated(self::export_card($block), $block, $top);
                 continue;
             }
-            $out[] = self::export_node($block);
+            $out[] = self::animated(self::export_node($block), $block, $top);
         }
         return $out;
+    }
+
+    /**
+     * A context with the classes of its block's entrance animation, for a block of the document's own; other contexts
+     * are left as they are.
+     *
+     * @param array $context The block's context.
+     * @param array $block The normalised block.
+     * @param bool $top Whether it is one of the document's own blocks.
+     * @return array
+     */
+    private static function animated(array $context, array $block, bool $top): array {
+        if ($top) {
+            $context['animclasses'] = self::animation_classes($block);
+        }
+        return $context;
+    }
+
+    /**
+     * The classes of a block's entrance animation, looked up in ANIMATION_CLASSES by the stored name, or false when it
+     * has none or names one not listed.
+     *
+     * @param array $block A normalised block.
+     * @return string|false
+     */
+    private static function animation_classes(array $block) {
+        return self::ANIMATION_CLASSES[$block['attrs']['animate'] ?? ''] ?? false;
     }
 
     /**

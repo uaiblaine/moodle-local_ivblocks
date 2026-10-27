@@ -221,19 +221,22 @@ final class document_test extends \advanced_testcase {
     }
 
     /**
-     * Assert that every node and mark of a tree carries only the attributes the allow-list names.
+     * Assert that every node and mark of a tree carries only the attributes the allow-list names; the global ones
+     * (document::GLOBAL_ATTRS) on the document's own blocks only.
      *
      * @param array $node A normalised node.
+     * @param bool $top Whether it is one of the document's own blocks.
      * @return void
      */
-    private function assert_allowed_attributes(array $node): void {
+    private function assert_allowed_attributes(array $node, bool $top = false): void {
         $this->assertArrayHasKey($node['type'], document::NODE_ATTRS);
-        $this->assertSame([], array_diff(array_keys($node['attrs'] ?? []), document::NODE_ATTRS[$node['type']]), $node['type']);
+        $allowed = array_merge(document::NODE_ATTRS[$node['type']], $top ? document::GLOBAL_ATTRS : []);
+        $this->assertSame([], array_diff(array_keys($node['attrs'] ?? []), $allowed), $node['type']);
         foreach ($node['marks'] ?? [] as $mark) {
             $this->assertSame([], array_diff(array_keys($mark['attrs'] ?? []), document::MARK_ATTRS[$mark['type']]), $mark['type']);
         }
         foreach ($node['content'] ?? [] as $child) {
-            $this->assert_allowed_attributes($child);
+            $this->assert_allowed_attributes($child, $node['type'] === 'doc');
         }
     }
 
@@ -2412,5 +2415,192 @@ final class document_test extends \advanced_testcase {
             $this->assertTrue($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', $name), $name);
         }
         $this->assertFalse($fs->file_exists($contextid, document::COMPONENT, document::FILEAREA, 7, '/', 'orphan.png'));
+    }
+
+    /**
+     * The document of tests/fixtures/every-block.json: a block of every type that may sit at the top level, none
+     * animated, its render before entrance animations existed in every-block-s6.html.
+     *
+     * @return array
+     */
+    private static function every_block(): array {
+        return document::decode(file_get_contents(dirname(__DIR__) . '/fixtures/every-block.json'));
+    }
+
+    /**
+     * A copy of a document with an animation on each of its own blocks.
+     *
+     * @param array $document A document.
+     * @param mixed $animate The attribute's value.
+     * @return array
+     */
+    private static function animate_all(array $document, $animate): array {
+        foreach ($document['content'] as $i => $block) {
+            $document['content'][$i]['attrs']['animate'] = $animate;
+        }
+        return $document;
+    }
+
+    /**
+     * The animation each top-level block keeps.
+     *
+     * @param array $document A normalised document.
+     * @return array
+     */
+    private static function animations(array $document): array {
+        return array_map(fn(array $block) => $block['attrs']['animate'] ?? null, $document['content']);
+    }
+
+    /**
+     * Every animation name is kept on a block of every type at the top level; the result normalises to itself, through
+     * storage and the render's normalise() too, and every other attribute is the one stored without it.
+     */
+    public function test_animation_kept_at_the_top_level(): void {
+        $plain = document::normalise(self::every_block());
+        $this->assertCount(23, $plain['content'], 'No block of the fixture is dropped.');
+        foreach (document::ANIMATIONS as $name) {
+            $once = document::normalise(self::animate_all(self::every_block(), $name));
+            $this->assertSame(array_fill(0, 23, $name), self::animations($once), $name);
+            $this->assertSame($once, document::normalise($once), $name);
+            $this->assertSame($once, document::normalise(document::decode(document::encode($once))), $name);
+            $this->assertSame($once, document::normalise($once, 0, 0, false), $name);
+            $this->assert_allowed_attributes($once);
+            foreach ($once['content'] as $i => $block) {
+                unset($block['attrs']['animate']);
+                if (empty($block['attrs'])) {
+                    unset($block['attrs']);
+                }
+                $this->assertSame($plain['content'][$i], $block, $block['type']);
+            }
+        }
+    }
+
+    /**
+     * A block below the top level keeps no animation: in a container's body, a list item, a table cell, a quote, and a
+     * flip card's front image; its container keeps its own.
+     */
+    public function test_animation_dropped_below_the_top_level(): void {
+        $fade = ['animate' => 'fade'];
+        $image = self::image('@@PLUGINFILE@@/a.png', $fade);
+        $card = self::titled('flipcard', 'Front', [self::p('Back', [], $fade)], $fade);
+        array_splice($card['content'], 1, 0, [$image]);
+        $doc = self::doc(
+            self::titled('callout', 'T', [self::p('In a body', [], $fade)], ['animate' => 'zoom']),
+            ['type' => 'accordion', 'attrs' => ['exclusive' => false], 'content' => [
+                self::titled('accordionPanel', 'P', [self::p('In a panel', [], $fade)], ['animate' => 'fade']),
+            ]],
+            ['type' => 'bulletList', 'content' => [
+                ['type' => 'listItem', 'attrs' => $fade, 'content' => [self::p('Item', [], $fade)]],
+            ]],
+            ['type' => 'table', 'content' => [['type' => 'tableRow', 'attrs' => $fade, 'content' => [
+                ['type' => 'tableCell', 'attrs' => $fade, 'content' => [self::p('Cell', [], $fade)]],
+            ]]]],
+            ['type' => 'blockquote', 'content' => [self::p('Quoted', [], $fade)]],
+            $card
+        );
+        $once = document::normalise($doc);
+        $this->assertSame(['zoom', null, null, null, null, 'fade'], self::animations($once));
+        $this->assert_allowed_attributes($once);
+        $this->assertStringNotContainsString('animate', document::encode(['type' => 'doc', 'content' => array_map(
+            fn(array $block): array => ['type' => $block['type'], 'content' => $block['content'] ?? []],
+            $once['content']
+        )]), 'Nothing below the top level carries it.');
+        $this->assertSame($once, document::normalise($once));
+    }
+
+    /**
+     * A name outside the list, "none", a value of another type or a name in another case keeps no attribute; nothing is
+     * stored for none, so a block keeps the attributes it had without one.
+     */
+    public function test_animation_unknown_names_dropped(): void {
+        $values = ['none', '', 'bounce', 'Fade', 'fade ', 'slide', 'slide-up-x', 'fade" onclick="x', 1, true, ['fade'], null];
+        foreach ($values as $value) {
+            $once = document::normalise(self::animate_all(self::every_block(), $value));
+            $this->assertSame(array_fill(0, 23, null), self::animations($once), json_encode($value));
+            $this->assertSame(document::normalise(self::every_block()), $once, json_encode($value));
+        }
+    }
+
+    /**
+     * Each name renders its block inside a wrapper of the list's classes; the class names nothing else.
+     */
+    public function test_render_animation_classes(): void {
+        foreach (document::ANIMATIONS as $name) {
+            $html = $this->render(document::normalise(self::doc(self::p('Hello', [], ['animate' => $name]), self::p('Still'))));
+            $this->assertSame(
+                '<div class="local-ivblocks-content p-3"><div class="local-ivblocks-anim local-ivblocks-anim-' . $name . '">'
+                    . '<p>Hello</p></div><p>Still</p></div>',
+                $html,
+                $name
+            );
+        }
+        $html = $this->render(document::normalise(self::animate_all(self::every_block(), 'zoom')));
+        $this->assertSame(
+            21,
+            substr_count($html, '<div class="local-ivblocks-anim local-ivblocks-anim-zoom">'),
+            'Every block but the two flip cards is wrapped.'
+        );
+        $this->assertSame(2, substr_count($html, 'class="local-ivblocks-flipcard local-ivblocks-anim local-ivblocks-anim-zoom"'));
+    }
+
+    /**
+     * A row that never went through the form, with a hostile or unknown name, renders no animation class and no
+     * wrapper, and the name is nowhere in the page.
+     */
+    public function test_render_hostile_animation_gives_no_class(): void {
+        foreach (['x" onmouseover="alert(1)', 'bounce', 'local-ivblocks-anim-fade', 'none'] as $value) {
+            $row = self::doc(
+                self::p('Hello', [], ['animate' => $value]),
+                self::titled('flipcard', 'F', [self::p('B')], ['animate' => $value])
+            );
+            $html = $this->render($row);
+            $this->assertStringNotContainsString('local-ivblocks-anim', $html, $value);
+            $this->assertStringNotContainsString('onmouseover', $html, $value);
+            $this->assertStringStartsWith('<div class="local-ivblocks-content p-3"><p>Hello</p>', $html, $value);
+        }
+    }
+
+    /**
+     * A document without animations renders byte for byte as it did before they existed
+     * (tests/fixtures/every-block-s6.html, captured from stage S6's render), every top-level type included.
+     */
+    public function test_render_without_animations_unchanged(): void {
+        global $OUTPUT;
+        $stored = self::every_block();
+        $this->assertSame([], array_filter(self::animations(document::normalise($stored))));
+        $html = $OUTPUT->render_from_template('local_ivblocks/content', document::export_for_template($stored, 1, 7));
+        $this->assertSame(file_get_contents(dirname(__DIR__) . '/fixtures/every-block-s6.html'), $html);
+        $this->assertStringNotContainsString('local-ivblocks-anim', $html);
+    }
+
+    /**
+     * Consecutive flip cards stay one grid when some are animated: each card carries its own classes, the grid none,
+     * and no wrapper splits the run.
+     */
+    public function test_render_animated_flipcards_stay_one_grid(): void {
+        $card = fn(string $front, ?string $animate): array => self::titled(
+            'flipcard',
+            $front,
+            [self::p('Back')],
+            $animate === null ? null : ['animate' => $animate]
+        );
+        $html = $this->render(document::normalise(self::doc(
+            $card('A', 'fade'),
+            $card('B', null),
+            $card('C', 'slide-side')
+        )));
+        $this->assertSame(1, substr_count($html, '<div class="local-ivblocks-flipcards">'));
+        $this->assertSame(3, substr_count($html, '<details class="local-ivblocks-flipcard'));
+        $this->assertStringContainsString(
+            '<div class="local-ivblocks-content p-3"><div class="local-ivblocks-flipcards">'
+                . '<details class="local-ivblocks-flipcard local-ivblocks-anim local-ivblocks-anim-fade">',
+            $html
+        );
+        $this->assertStringContainsString('</details><details class="local-ivblocks-flipcard"><summary', $html);
+        $this->assertStringContainsString(
+            '<details class="local-ivblocks-flipcard local-ivblocks-anim local-ivblocks-anim-slide-side">',
+            $html
+        );
+        $this->assertStringNotContainsString('<div class="local-ivblocks-anim', $html);
     }
 }

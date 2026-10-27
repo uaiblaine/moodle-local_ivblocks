@@ -321,14 +321,27 @@ export default class Blocks extends Base {
     }
 
     /**
-     * Run the filters over the rendered document.
+     * Run the filters over the rendered document, and arm its entrance animations.
+     *
+     * mod_flexbook calls this on the learner's page, the report's view and the editor's preview, each time it puts the
+     * server's render into the item's `.modal-body` ($message is the item's `#message` element). The animation module
+     * is loaded only when the render holds an animated block (local_ivblocks/animate init() leaves a root it armed
+     * alone, so a second call over the same content adds no observers).
      *
      * @param {Object} annotation The interaction.
      * @param {jQuery} $message The interaction's container.
      */
     postContentRender(annotation, $message) {
-        if ($message) {
-            notifyFilter($message.find('.modal-body'));
+        if (!$message) {
+            return;
+        }
+        notifyFilter($message.find('.modal-body'));
+        const roots = [...$message.find('.local-ivblocks-content')]
+            .filter((root) => root.querySelector('.local-ivblocks-anim'));
+        if (roots.length) {
+            import('local_ivblocks/animate')
+                .then(({init}) => roots.forEach((root) => init(root)))
+                .catch(Notification.exception);
         }
     }
 }

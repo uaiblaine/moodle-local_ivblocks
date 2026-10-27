@@ -6,6 +6,9 @@
       "content": "inline*",
       "group": "block",
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "textAlign": {
           "default": null
         }
@@ -15,12 +18,20 @@
       "content": "block+",
       "group": "block",
       "defining": true,
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "bulletList": {
       "content": "listItem+",
       "group": "block list",
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "hardBreak": {
       "group": "inline",
@@ -32,6 +43,9 @@
       "group": "block",
       "defining": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "level": {
           "default": 2
         },
@@ -42,7 +56,11 @@
     },
     "horizontalRule": {
       "group": "block",
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "listItem": {
       "content": "paragraph block*",
@@ -53,6 +71,9 @@
       "content": "listItem+",
       "group": "block list",
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "start": {
           "default": 1
         },
@@ -70,6 +91,9 @@
       "inline": false,
       "attrs": {
         "alt": {
+          "default": null
+        },
+        "animate": {
           "default": null
         },
         "caption": {
@@ -97,7 +121,11 @@
       "group": "block",
       "isolating": true,
       "tableRole": "table",
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "tableCell": {
       "content": "block+",
@@ -162,6 +190,9 @@
       "group": "container",
       "isolating": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "emoji": {
           "default": ""
         },
@@ -175,6 +206,9 @@
       "group": "container",
       "isolating": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "exclusive": {
           "default": false
         }
@@ -194,6 +228,9 @@
       "group": "container",
       "isolating": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "label": {
           "default": ""
         }
@@ -203,12 +240,19 @@
       "content": "ivTitle image? ivBody",
       "group": "container",
       "isolating": true,
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "embed": {
       "group": "block",
       "atom": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "caption": {
           "default": ""
         },
@@ -223,7 +267,11 @@
     "tableOfContents": {
       "group": "toc",
       "atom": true,
-      "attrs": {}
+      "attrs": {
+        "animate": {
+          "default": null
+        }
+      }
     },
     "button": {
       "group": "block",
@@ -231,6 +279,9 @@
       "attrs": {
         "align": {
           "default": "left"
+        },
+        "animate": {
+          "default": null
         },
         "text": {
           "default": ""
@@ -244,6 +295,9 @@
       "group": "block",
       "atom": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "caption": {
           "default": ""
         },
@@ -256,6 +310,9 @@
       "group": "block",
       "atom": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "caption": {
           "default": ""
         },
@@ -277,6 +334,9 @@
       "group": "block",
       "atom": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "src": {
           "default": ""
         },
@@ -289,6 +349,9 @@
       "group": "block",
       "atom": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "caption": {
           "default": ""
         },
@@ -321,6 +384,9 @@
       "group": "block",
       "atom": true,
       "attrs": {
+        "animate": {
+          "default": null
+        },
         "latex": {
           "default": ""
         }

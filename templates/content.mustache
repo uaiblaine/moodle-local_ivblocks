@@ -22,6 +22,12 @@
     \local_ivblocks\local\document::export_for_template(), where every node carries every is* flag; the
     nested nodes of this example set their parent's flag to false for the same reason (see node.mustache).
 
+    A block of the document's own with an entrance animation carries `animclasses`, the classes the server takes from its
+    list (never from the stored name), and is drawn inside a div of those classes; every other one carries false and is
+    drawn as it always was. A run of flip cards is drawn as one grid whose cards carry their own (see node.mustache).
+    The markup hides nothing: local_ivblocks/animate arms the wrappers, and styles.css hides an armed one only until it
+    enters the viewport, so without JavaScript every block is there.
+
     Example context (json):
     {
         "hasblocks": true,
@@ -44,7 +50,7 @@
              "alt": "A caption", "caption": "A caption", "hascaption": true, "wide": false},
             {"isblockquote": true, "children": [
                 {"isparagraph": true, "isblockquote": false, "html": "A quote", "align": false} ]},
-            {"ishorizontalrule": true},
+            {"ishorizontalrule": true, "animclasses": "local-ivblocks-anim local-ivblocks-anim-fade"},
             {"istable": true, "hashead": true,
              "head": {"cells": [{"scope": "col", "colspan": false, "rowspan": false, "children": [
                  {"isparagraph": true, "istable": false, "html": "Name", "align": false} ]} ]},
@@ -64,9 +70,11 @@
             {"isreveal": true, "prompt": "What is 2 + 2?", "hasprompt": true, "label": "Show answer", "children": [
                 {"isparagraph": true, "isreveal": false, "html": "4", "align": false} ]},
             {"isflipcards": true, "cards": [
-                {"front": "Term", "hasfront": true, "image": false, "children": [
+                {"front": "Term", "hasfront": true, "image": false,
+                 "animclasses": "local-ivblocks-anim local-ivblocks-anim-zoom", "children": [
                     {"isparagraph": true, "isflipcards": false, "html": "Definition", "align": false} ]},
                 {"front": "", "hasfront": false, "image": {"url": "https://example.com/b.png", "alt": "A heart"},
+                 "animclasses": false,
                  "children": [{"isparagraph": true, "isflipcards": false, "html": "The heart", "align": false} ]}
             ]},
             {"isgallery": true, "gallerycaption": "A field trip", "hasgallerycaption": true, "rows": [
@@ -89,5 +97,5 @@
     }
 }}
 <div class="local-ivblocks-content p-3">
-    {{#nodes}}{{> local_ivblocks/node }}{{/nodes}}
+    {{#nodes}}{{#animclasses}}<div class="{{animclasses}}">{{/animclasses}}{{> local_ivblocks/node }}{{#animclasses}}</div>{{/animclasses}}{{/nodes}}
 </div>

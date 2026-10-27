@@ -29,6 +29,7 @@
 import {
     StarterKit, Image, Highlight, TextAlign, Subscript, Superscript, TableKit, Node, Mark, mergeAttributes, textblockTypeInputRule,
 } from 'local_ivblocks/libraries/tiptap';
+import {EntranceAttribute} from 'local_ivblocks/editor/entrance';
 
 /**
  * The image node with the attributes of D2: the caption, drawn as the figure's figcaption by the learner
@@ -359,7 +360,8 @@ const ownNodes = () => [
  * import maps one (editor/markdown.js headingLevel(), PLAN-markdown.md D2): `#` and `##` level 2, `###` level 3,
  * deeper level 4; Heading's own rules start at its lowest level, so `# ` would make nothing. A link renders with
  * rel="noopener" and no target, as the learner page draws it. Details, which the bundle carries, is not here: the
- * accordion and the reveal are our own nodes.
+ * accordion and the reveal are our own nodes. Every type that may sit at the top level takes an entrance animation,
+ * `animate`, a global attribute (editor/entrance.js).
  *
  * @returns {Array} Tiptap extensions.
  */
@@ -396,4 +398,5 @@ export const extensions = () => [
     Superscript,
     TableKit.configure({table: {resizable: false}}),
     ...ownNodes(),
+    EntranceAttribute,
 ];

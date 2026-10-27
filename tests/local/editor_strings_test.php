@@ -79,7 +79,8 @@ final class editor_strings_test extends \advanced_testcase {
         $config = editor_strings::tool_config(\context_system::instance());
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
-                'media', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones'],
+                'media', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones',
+                'animations'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
@@ -101,7 +102,7 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(['add', 'edit', 'url', 'remove', 'invalid', 'ok', 'cancel'], array_keys($config['link']));
         $this->assertSame(['embed', 'embedHelp', 'embedInvalid', 'ok', 'cancel'], array_keys($config['prompt']));
         $this->assertSame(
-            ['label', 'insert', 'grip', 'turnInto', 'duplicate', 'moveUp', 'moveDown', 'delete'],
+            ['label', 'insert', 'grip', 'turnInto', 'duplicate', 'moveUp', 'moveDown', 'delete', 'animate', 'animateNone'],
             array_keys($config['block'])
         );
         $this->assertSame([
@@ -298,6 +299,26 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(get_string('ed_callouttone', 'local_ivblocks'), $config['nodes']['calloutTone']);
         $this->assertSame(get_string('ed_calloutemoji', 'local_ivblocks'), $config['nodes']['calloutEmoji']);
         $this->assertSame(get_string('ed_calloutemojinone', 'local_ivblocks'), $config['nodes']['calloutEmojiNone']);
+    }
+
+    /**
+     * The entrance animations are exactly the server's list, in its order, each with a name of its own; the grip's menu
+     * has its name and its "None".
+     */
+    public function test_animations_are_the_server_list(): void {
+        $config = editor_strings::tool_config(\context_system::instance());
+        $this->assertSame(document::ANIMATIONS, array_column($config['animations'], 'name'));
+        $labels = array_column($config['animations'], 'label');
+        $this->assertSame(count($labels), count(array_unique($labels)), 'Every animation has a name of its own.');
+        foreach ($config['animations'] as $animation) {
+            $this->assertNotSame($animation['name'], $animation['label'], 'A lang string, not the fallback.');
+            $this->assertSame(['name', 'label'], array_keys($animation));
+        }
+        $this->assertSame(get_string('ed_animatezoom', 'local_ivblocks'), editor_strings::animation_name('zoom'));
+        $this->assertSame('bounce', editor_strings::animation_name('bounce'), 'An unknown animation keeps its key.');
+        $this->assertSame(get_string('ed_animate', 'local_ivblocks'), $config['block']['animate']);
+        $this->assertSame(get_string('ed_animatenone', 'local_ivblocks'), $config['block']['animateNone']);
+        $this->assertNotContains($config['block']['animateNone'], $labels);
     }
 
     /**
