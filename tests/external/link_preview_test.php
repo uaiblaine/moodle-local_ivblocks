@@ -278,8 +278,10 @@ final class link_preview_test extends \advanced_testcase {
         filter_set_applies_to_strings('emailprotect', 1);
         \filter_manager::reset_caches();
         $context = \context_module::instance($setup['cm']);
-        $this->assertStringContainsString(
-            '&#109;',
+        // The filter encodes a random choice of the address's characters, so the precondition is only that it
+        // changed the text: asserting one given character failed on 2 of 15 legs.
+        $this->assertNotSame(
+            'Mail me@example.org',
             format_string('Mail me@example.org', true, ['context' => $context]),
             'Precondition: the filter is active for strings.'
         );
