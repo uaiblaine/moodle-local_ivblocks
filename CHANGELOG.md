@@ -4,6 +4,53 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.6.0 (2026-10-27), BETA
+
+Cards in the spirit of Ghost's editor (`docs/PLAN-v5.md`), rebuilt as the plugin's own nodes on the same Tiptap
+bundle: callout tones and emoji, a button, a gallery, file, audio and video cards, more embed providers, and
+entrance animations that follow the viewport. No new library.
+
+### Upgrading
+
+- Stored documents need nothing. A 0.5.0 callout renders byte-identical, and a document with no animation
+  renders exactly as before.
+- No database change, no new setting or capability, and still no personal data.
+- Audio and video play through Moodle's media filter (VideoJS by default, which keeps posters, loop and
+  subtitles); with the filter off they are plain HTML5 elements.
+- Uploads of documents, audio, video and WebVTT go through mod_flexbook's existing draft upload, within the
+  course's maximum upload size; a video is also capped at 100 MB.
+
+### Added
+
+- **Callout:** a tone (information, success, warning, danger, neutral) and an emoji. Warning stays the default.
+  Links inside a callout now keep their contrast in dark mode.
+- **"/" descriptions:** every entry of the "/" menu carries a one-line description.
+- **Button:**
+  - a call to action with text, a link and an alignment, in the theme's primary colour;
+  - its link follows the same rule as a text link, and a `javascript:` link is refused.
+- **Gallery:**
+  - two to nine images in rows of up to three;
+  - each image has its own alternative text and caption, plus a caption for the gallery;
+  - each image opens full size;
+  - the sizes are read from the stored files, so the page does not jump while images load.
+- **File card:** a document to download (PDF, Office, OpenDocument, text, CSV, ZIP), showing its name and size.
+- **Audio and video cards:**
+  - the types an HTML5 player plays;
+  - a video can also have a cover image, loop and WebVTT subtitles in several languages.
+- **Embeds:**
+  - Google Slides and Google Docs (published to the web), H5P.com and GeoGebra, beside YouTube and Vimeo;
+  - "/embed" followed by a link, or a link typed right after "/", inserts the embed at once.
+- **Entrance animations:**
+  - a top-level block can fade, slide up, slide in from the side or zoom in, once, when it first comes into
+    view;
+  - nothing moves for readers who ask for reduced motion, and nothing is hidden without JavaScript.
+
+### Changed
+
+- The "/" entry for YouTube and Vimeo is now "Embed", since it takes more services; the new video upload is
+  "Video file".
+- Several files dropped on the editor at once now land one after another instead of replacing each other.
+
 ## 0.5.0 (2026-10-26), BETA
 
 Four extras for the block editor (`docs/PLAN-v4.md`): text colour, emoji, a table of contents and formulas.

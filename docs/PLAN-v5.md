@@ -5,7 +5,8 @@ material. Each is rebuilt as a node of our own on the Tiptap bundle we already s
 
 It was written on 2026-10-26, on top of 0.5.0 (`docs/PLAN-v4.md`; release PR #12, open when this was
 written). Nothing is implemented. The owner accepted the proposals the same day (at the end), and answered
-questions 6 and 8 in a second round.
+questions 6 and 8 in a second round. S1 to S4, S6, S6b and S7 were built on branch `v5-cards` on 2026-10-26
+and 27 and ship as 0.6.0; S5 (the bookmark) is for 0.7.0, and S8 is the owner's manual pass.
 
 The rules of v1 to v4 hold:
 - **Never trust the editor's JSON:** normalise on save, and clean or escape again on render.

@@ -17,7 +17,8 @@
 /**
  * Behat steps for the block editor (Tiptap): opening it on an interaction, placing the caret, pasting the
  * clipboard fixtures of tests/fixtures/paste into it or through its converter, selecting a text in it, dragging a
- * block by its handle, and asking whether an element of the learner's page is in the viewport.
+ * block by its handle, storing a fixture file in an interaction's content area, scrolling an element of the learner's
+ * page into view, and asking whether it is in the viewport.
  *
  * @package    local_ivblocks
  * @copyright  2026 Anderson Blaine
@@ -172,6 +173,51 @@ class behat_local_ivblocks extends behat_base {
         if (!$found) {
             throw new ExpectationException('The block editor holds no text "' . $text . '" to select.', $this->getSession());
         }
+    }
+
+    /**
+     * Stores a file of tests/fixtures/behat in an interaction's content area, as the editor's upload would, so a stored
+     * document can name it as @@PLUGINFILE@@/<name>. The interaction comes from the "mod_flexbook > interactions"
+     * generator, which writes the row as given and does not touch files.
+     *
+     * @Given /^the behat fixture "(?P<file>[^"]*)" is stored as "(?P<name>[^"]*)" in "(?P<title>[^"]*)" of "(?P<activity>[^"]*)"$/
+     * @param string $file The file's name under tests/fixtures/behat.
+     * @param string $name The name it is stored under in the item's area.
+     * @param string $title The interaction's title.
+     * @param string $activity The flexbook's name.
+     * @throws ExpectationException When there is no such fixture.
+     */
+    public function the_behat_fixture_is_stored_as_in_of(string $file, string $name, string $title, string $activity): void {
+        global $DB;
+        $path = __DIR__ . '/../fixtures/behat/' . $file;
+        if (strpos($file, '/') !== false || strpos($file, '..') !== false || !is_readable($path)) {
+            throw new ExpectationException('There is no behat fixture "' . $file . '".', $this->getSession());
+        }
+        $cm = $this->get_cm_by_activity_name('flexbook', $activity);
+        $itemid = (int) $DB->get_field('flexbook_items', 'id', ['cmid' => $cm->id, 'title' => $title], MUST_EXIST);
+        get_file_storage()->create_file_from_pathname([
+            'contextid' => context_module::instance($cm->id)->id,
+            'component' => \local_ivblocks\local\document::COMPONENT,
+            'filearea' => \local_ivblocks\local\document::FILEAREA,
+            'itemid' => $itemid,
+            'filepath' => '/',
+            'filename' => $name,
+        ], $path);
+    }
+
+    /**
+     * Scrolls an element to the middle of the viewport, as a reader does, so an IntersectionObserver sees it enter.
+     *
+     * @When /^I scroll "(?P<element>(?:[^"]|\\")*)" "(?P<selector>[^"]*)" into view$/
+     * @param string $element The element's locator.
+     * @param string $selector The selector type.
+     */
+    public function i_scroll_into_view(string $element, string $selector): void {
+        $xpath = json_encode($this->find($selector, $element)->getXpath());
+        $this->execute_script("(function(xpath) {
+            document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
+                .scrollIntoView({block: 'center'});
+        })({$xpath});");
     }
 
     /**
