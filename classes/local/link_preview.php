@@ -185,7 +185,10 @@ class link_preview {
      *
      * The size is held twice: CURLOPT_MAXFILESIZE refuses an answer whose announced length is larger, and the progress
      * function aborts a transfer that grows past it without announcing one. Each hop of a redirect is a transfer of
-     * its own, so each is held to the size.
+     * its own, so each is held to the size. Core's \curl asks for any encoding and libcurl inflates the answer, which
+     * would let a small compressed answer grow far past the size in memory, so the request offers no encoding and
+     * keeps content decoding off: the bytes counted are the bytes kept, and an answer that is compressed anyway is
+     * refused.
      *
      * @param string $url The URL.
      * @param int $max Bytes read at most.
@@ -200,6 +203,8 @@ class link_preview {
             'CURLOPT_FOLLOWLOCATION' => 1,
             'CURLOPT_MAXREDIRS' => self::MAX_REDIRECTS,
             'CURLOPT_MAXFILESIZE' => $max,
+            'CURLOPT_ENCODING' => 'identity',
+            'CURLOPT_HTTP_CONTENT_DECODING' => 0,
             'CURLOPT_NOPROGRESS' => 0,
             'CURLOPT_PROGRESSFUNCTION' => fn($handle, $dltotal, $dlnow): int => $dlnow > $max ? 1 : 0,
         ]);
@@ -214,6 +219,11 @@ class link_preview {
             return ['error' => 'fetch'];
         }
         if (strlen($body) > $max) {
+            return ['error' => 'fetch'];
+        }
+        // The request offers 'identity' and keeps content decoding off, so a gzip body comes from a server that ignored
+        // the header. It is refused, never inflated here.
+        if (strncmp($body, "\x1f\x8b", 2) === 0) {
             return ['error' => 'fetch'];
         }
         $contenttype = (string) ($info['content_type'] ?? '');
