@@ -138,9 +138,28 @@ final class link_preview_test extends \advanced_testcase {
         $this->assertSame(1, $options['CURLOPT_FOLLOWLOCATION']);
         $this->assertSame(1048576, $options['CURLOPT_MAXFILESIZE']);
         $this->assertSame(0, $options['CURLOPT_NOPROGRESS']);
+        $this->assertSame(0, $options['CURLOPT_HTTP_CONTENT_DECODING'], 'The body is kept as sent, so the cap is the real cap.');
+        $this->assertSame('identity', $options['CURLOPT_ENCODING']);
         $progress = $options['CURLOPT_PROGRESSFUNCTION'];
         $this->assertSame(0, $progress(null, 0, 1048576, 0, 0));
         $this->assertSame(1, $progress(null, 0, 1048577, 0, 0), 'Past the cap, the transfer is aborted.');
+    }
+
+    /**
+     * An answer that is still compressed is refused, for a page and for a thumbnail: libcurl does not inflate it, so the
+     * bytes are never read as a page or an image. The same page unencoded previews, which proves the refusal is the
+     * encoding.
+     */
+    public function test_compressed_answer_is_refused(): void {
+        $page = self::html('<title>Kept</title>');
+        [$previewer] = self::previewer([self::PAGE => $page]);
+        $this->assertSame('Kept', $previewer->preview(self::PAGE, 1)['title'], 'Control: the same page unencoded.');
+
+        [$previewer] = self::previewer([self::PAGE => ['body' => gzencode($page['body'])] + $page]);
+        $result = $previewer->preview(self::PAGE, 1);
+        $this->assertFalse($result['ok']);
+        $this->assertSame('fetch', $result['error']);
+        $this->assertSame('', $result['title']);
     }
 
     /**

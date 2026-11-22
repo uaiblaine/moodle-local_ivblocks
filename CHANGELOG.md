@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Fixed
+
+- **Link preview:** the size limit for a page and for a thumbnail now also holds for a compressed answer. The
+  request asks for no compression and keeps the body as sent, and an answer that arrives compressed anyway is
+  refused instead of being unpacked in memory.
+
 ## 0.7.0 (2026-10-27), BETA
 
 The link preview card (`docs/PLAN-v5.md`, D7), the one extra of v5 that reaches the network.
