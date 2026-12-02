@@ -38,6 +38,10 @@ jobs:
   # PLUGIN_DEPENDENCIES_TOKEN secret (IV_READ_TOKEN: Contents read-only on both
   # repositories). The static job needs it too: its install step installs the site,
   # which refuses a missing dependency.
+  #
+  # mod_interactivevideo's main supports Moodle 5.3.1+ only (from 2026111900) and mod_flexbook's
+  # master likewise (from 2026112000), so the older legs install each one's frozen/moodle-405-502
+  # branch, the line the 4.5-5.2 stacks run.
   ci-503:
     name: Moodle 5.03
     uses: uaiblaine/moodle-workflows/.github/workflows/moodle-plugin-ci.yml@main
@@ -64,8 +68,8 @@ jobs:
       grunt-max-lint-warnings: 2
       one-db-only: true
       plugin-dependencies: |
-        uaiblaine/moodle-mod_interactivevideo,main
-        uaiblaine/moodle-mod_flexbook,master
+        uaiblaine/moodle-mod_interactivevideo,frozen/moodle-405-502
+        uaiblaine/moodle-mod_flexbook,frozen/moodle-405-502
     secrets:
       PLUGIN_DEPENDENCIES_TOKEN: ${{ secrets.IV_READ_TOKEN }}
 
@@ -79,8 +83,8 @@ jobs:
       grunt-max-lint-warnings: 2
       one-db-only: true
       plugin-dependencies: |
-        uaiblaine/moodle-mod_interactivevideo,main
-        uaiblaine/moodle-mod_flexbook,master
+        uaiblaine/moodle-mod_interactivevideo,frozen/moodle-405-502
+        uaiblaine/moodle-mod_flexbook,frozen/moodle-405-502
     secrets:
       PLUGIN_DEPENDENCIES_TOKEN: ${{ secrets.IV_READ_TOKEN }}
 
@@ -94,8 +98,8 @@ jobs:
       grunt-max-lint-warnings: 2
       one-db-only: true
       plugin-dependencies: |
-        uaiblaine/moodle-mod_interactivevideo,main
-        uaiblaine/moodle-mod_flexbook,master
+        uaiblaine/moodle-mod_interactivevideo,frozen/moodle-405-502
+        uaiblaine/moodle-mod_flexbook,frozen/moodle-405-502
     secrets:
       PLUGIN_DEPENDENCIES_TOKEN: ${{ secrets.IV_READ_TOKEN }}
 
@@ -109,7 +113,7 @@ jobs:
       grunt-max-lint-warnings: 2
       one-db-only: true
       plugin-dependencies: |
-        uaiblaine/moodle-mod_interactivevideo,main
-        uaiblaine/moodle-mod_flexbook,master
+        uaiblaine/moodle-mod_interactivevideo,frozen/moodle-405-502
+        uaiblaine/moodle-mod_flexbook,frozen/moodle-405-502
     secrets:
       PLUGIN_DEPENDENCIES_TOKEN: ${{ secrets.IV_READ_TOKEN }}
