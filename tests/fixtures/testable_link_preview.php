@@ -28,6 +28,18 @@ class testable_link_preview extends \local_ivblocks\external\link_preview {
     /** @var canned_curl|null The \curl every request of the next calls goes through. */
     public static ?canned_curl $curl = null;
 
+    /** @var bool Whether to answer as beside a mod_flexbook older than its staff rule (the 4.5 to 5.2 line). */
+    public static bool $olderflexbook = false;
+
+    /**
+     * Whether mod_flexbook has its staff rule, unless $olderflexbook says it does not.
+     *
+     * @return bool
+     */
+    protected static function flexbook_has_staff_rule(): bool {
+        return !self::$olderflexbook && parent::flexbook_has_staff_rule();
+    }
+
     /**
      * The previewer, its requests answered by $curl.
      *

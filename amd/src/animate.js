@@ -36,15 +36,90 @@ const ARMED = 'local-ivblocks-anim-armed';
 /** @type {string} The class of a block that has entered the viewport: it plays its animation and stays shown. */
 const SHOWN = 'local-ivblocks-anim-in';
 
-/** @type {number} How much of a block shows before it plays (PLAN-v5, D11). */
+/** @type {number} How much of a block shows before it plays (PLAN-v5, D11), of what can show of it at once. */
 const THRESHOLD = 0.15;
+
+/**
+ * The elements a block scrolls or is clipped in, nearest first.
+ *
+ * @param {HTMLElement} block The block.
+ * @returns {HTMLElement[]}
+ */
+const clippersOf = (block) => {
+    const clippers = [];
+    for (let element = block.parentElement; element; element = element.parentElement) {
+        if (/auto|scroll|hidden|clip/.test(window.getComputedStyle(element).overflowY)) {
+            clippers.push(element);
+        }
+    }
+    return clippers;
+};
+
+/**
+ * The share of a block that has to show before it plays: THRESHOLD of the block, or of the room it shows in when the
+ * block is taller. The page's player scrolls its content in a box of its own, so a block several boxes tall never has
+ * THRESHOLD of its own area in view, and would stay hidden for good.
+ *
+ * @param {HTMLElement} block The block.
+ * @param {HTMLElement[]} clippers What clippersOf() returned.
+ * @returns {number}
+ */
+const thresholdOf = (block, clippers) => {
+    // A clipper not laid out yet has no height, and says nothing.
+    const room = Math.min(...clippers.map((element) => element.clientHeight).filter((height) => height > 0),
+        window.innerHeight);
+    const height = block.offsetHeight;
+    return height > room && room > 0 ? THRESHOLD * room / height : THRESHOLD;
+};
+
+/**
+ * Show a block when it first enters the viewport. A threshold is fixed for the life of an observer, so the block is
+ * watched again whenever its size or its room changes the share it needs: its images load, the screen turns.
+ *
+ * @param {HTMLElement} block The block.
+ */
+const showOnEntry = (block) => {
+    const clippers = clippersOf(block);
+    let observer = null;
+    let threshold = null;
+    const stop = () => {
+        observer.disconnect();
+        window.removeEventListener('resize', watch);
+        if (sizes) {
+            sizes.disconnect();
+        }
+    };
+    const watch = () => {
+        const needed = thresholdOf(block, clippers);
+        if (needed === threshold) {
+            return;
+        }
+        threshold = needed;
+        if (observer) {
+            observer.disconnect();
+        }
+        observer = new window.IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+                block.classList.add(SHOWN);
+                stop();
+            }
+        }, {threshold});
+        observer.observe(block);
+    };
+    const sizes = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(watch) : null;
+    watch();
+    window.addEventListener('resize', watch);
+    if (sizes) {
+        [block, ...clippers].forEach((element) => sizes.observe(element));
+    }
+};
 
 /**
  * Arm a content root: watch each animated block in it, and show it when it first enters the viewport.
  *
  * It does nothing under `prefers-reduced-motion: reduce` or without IntersectionObserver, and nothing on a root it armed
  * already (flexbook may run its post-render step again over the same content). A block already in view when the root is
- * armed plays at once, since the observer reports every target once when it starts watching it.
+ * armed plays at once, since an observer reports every target once when it starts watching it.
  *
  * @param {HTMLElement} root The `.local-ivblocks-content` element.
  * @returns {boolean} Whether the root was armed now.
@@ -63,19 +138,6 @@ export const init = (root) => {
         return false;
     }
     root.classList.add(ARMED);
-    let waiting = blocks.length;
-    const observer = new window.IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            if (entry.isIntersecting && !entry.target.classList.contains(SHOWN)) {
-                entry.target.classList.add(SHOWN);
-                observer.unobserve(entry.target);
-                waiting--;
-            }
-        });
-        if (waiting <= 0) {
-            observer.disconnect();
-        }
-    }, {threshold: THRESHOLD});
-    blocks.forEach((block) => observer.observe(block));
+    blocks.forEach(showOnEntry);
     return true;
 };

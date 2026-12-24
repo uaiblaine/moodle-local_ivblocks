@@ -78,6 +78,8 @@ let serial = 0;
  *     limits: the server's caps (fbform::editor_context(); see limits.js capsOf());
  *     upload: (File, kind) => Promise of the draft URL, or null when the upload failed and the author was told; kind is
  *         undefined for an image, else file, audio, video or track, which the editor has checked (editor/media.js);
+ *     ownFile: (src) => whether a save can keep the file a URL names, one of the author's draft areas (absent: pasted files
+ *         are left to the save, editor/paste.js);
  *     pickMoodle: () => Promise of the draft URL of a file chosen in core's file picker, or null;
  *     notify: (text) => void, which shows a short message (a toast), for a change refused at a cap;
  *     inform: (text) => void, which shows a note that stays until closed, for what a paste or an import left out
@@ -87,7 +89,7 @@ let serial = 0;
  *     fetchLinkPreview: (url) => Promise of the link preview service's answer, {ok, error, title, description, publisher,
  *         thumbnail} (absent: a bookmark card is filled by hand, editor/bookmark.js);
  *     onContentError: (error, created) => void.
- * @returns {Object} {editor, settled: () => a promise that resolves when no upload is running}.
+ * @returns {Object} {editor, settled: () => a promise that resolves when no upload is running, busy: () => whether one is}.
  */
 export const mount = (holder, options) => {
     const strings = options.strings || {};
@@ -343,6 +345,7 @@ export const mount = (holder, options) => {
         upload: options.upload,
         track,
         inform: options.inform || options.notify,
+        ownFile: options.ownFile,
         refuse,
         caps,
     });
@@ -438,6 +441,7 @@ export const mount = (holder, options) => {
                 gallery: ({node, getPos, editor: view}) => galleryView(node, getPos, view, galleryContext),
                 media: mediaViews(mediaContext),
                 bookmark: bookmarkViews(bookmarkContext),
+                frames: strings.frames,
                 calloutTones: strings.callouttones || [],
                 pickEmoji: (reference, onPick) => openEmojiPicker(holder, reference, editor, strings.emoji || {}, {onPick}),
             }),
@@ -482,6 +486,7 @@ export const mount = (holder, options) => {
             selection.extension,
             table.extension,
             handles.extension,
+            handles.keys,
             MoveKeys,
             math.extension,
             limitGuard(caps, refuse),
@@ -523,5 +528,6 @@ export const mount = (holder, options) => {
     return {
         editor,
         settled: () => Promise.all([...pending]),
+        busy: () => pending.size > 0,
     };
 };

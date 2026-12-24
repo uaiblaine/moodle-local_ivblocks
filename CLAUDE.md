@@ -90,7 +90,7 @@ classes/main.php            content type: properties and the server render (get_
 classes/fbform.php          flexbook modal form: draft area, save, normalise; editor_limits() feeds data-limits
 classes/local/document.php  the document model: decode (Editor.js converted), normalise, encode, template context, pruning
 classes/local/editor_strings.php  every text the editor shows, passed in the holder's data-toolconfig
-classes/local/embed.php     the embed allow-list (YouTube, Vimeo) and the player URL rebuilt from an id
+classes/local/embed.php     the embed allow-list (six services), the player URL rebuilt from an id, the frames' permissions
 classes/local/migration.php the optional Editor.js -> ProseMirror conversion of cli/migrate.php (PLAN-v3 D3)
 amd/src/fbmain.js           mounts the editor in the modal; image upload; the held submit
 amd/src/editor/editor.js    mount(): the Tiptap editor and its interface, wired from the modules beside it
@@ -103,7 +103,7 @@ amd/src/paste/              the editor-independent Office cleaner (office.js; fi
 amd/src/libraries/          the vendored Tiptap bundles (thirdpartylibs.xml, docs/VENDOR.md)
 vendor/tiptap/              the bundles' recipe (lockfile, build.mjs, schema.mjs); export-ignored
 templates/content.mustache  learner render; node.mustache one node, recursive; editor.mustache the holder
-tests/js/                   jsdom harnesses of the editor (ui, nodes, paste); export-ignored
+tests/js/                   jsdom harnesses of the editor (ui, nodes, paste), the page (animate) and the form (form); export-ignored
 tests/fixtures/paste/       Office clipboard captures and their trees (expected-pm/); export-ignored
 mutations/                  mdl mutate spec of the document guards (export-ignored)
 ```
@@ -155,7 +155,22 @@ its consequences for upgrade steps and cherry-picks are in the fleet file (`~/de
 - **Escape never reaches the modal from the editor** (`toolbar.js` `escapeGuard()`): the modal would close
   and drop the unsaved edits. A menu closes on its own Escape and stops it.
 - **The modal serialises the form synchronously, and uploads are asynchronous**: the submit is held on
-  `SUBMIT_BUTTON_PRESSED` until `settled()`, then resubmitted by hand.
+  `SUBMIT_BUTTON_PRESSED` until `settled()`, then resubmitted by hand. Core's form object outlives its modal and would
+  submit a closed form, so the held submit first checks that its field is still in the page.
+- **A pasted or dropped file from elsewhere is taken out on its way in** (`editor/paste.js` `withoutForeign()`, on
+  ProseMirror's `transformPasted`, the one step a paste and a drop share), because the save would drop it without a word;
+  what still gets past it the save counts in `filesnotkept`, which `fbmain.js` says. That listener is a capturing one:
+  mod_flexbook's own stops the event.
+- **Files pasted from another open form are copied by `fbform::copy_pasted_files()`, before core sees the text**: core's
+  `file_merge_draft_areas()` keeps the file already held under the same name, so the document showed the wrong picture,
+  and throws when the other draft area is gone.
+- **An embed's frame permissions are `embed::frame()`** on the page and in the editor, and are set before the frame's `src`.
+- **Nothing in the form may carry the plain `error` class, or `aria-invalid` without a message**: core's modal form refuses
+  to submit while either is there, and only focuses the field. Use `ui.js` `errorLine()`.
+- **An entrance animation's threshold is per block** (`animate.js` `thresholdOf()`): with one fixed share, a block several
+  times taller than the player never plays and stays hidden.
+- **The staff rule of the link preview service is mod_flexbook's** (`local\coursestaff`), copied only for the frozen
+  mod_flexbook of 4.5 to 5.2, which has none; drop the copy with those branches.
 - **The grunt cap in `ci.yml` equals the number of vendored files** ("File ignored" warnings): 2 today.
 - **The embed's player URL is rebuilt in `normalise()` only**, and the render frames the normalised `embed`.
 - **Core's file picker keeps the focus target of its first show** (one instance per client id) and its

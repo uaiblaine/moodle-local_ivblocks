@@ -85,7 +85,11 @@ class fbform extends \mod_flexbook\form\base_form {
      * the draft URLs, so an image survives only if its file really reached this item's area, and the
      * area is pruned only after the document that names its files is stored.
      *
-     * @return \stdClass The saved row, as data_post_processing() returns it.
+     * Files the document named and the save did not keep are counted, so the author learns of them whatever route brought
+     * them in: the editor takes out what it recognises as foreign (amd/src/editor/paste.js), and this is what is left.
+     *
+     * @return \stdClass The saved row, as data_post_processing() returns it, with `filesnotkept`, how many files the document
+     *     named and the save did not keep, when there are any (amd/src/fbmain.js says it).
      */
     public function process_dynamic_submission() {
         global $CFG, $DB;
@@ -110,6 +114,7 @@ class fbform extends \mod_flexbook\form\base_form {
             $fromform->id = $DB->insert_record('flexbook_items', $fromform);
         }
 
+        $submitted = $this->copy_pasted_files($submitted, $draftitemid);
         $rewritten = file_save_draft_area_files(
             $draftitemid,
             $fromform->contextid,
@@ -119,8 +124,9 @@ class fbform extends \mod_flexbook\form\base_form {
             $this->editor_options(),
             $submitted
         );
+        $posted = document::decode($rewritten) ?? ['type' => 'doc', 'content' => []];
         $document = document::normalise(
-            document::decode($rewritten) ?? ['type' => 'doc', 'content' => []],
+            $posted,
             (int) $fromform->contextid,
             (int) $fromform->id
         );
@@ -133,7 +139,53 @@ class fbform extends \mod_flexbook\form\base_form {
         document::prune_files($document, (int) $fromform->contextid, (int) $fromform->id);
         $transaction->allow_commit();
 
-        return $this->data_post_processing($fromform);
+        $saved = $this->data_post_processing($fromform);
+        $files = fn(array $tree): int => count(array_filter(document::image_sources($tree), fn(string $src): bool => $src !== ''));
+        $notkept = $files($posted) - $files($document);
+        if ($notkept > 0) {
+            $saved->filesnotkept = $notkept;
+        }
+        return $saved;
+    }
+
+    /**
+     * Copy the files a document names in the author's other draft areas (content pasted from another form) into this
+     * form's, each under a name of its own, and point the document at the copies.
+     *
+     * Core does this too, in file_merge_draft_areas(), which finds nothing left to do after this: it keeps the file this
+     * area already holds under the same name, so the document would show that one in place of the pasted one, compares
+     * names without their case, and ends the save with an exception when the other area is gone. A file that is gone gets
+     * an address that names no file, so the save leaves it out and counts it. Another user's draft area is not looked at.
+     *
+     * @param string $content The posted document, as JSON.
+     * @param int $draftitemid The form's draft item id.
+     * @return string The document, naming no other draft area of the author's.
+     */
+    private function copy_pasted_files(string $content, int $draftitemid): string {
+        global $CFG, $USER;
+        $usercontextid = (int) \context_user::instance($USER->id)->id;
+        $fs = get_file_storage();
+        $replace = [];
+        foreach (extract_draft_file_urls_from_text($content, false, $usercontextid, 'user', 'draft') as $url) {
+            $address = $url[0];
+            if ((int) $url['itemid'] === $draftitemid || isset($replace[$address])) {
+                continue;
+            }
+            $name = rawurldecode($url['filename']);
+            $source = $fs->get_file($usercontextid, 'user', 'draft', (int) $url['itemid'], '/', $name);
+            if (!$source || $source->is_directory()) {
+                $replace[$address] = str_replace("{$CFG->wwwroot}/draftfile.php", "{$CFG->wwwroot}/brokenfile.php#", $address);
+                continue;
+            }
+            $held = $fs->get_file($usercontextid, 'user', 'draft', $draftitemid, '/', $name);
+            if (!$held || $held->get_contenthash() !== $source->get_contenthash()) {
+                $name = $fs->get_unused_filename($usercontextid, 'user', 'draft', $draftitemid, '/', $name);
+                $fs->create_file_from_storedfile(['itemid' => $draftitemid, 'filename' => $name], $source);
+            }
+            $replace[$address] = \moodle_url::make_draftfile_url($draftitemid, '/', $name)->out(false);
+        }
+        // One pass, the longest address first: an address that starts another is not replaced inside it.
+        return strtr($content, $replace);
     }
 
     /**

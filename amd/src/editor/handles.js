@@ -18,14 +18,14 @@
  * on a new line below the block, and the grip drags the block or, clicked, opens the block's menu.
  *
  * The handles are for the mouse only and hidden from assistive technology. Everything they do has a keyboard
- * path: "/" inserts, the selection toolbar turns blocks into others, Alt+Up and Alt+Down move the current block
- * (commands.js MoveKeys), and the usual keys delete and copy.
+ * path: "/" inserts, Alt+Up and Alt+Down move the current block (commands.js MoveKeys), and Ctrl+/ (Cmd+/ on a Mac)
+ * opens the grip's menu for the document's block holding the caret, its entrance animation included.
  *
  * @module     local_ivblocks/editor/handles
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {DragHandle, Fragment, TextSelection} from 'local_ivblocks/libraries/tiptap';
+import {DragHandle, Extension, Fragment, TextSelection} from 'local_ivblocks/libraries/tiptap';
 import {
     TURN_INTO, canTurnInto, deleteNodeAt, duplicateNodeAt, moveNodeAt, selectBlock, turnInto,
 } from 'local_ivblocks/editor/commands';
@@ -116,7 +116,7 @@ export const insertBelow = (editor, pos) => {
  *
  * @param {HTMLElement} host The editor's holder, where the menu goes.
  * @param {Object} strings The tool config.
- * @returns {Object} {extension, bind: (editor) => void, element}.
+ * @returns {Object} {extension, keys: the extension of the menu's shortcut, bind: (editor) => void, element}.
  */
 export const blockHandles = (host, strings) => {
     const s = strings.block || {};
@@ -168,15 +168,17 @@ export const blockHandles = (host, strings) => {
      * The menu of a top-level block's entrance animations: None, then the server's list, the current one checked.
      *
      * @param {number} pos The block's position.
+     * @param {Object} reference What it sits beside.
+     * @param {Function} restore Puts the caret back where the shortcut found it.
      */
-    const openAnimationMenu = (pos) => {
+    const openAnimationMenu = (pos, reference, restore) => {
         if (!editor || menu || !isTopLevel(editor.state.doc, pos)) {
             return;
         }
         const current = animationAt(editor.state.doc, pos);
         const choices = [{name: null, label: s.animateNone}].concat(strings.animations || []);
         editor.commands.lockDragHandle();
-        menu = actionMenu(host, grip, {
+        menu = actionMenu(host, reference, {
             label: s.animate,
             groups: [{
                 items: choices.map((choice) => ({
@@ -196,20 +198,27 @@ export const blockHandles = (host, strings) => {
             onClose: () => {
                 menu = null;
                 editor.commands.unlockDragHandle();
+                restore();
                 editor.view.focus();
             },
         });
     };
 
-    const openMenu = () => {
-        if (!editor || !hovered || menu || !editor.state.doc.nodeAt(hovered.pos)) {
+    /**
+     * The menu of a block.
+     *
+     * @param {number} pos The block's position.
+     * @param {Object} reference What it sits beside.
+     * @param {Function} restore Puts the caret back where the shortcut found it; the grip leaves it in the block.
+     */
+    const openMenu = (pos, reference, restore = () => null) => {
+        if (!editor || menu || !editor.state.doc.nodeAt(pos)) {
             return;
         }
-        const {pos} = hovered;
         editor.commands.lockDragHandle();
         // The caret goes into the block first, so "turn into" applies to it and Escape leaves the author there.
         selectBlock(editor, pos);
-        menu = actionMenu(host, grip, {
+        menu = actionMenu(host, reference, {
             label: s.label,
             groups: [
                 {
@@ -230,16 +239,56 @@ export const blockHandles = (host, strings) => {
                     ],
                 },
             ].concat(isTopLevel(editor.state.doc, pos) ? [{
-                items: [{label: s.animate, icon: 'animate', run: () => openAnimationMenu(pos)}],
+                items: [{label: s.animate, icon: 'animate', run: () => openAnimationMenu(pos, reference, restore)}],
             }] : []),
-            onClose: () => {
+            onClose: (ran) => {
                 menu = null;
                 editor.commands.unlockDragHandle();
+                if (!ran) {
+                    restore();
+                }
                 editor.view.focus();
             },
         });
     };
-    grip.addEventListener('click', openMenu);
+    grip.addEventListener('click', () => {
+        if (hovered) {
+            openMenu(hovered.pos, grip);
+        }
+    });
+
+    /**
+     * The menu from the keyboard, for the block of the document's own that holds the caret: the grip is neither placed nor
+     * shown without a pointer, so the menu opens at the block's top left corner.
+     */
+    const openAtCaret = () => {
+        const {doc, selection} = editor.state;
+        const pos = selection.$from.depth > 0 ? selection.$from.before(1) : selection.from;
+        const dom = editor.view.nodeDOM(pos);
+        if (!dom || !dom.getBoundingClientRect) {
+            return;
+        }
+        const corner = () => {
+            const {left, top} = dom.getBoundingClientRect();
+            return {x: left, y: top, left, top, right: left, bottom: top, width: 0, height: 0};
+        };
+        openMenu(pos, {getBoundingClientRect: corner, contextElement: dom}, () => {
+            if (editor.state.doc === doc) {
+                editor.view.dispatch(editor.state.tr.setSelection(selection));
+            }
+        });
+    };
+    const keys = Extension.create({
+        name: 'ivBlockMenuKey',
+        addKeyboardShortcuts() {
+            return {
+                'Mod-/': () => {
+                    openAtCaret();
+                    return true;
+                },
+            };
+        },
+    });
 
     const extension = DragHandle.configure({
         render: () => element,
@@ -255,6 +304,7 @@ export const blockHandles = (host, strings) => {
     });
     return {
         extension,
+        keys,
         element,
         bind: (instance) => {
             editor = instance;

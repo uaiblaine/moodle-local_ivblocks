@@ -80,7 +80,7 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
                 'media', 'bookmark', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours', 'callouttones',
-                'animations'],
+                'animations', 'frames'],
             array_keys($config)
         );
         // The "/" menu's keys are the ids of amd/src/editor/commands.js SLASH_ITEMS, plus its name and empty text.
@@ -126,7 +126,7 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(get_string('ed_emojihelp', 'local_ivblocks'), $config['emoji']['help']);
         $this->assertSame([
             'delete', 'callout', 'calloutTitle', 'calloutBody', 'calloutTone', 'calloutEmoji', 'calloutEmojiNone',
-            'button', 'buttonText', 'buttonUrl', 'buttonInvalid', 'buttonAlign', 'buttonAlignLeft',
+            'button', 'buttonText', 'buttonUrl', 'buttonEmpty', 'buttonInvalid', 'buttonAlign', 'buttonAlignLeft',
             'buttonAlignCenter', 'ok', 'cancel', 'accordion',
             'exclusive', 'addPanel', 'panel', 'panelOpen', 'panelTitle', 'panelBody', 'reveal', 'revealLabel',
             'revealDefaultLabel', 'revealPrompt', 'revealBody', 'flipcard',
@@ -140,13 +140,14 @@ final class editor_strings_test extends \advanced_testcase {
         );
         // The keys are amd/src/editor/paste.js NOTICES, in its order.
         $this->assertSame(
-            ['imagesSkipped', 'imagesPending', 'blocksDropped', 'columnsDropped', 'tablesSplit', 'listsSplit', 'listsFlattened'],
+            ['imagesSkipped', 'imagesPending', 'imagesForeign', 'filesForeign', 'blocksDropped', 'columnsDropped', 'tablesSplit',
+                'listsSplit', 'listsFlattened'],
             array_keys($config['paste'])
         );
 
         // The two flags of the math section are a bool and a URL or false, not texts (test_math_filter_flag()).
         $walked = $config;
-        unset($walked['math']['filter'], $walked['math']['filterSettings']);
+        unset($walked['math']['filter'], $walked['math']['filterSettings'], $walked['frames']);
         $texts = 0;
         array_walk_recursive($walked, function ($value) use (&$texts) {
             $this->assertIsString($value);
@@ -181,7 +182,7 @@ final class editor_strings_test extends \advanced_testcase {
         $this->assertSame(get_string('ed_mathtoolong', 'local_ivblocks', document::MATH_MAX), $config['limits']['mathLength']);
         $this->assertStringContainsString((string) document::MATH_MAX, $config['limits']['mathLength']);
         // A note's number is written by the editor where the text says {count}; the caps are the server's.
-        foreach (['imagesSkipped', 'imagesPending', 'blocksDropped', 'columnsDropped'] as $key) {
+        foreach (['imagesSkipped', 'imagesPending', 'imagesForeign', 'filesForeign', 'blocksDropped', 'columnsDropped'] as $key) {
             $this->assertStringContainsString(editor_strings::COUNT, $config['paste'][$key], $key);
         }
         $this->assertStringContainsString((string) document::TABLE_MAX_COLS, $config['paste']['columnsDropped']);
@@ -332,6 +333,7 @@ final class editor_strings_test extends \advanced_testcase {
             'button' => 'ed_toolbutton',
             'buttonText' => 'ed_buttontext',
             'buttonUrl' => 'ed_buttonurl',
+            'buttonEmpty' => 'ed_buttontextempty',
             'buttonInvalid' => 'ed_linkinvalid',
             'buttonAlign' => 'ed_buttonalign',
             'buttonAlignLeft' => 'ed_buttonalignleft',
@@ -417,6 +419,7 @@ final class editor_strings_test extends \advanced_testcase {
             'tracks' => 'ed_videotracks',
             'trackAdd' => 'ed_videotrackadd',
             'trackLang' => 'ed_videotracklang',
+            'trackLangInvalid' => 'ed_videotracklanginvalid',
             'trackLabel' => 'ed_videotracklabel',
             'trackRemove' => 'ed_videotrackremove',
             'type' => 'ed_filetype',
@@ -426,7 +429,7 @@ final class editor_strings_test extends \advanced_testcase {
         }
         $this->assertSame(
             ['file', 'audio', 'video', 'title', 'caption', 'videoCaption', 'loop', 'poster', 'posterRemove', 'tracks', 'trackAdd',
-                'trackLang', 'trackLabel', 'trackRemove', 'type', 'tooLarge', 'videoTooLarge'],
+                'trackLang', 'trackLangInvalid', 'trackLabel', 'trackRemove', 'type', 'tooLarge', 'videoTooLarge'],
             array_keys($config['media'])
         );
         $max = document::upload_max_bytes((int) $context->id);
@@ -494,6 +497,17 @@ final class editor_strings_test extends \advanced_testcase {
     }
 
     /**
+     * The frames section is each embed service's frame permissions, the server's own map.
+     */
+    public function test_frames_are_the_server_map(): void {
+        $frames = editor_strings::tool_config(\context_system::instance())['frames'];
+        $this->assertSame(embed::SERVICES, array_keys($frames));
+        foreach (embed::SERVICES as $service) {
+            $this->assertSame(embed::frame($service), $frames[$service], $service);
+        }
+    }
+
+    /**
      * Every string id the editor names exists in both language packs, and the packs hold the same keys.
      */
     public function test_language_packs(): void {
@@ -510,6 +524,7 @@ final class editor_strings_test extends \advanced_testcase {
             'emptydocument', 'nokeptblocks', 'fullscreenenter', 'fullscreenexit', 'ed_tablemaxrows', 'ed_tablemaxcolumns',
             'ed_limitblocks', 'ed_limitcontainer', 'ed_limitpanels', 'ed_limitflipcards', 'ed_markdownfiletoolarge',
             'ed_mathtoolong', 'ed_limitgallery', 'ed_filetoolarge', 'fileuploadfailed',
+            'savewaiting', 'filesnotkept', 'ed_pasteimagesforeign', 'ed_pastefilesforeign',
             'ed_pasteimagesskipped', 'ed_pasteimagespending', 'ed_pasteblocksdropped', 'ed_pastecolumnsdropped',
             'ed_pastetablesplit', 'ed_pastelistsplit', 'ed_pastelistflattened', 'cli_migratehelp', 'cli_migratebadfilter',
             'cli_migratebothmodes', 'cli_migrateempty', 'cli_migratefailed', 'cli_migrateheadingdryrun',

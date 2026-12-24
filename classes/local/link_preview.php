@@ -190,6 +190,9 @@ class link_preview {
      * keeps content decoding off: the bytes counted are the bytes kept, and an answer that is compressed anyway is
      * refused.
      *
+     * The server's certificate is verified on every hop, which core's \curl leaves off unless asked: whoever answers on
+     * the way would otherwise choose the card's texts and the image kept in the course.
+     *
      * @param string $url The URL.
      * @param int $max Bytes read at most.
      * @return array {body, type: the media type without parameters, lower case, charset, url: the final address}, or
@@ -205,6 +208,8 @@ class link_preview {
             'CURLOPT_MAXFILESIZE' => $max,
             'CURLOPT_ENCODING' => 'identity',
             'CURLOPT_HTTP_CONTENT_DECODING' => 0,
+            'CURLOPT_SSL_VERIFYPEER' => true,
+            'CURLOPT_SSL_VERIFYHOST' => 2,
             'CURLOPT_NOPROGRESS' => 0,
             'CURLOPT_PROGRESSFUNCTION' => fn($handle, $dltotal, $dlnow): int => $dlnow > $max ? 1 : 0,
         ]);

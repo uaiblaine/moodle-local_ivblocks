@@ -133,6 +133,110 @@ final class link_preview_test extends \advanced_testcase {
     }
 
     /**
+     * The two ways the service asks the staff rule.
+     *
+     * @return array
+     */
+    public static function staff_rule_provider(): array {
+        return ['mod_flexbook\'s rule, where it has one' => [false], 'beside an older mod_flexbook' => [true]];
+    }
+
+    /**
+     * A teacher whose enrolment is suspended keeps the role, and guest access without a password lets them into the course:
+     * they are refused as mod_flexbook's own editing doors refuse them, with nothing asked of any host and nothing counted
+     * against the rate limit. The same teacher is served once the enrolment is active, and so is a manager, who holds none; a
+     * student is not, whichever rule answers.
+     *
+     * @dataProvider staff_rule_provider
+     * @param bool $olderflexbook Whether mod_flexbook has no staff rule of its own.
+     */
+    public function test_lapsed_teacher_is_refused(bool $olderflexbook): void {
+        global $DB;
+        $setup = $this->setup_flexbook();
+        $course = $setup['course'];
+        $teacher = $setup['teacher'];
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_ENABLED, ['courseid' => $course->id, 'enrol' => 'guest']);
+        $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        enrol_get_plugin('manual')->update_user_enrol($instance, $teacher->id, ENROL_USER_SUSPENDED);
+        $this->setUser($teacher);
+        $context = \context_module::instance($setup['cm']);
+        $this->assertTrue(has_capability('mod/flexbook:edit', $context), 'Precondition: the role outlives the enrolment.');
+        $this->assertTrue(can_access_course($course, null, '', true), 'Precondition: guest access lets them in.');
+
+        $page = 'https://site.example/a';
+        $curl = new canned_curl();
+        $curl->pages = [$page => ['type' => 'text/html', 'body' => '<html><head><title>T</title></head></html>']];
+        testable_link_preview::$curl = $curl;
+        testable_link_preview::$olderflexbook = $olderflexbook;
+        try {
+            try {
+                testable_link_preview::execute($setup['cm'], $page, file_get_unused_draft_itemid());
+                $this->fail('A teacher with a suspended enrolment got an answer.');
+            } catch (\require_login_exception $e) {
+                $this->assertSame([], $curl->asked);
+                $this->assertFalse(\cache::make('local_ivblocks', 'linkpreview')->get((int) $teacher->id));
+            }
+
+            enrol_get_plugin('manual')->update_user_enrol($instance, $teacher->id, ENROL_USER_ACTIVE);
+            $this->setUser($teacher);
+            $result = testable_link_preview::execute($setup['cm'], $page, file_get_unused_draft_itemid());
+            $this->assertSame('T', $result['title'], 'Control: the enrolment is what refused them.');
+
+            $manager = $this->getDataGenerator()->create_user();
+            role_assign($DB->get_field('role', 'id', ['shortname' => 'manager']), $manager->id, \context_system::instance());
+            $this->setUser($manager);
+            $result = testable_link_preview::execute($setup['cm'], $page, file_get_unused_draft_itemid());
+            $this->assertSame('T', $result['title'], 'A manager views the course without an enrolment.');
+
+            $this->setUser($setup['student']);
+            try {
+                testable_link_preview::execute($setup['cm'], $page, file_get_unused_draft_itemid());
+                $this->fail('A student got an answer.');
+            } catch (\required_capability_exception $e) {
+                $this->assertCount(2, $curl->asked, 'Only the teacher\'s and the manager\'s requests went out.');
+            }
+        } finally {
+            testable_link_preview::$curl = null;
+            testable_link_preview::$olderflexbook = false;
+        }
+    }
+
+    /**
+     * The session is closed before the first request to the other site, so its slow answer does not hold the teacher's other
+     * requests back. PHPUnit has no session, so the manager is given an open one with a handler that does nothing.
+     */
+    public function test_session_is_released_before_the_fetch(): void {
+        global $CFG;
+        $setup = $this->setup_flexbook();
+        // With developer debugging the manager compares the session again when the process ends.
+        $CFG->debug = DEBUG_NONE;
+        $CFG->debugdeveloper = false;
+        $page = 'https://site.example/a';
+        $curl = new canned_curl();
+        $curl->pages = [$page => ['type' => 'text/html', 'body' => '<html><head><title>T</title>'
+            . '<meta property="og:image" content="/t.png"></head></html>']];
+        testable_link_preview::$curl = $curl;
+        $manager = new \ReflectionClass(\core\session\manager::class);
+        $before = [];
+        $open = ['handler' => $this->createStub(\core\session\handler::class), 'sessionactive' => true, 'priorsession' => []];
+        foreach ($open as $name => $value) {
+            $before[$name] = $manager->getStaticPropertyValue($name);
+            $manager->setStaticPropertyValue($name, $value);
+        }
+        try {
+            $this->assertTrue(canned_curl::session_is_open(), 'Precondition: the session is open.');
+            $result = testable_link_preview::execute($setup['cm'], $page, file_get_unused_draft_itemid());
+        } finally {
+            foreach ($before as $name => $value) {
+                $manager->setStaticPropertyValue($name, $value);
+            }
+            testable_link_preview::$curl = null;
+        }
+        $this->assertSame('T', $result['title']);
+        $this->assertSame([false, false], array_column($curl->asked, 'sessionactive'), 'Closed for the page and for its image.');
+    }
+
+    /**
      * The thumbnail goes into the caller's own draft area only: an item id another user's draft area holds is refused,
      * and so is none; a fresh one of the caller's, or one their own draft area already holds, is fine.
      */

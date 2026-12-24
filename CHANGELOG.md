@@ -11,9 +11,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
   repository: many sites install straight from GitHub. The package for the Moodle plugins
   directory stays English-only and is built apart.
+- **Link preview:** the service answers only a teacher who is still active in the course, as mod_flexbook's own editing
+  pages do: a role left behind by a suspended or ended enrolment no longer counts.
+- **Link preview:** the other site's TLS certificate is verified. On a server without a CA bundle, or behind a proxy that
+  signs traffic with its own authority, https previews fail until the server trusts that authority.
+- The README names the six services an embed may load from, with their hosts, and what each receives.
+
+### Added
+
+- **The block's menu from the keyboard:** Ctrl+/ (Cmd+/ on a Mac) opens it for the block holding the caret, so an entrance
+  animation can be set, changed or removed without a mouse.
+- A note when Save is waiting for a file or a preview, and one when a save could not keep some of the files.
 
 ### Fixed
 
+- **Entrance animations:** a block taller than about 6.7 times the visible part of the page never appeared to the learner.
+  It now plays when 15% of what can show of it does.
+- **Save while a file uploads:** closing the form while Save was waiting still saved the interaction when the upload
+  ended. It no longer does.
+- **Paste and drop:** pictures of a web page showed in the editor and were dropped at save without a word. A picture now
+  keeps its place and asks for a file, any other file the save could not keep is left out, and the editor says so.
+- **Paste from another interaction open in the editor:** a picture or file was saved as this interaction's own when both
+  had one of the same name. Each is now kept, and one whose file is gone is left out and counted instead of stopping the
+  save.
+- **Link preview popover:** a slow answer no longer replaces the one of a newer link, nor what was typed while it was on
+  its way.
+- **Messages:** an empty button text and a wrong subtitle language now say what is wrong; the second blocked Save without
+  a reason.
+- **Embeds in the editor** are framed with the same sandbox as on the learner's page.
+- **Narrow screens:** the editor and its popovers no longer force a sideways scroll on a phone, and the emoji grid draws
+  the columns that fit.
+- **Link preview:** a slow site no longer holds back the teacher's other requests.
 - **Link preview:** the size limit for a page and for a thumbnail now also holds for a compressed answer. The
   request asks for no compression and keeps the body as sent, and an answer that arrives compressed anyway is
   refused instead of being unpacked in memory.

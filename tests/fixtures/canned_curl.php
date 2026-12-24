@@ -32,7 +32,7 @@ class canned_curl extends \curl {
     /** @var array URL => {body, type, code (200 when absent), url (the final address, the URL when absent)}. */
     public array $pages = [];
 
-    /** @var array Each request, in order: {url, options}. */
+    /** @var array Each request, in order: {url, options, sessionactive: whether the PHP session was still open}. */
     public array $asked = [];
 
     /**
@@ -44,7 +44,11 @@ class canned_curl extends \curl {
      * @return string The page's body.
      */
     public function get($url, $params = [], $options = []) {
-        $this->asked[] = ['url' => $url, 'options' => $options];
+        $this->asked[] = [
+            'url' => $url,
+            'options' => $options,
+            'sessionactive' => self::session_is_open(),
+        ];
         $this->error = '';
         $this->errno = 0;
         $page = $this->pages[$url] ?? ['body' => 'Not found', 'type' => 'text/html', 'code' => 404];
@@ -54,5 +58,16 @@ class canned_curl extends \curl {
             'url' => $page['url'] ?? $url,
         ];
         return $page['body'];
+    }
+
+    /**
+     * Whether the session manager holds an open session.
+     *
+     * Read from its property: the method that answers this, is_session_active(), is of Moodle 5.3.
+     *
+     * @return bool
+     */
+    public static function session_is_open(): bool {
+        return (bool) (new \ReflectionClass(\core\session\manager::class))->getStaticPropertyValue('sessionactive');
     }
 }

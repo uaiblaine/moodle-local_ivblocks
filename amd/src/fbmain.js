@@ -117,6 +117,59 @@ const decodeText = (value) => {
 const showError = (message) => addToast(message, {type: 'danger', autohide: false, closeButton: true});
 
 /**
+ * Whether a save can keep the file a URL names: core's draftfile.php address of the form's own draft item, or, with slash
+ * arguments, of any other, since the save copies what was pasted from another form of the author's under a name of its own
+ * (fbform.php copy_pasted_files()). An address of another user's draft area, or of one core has deleted since, passes here
+ * and is left out by the save, which says it.
+ *
+ * @param {string} src The URL.
+ * @param {string} draftitemid The form's draft item id.
+ * @returns {boolean}
+ */
+const isDraftFile = (src, draftitemid) => {
+    const base = `${M.cfg.wwwroot}/draftfile.php`;
+    if (!src.startsWith(`${base}/`) && !src.startsWith(`${base}?file=`)) {
+        return false;
+    }
+    const path = src.slice(base.length).replace(/^\?file=/, '').replace(/%2F/gi, '/');
+    const item = src.startsWith(`${base}/`) ? '\\d+' : Number(draftitemid);
+    return new RegExp(`^/\\d+/user/draft/${item}/`).test(path);
+};
+
+/**
+ * Show that Save is waiting for an upload: a status in a live region beside the button, and the button marked unavailable
+ * but still focused, since a disabled one would drop the focus out of the modal. Cancel and the close button stay as they
+ * are, and leave the item unsaved.
+ *
+ * @param {Object} form The core_form/modalform instance.
+ * @returns {Function} Ends the wait.
+ */
+const showWaiting = (form) => {
+    const save = form.modal.getRoot()[0].querySelector('.modal-footer [data-action="save"]');
+    if (!save) {
+        return () => null;
+    }
+    const mark = (waiting) => {
+        save.setAttribute('aria-disabled', waiting ? 'true' : 'false');
+        save.classList.toggle('disabled', waiting);
+    };
+    const status = document.createElement('div');
+    status.className = 'local-ivblocks-savewaiting';
+    status.setAttribute('role', 'status');
+    save.parentNode.prepend(status);
+    mark(true);
+    // Filled once it is in the page, which is what a live region announces.
+    getString('savewaiting', 'local_ivblocks').then((text) => {
+        status.textContent = text;
+        return null;
+    }).catch(Notification.exception);
+    return () => {
+        status.remove();
+        mark(false);
+    };
+};
+
+/**
  * The form's editor holder, once it is one no editor has taken yet, marked as taken.
  *
  * After a server validation error mod_flexbook calls back before core's modal form has replaced the
@@ -192,7 +245,7 @@ export default class Blocks extends Base {
         const parsed = parseDocument(contentInput.value);
         let blocked = parsed.broken;
 
-        const {editor, settled} = mount(holder, {
+        const {editor, settled, busy} = mount(holder, {
             content: parsed.doc,
             strings: toolConfig,
             imageTypes: acceptedTypes,
@@ -201,6 +254,7 @@ export default class Blocks extends Base {
             upload: (file, kind) => (kind
                 ? this.uploadFile(file, draftInput.value, contextInput.value, [].concat(fileTypes[kind] || []))
                 : this.uploadImage(file, draftInput.value, contextInput.value, acceptedTypes)),
+            ownFile: (src) => isDraftFile(src, draftInput.value),
             pickMoodle: () => pickFromMoodle(filePicker, draftInput, holder),
             // A change refused at a cap: a short note over the modal, which closes by itself.
             notify: (text) => addToast(escapeHtml(text), {type: 'warning'}),
@@ -230,7 +284,7 @@ export default class Blocks extends Base {
         if (known) {
             known.editor.destroy();
         }
-        states.set(form, {editor, settled, contentInput, blocked});
+        states.set(form, {editor, settled, busy, contentInput, blocked});
         if (known) {
             return;
         }
@@ -251,8 +305,14 @@ export default class Blocks extends Base {
                 return;
             }
             state.saving = true;
+            const waited = state.busy() ? showWaiting(form) : () => null;
             state.settled()
                 .then(() => {
+                    waited();
+                    // Cancelled meanwhile: a closed modal leaves the page, but core's form object would still submit it.
+                    if (!state.contentInput.isConnected) {
+                        return null;
+                    }
                     state.contentInput.value = JSON.stringify(state.editor.isEmpty ? NOTHING : state.editor.getJSON());
                     return form.submitFormAjax();
                 })
@@ -261,6 +321,16 @@ export default class Blocks extends Base {
                     state.saving = false;
                 });
         });
+        // Whatever route a file came by, the save counts those it did not keep (fbform.php). Captured, because
+        // mod_flexbook's own listener stops the event; the count is not part of the interaction the page keeps.
+        form.addEventListener(form.events.FORM_SUBMITTED, (e) => {
+            const dropped = e.detail ? e.detail.filesnotkept : 0;
+            if (dropped > 0) {
+                delete e.detail.filesnotkept;
+                addToast(getString('filesnotkept', 'local_ivblocks', dropped),
+                    {type: 'warning', autohide: false, closeButton: true});
+            }
+        }, {capture: true});
     }
 
     /**

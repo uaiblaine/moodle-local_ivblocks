@@ -29,7 +29,7 @@
  */
 import {linkHref} from 'local_ivblocks/editor/commands';
 import {removeNode} from 'local_ivblocks/editor/nodes';
-import {button, floatAt, labelled, setDisabled, stopKey, textInput} from 'local_ivblocks/editor/ui';
+import {button, errorLine, floatAt, labelled, setDisabled, stopKey, textInput} from 'local_ivblocks/editor/ui';
 
 /** @type {string[]} The attributes the service fills. */
 const FILLED = ['title', 'description', 'publisher', 'thumbnail'];
@@ -174,9 +174,9 @@ const capped = (input, cap) => {
 
 /**
  * The popover of a bookmark card: its link with "Fetch preview", its title, description and site, its image with
- * "Remove image", and OK, Cancel and Delete. A fetch fills the fields, which stay editable; a refusal is said under
- * them. Escape and Cancel close it without a change and never reach the modal; a card still without a link when it
- * closes, a new one, is removed.
+ * "Remove image", and OK, Cancel and Delete. A fetch fills the fields, which stay editable, but not one changed while
+ * it ran; a refusal is said under them. Escape and Cancel close it without a change and never reach the modal; a card
+ * still without a link when it closes, a new one, is removed.
  *
  * @param {Object} editor The editor.
  * @param {number} pos The card's position.
@@ -197,23 +197,28 @@ export const openBookmark = (editor, pos, ctx) => {
     box.className = 'local-ivblocks-ed-popover local-ivblocks-ed-floating local-ivblocks-ed-bookmarkpopover';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', s.bookmark || '');
-    const error = document.createElement('div');
-    error.className = 'local-ivblocks-ed-error';
-    error.setAttribute('aria-live', 'polite');
+    // The fields the author changed since the last fetch began, which its answer leaves alone.
+    const edited = new Set();
     const clear = () => {
         error.textContent = '';
         box.querySelectorAll('[aria-invalid]').forEach((field) => field.removeAttribute('aria-invalid'));
     };
     const url = textInput(node.attrs.url, 'https://', clear);
-    const title = capped(textInput(node.attrs.title, '', clear), caps.bookmarkTitle);
-    const description = capped(textInput(node.attrs.description, '', clear), caps.bookmarkDescription);
-    const publisher = capped(textInput(node.attrs.publisher, '', clear), caps.bookmarkPublisher);
+    const filled = (name, cap) => capped(textInput(node.attrs[name], '', () => {
+        clear();
+        edited.add(name);
+    }), cap);
+    const title = filled('title', caps.bookmarkTitle);
+    const description = filled('description', caps.bookmarkDescription);
+    const publisher = filled('publisher', caps.bookmarkPublisher);
+    const error = errorLine([url]);
     let thumbnail = node.attrs.thumbnail || '';
     const image = document.createElement('img');
     image.className = 'local-ivblocks-ed-bookmarkthumb';
     image.alt = '';
     const removeImage = button(s.thumbRemove || '', () => {
         thumbnail = '';
+        edited.add('thumbnail');
         showImage();
     }, 'btn btn-sm btn-link');
     const imageRow = document.createElement('div');
@@ -265,6 +270,13 @@ export const openBookmark = (editor, pos, ctx) => {
         field.focus();
     };
     const fetchButton = button(s.fetch || '', () => fetchPreview(), 'btn btn-sm btn-outline-secondary');
+    let latest = 0;
+    /**
+     * Ask for the preview of the link in the field. A slow site does not hold a corrected link back: each fetch
+     * replaces the one before it, whose answer or refusal is dropped when it comes, as is one for a link changed since.
+     *
+     * @returns {Promise<null>}
+     */
     const fetchPreview = () => {
         const href = webUrl(url.value);
         if (href === null) {
@@ -272,12 +284,17 @@ export const openBookmark = (editor, pos, ctx) => {
             return Promise.resolve(null);
         }
         clear();
+        const turn = ++latest;
+        edited.clear();
         setDisabled(fetchButton, true);
         box.setAttribute('aria-busy', 'true');
         return ask(ctx, href).then((result) => {
+            if (settled || turn !== latest) {
+                return null;
+            }
             setDisabled(fetchButton, false);
             box.removeAttribute('aria-busy');
-            if (settled) {
+            if (webUrl(url.value) !== href) {
                 return null;
             }
             if (!result.ok) {
@@ -285,11 +302,15 @@ export const openBookmark = (editor, pos, ctx) => {
                 return null;
             }
             const found = previewAttrs(result, caps);
-            title.value = found.title;
-            description.value = found.description;
-            publisher.value = found.publisher;
-            thumbnail = found.thumbnail;
-            showImage();
+            Object.entries({title, description, publisher}).forEach(([name, field]) => {
+                if (!edited.has(name)) {
+                    field.value = found[name];
+                }
+            });
+            if (!edited.has('thumbnail')) {
+                thumbnail = found.thumbnail;
+                showImage();
+            }
             return null;
         });
     };

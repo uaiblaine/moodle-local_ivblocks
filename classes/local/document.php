@@ -2269,15 +2269,16 @@ class document {
      * The `src` of every file a tree names, nested ones included: an image's, a gallery's images', a file card's, an
      * audio's, a video's with its poster and its subtitle tracks, and a bookmark's thumbnail. referenced_files() names the
      * files a save keeps by it, so a file missing here would be pruned from the area; cli/migrate.php counts the images
-     * of an Editor.js row, which holds no other file, kept or dropped by it.
+     * of an Editor.js row, which holds no other file, kept or dropped by it, and a save the files it did not keep
+     * (fbform::process_dynamic_submission()), which reads the posted tree before it is normalised.
      *
-     * @param array $node A node, a document included.
+     * @param array $node A node, a document included; anything in it that is not of the right type counts as nothing.
      * @return string[]
      */
     public static function image_sources(array $node): array {
         $type = $node['type'] ?? '';
         if ($type === 'image') {
-            return [(string) ($node['attrs']['src'] ?? '')];
+            return [self::text($node['attrs']['src'] ?? null)];
         }
         if ($type === 'gallery') {
             $images = self::nodes($node['attrs']['images'] ?? null);
@@ -2299,7 +2300,7 @@ class document {
             return $thumbnail !== '' ? [$thumbnail] : [];
         }
         $sources = [];
-        foreach ($node['content'] ?? [] as $child) {
+        foreach (self::nodes($node['content'] ?? null) as $child) {
             array_push($sources, ...self::image_sources($child));
         }
         return $sources;

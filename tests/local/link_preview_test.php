@@ -146,6 +146,22 @@ final class link_preview_test extends \advanced_testcase {
     }
 
     /**
+     * The server at the other end is verified, for the page and for its image: core's \curl accepts any certificate
+     * unless it is asked not to.
+     */
+    public function test_the_certificate_is_verified(): void {
+        [$previewer, $curl] = self::previewer([
+            self::PAGE => self::html('<title>T</title><meta property="og:image" content="https://a.example/t.png">'),
+        ]);
+        $this->assertTrue($previewer->preview(self::PAGE, 1)['ok']);
+        $this->assertCount(2, $curl->asked, 'The page and its image.');
+        foreach ($curl->asked as $request) {
+            $this->assertTrue($request['options']['CURLOPT_SSL_VERIFYPEER'] ?? null, $request['url']);
+            $this->assertSame(2, $request['options']['CURLOPT_SSL_VERIFYHOST'] ?? null, $request['url']);
+        }
+    }
+
+    /**
      * An answer that is still compressed is refused, for a page and for a thumbnail: libcurl does not inflate it, so the
      * bytes are never read as a page or an image. The same page unencoded previews, which proves the refusal is the
      * encoding.
