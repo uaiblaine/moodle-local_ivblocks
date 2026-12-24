@@ -198,7 +198,7 @@ release();
 await tick(30);
 check('closing the modal while Save waits cancels it: nothing is submitted', form.submitted.length === 0, form.submitted);
 
-// 4. What is pasted is judged by what the save can keep: the author's draft areas, which core copies into the form's.
+// 4. What is pasted is judged by what the save can keep: the author's draft areas, which it copies into the form's.
 form = await open();
 paste(form, {'text/html': '<p>x</p><img src="http://x/draftfile.php/5/user/draft/7/mine.png">'});
 await tick();
@@ -208,7 +208,7 @@ await tick();
 check('also where the site has no slash arguments', toasts.length === 0 && form.text.innerHTML.includes('slash.png'), toasts);
 paste(form, {'text/html': '<p>x</p><img src="http://x/draftfile.php/5/user/draft/77/other.png">'});
 await tick();
-check('and an image of another form\'s draft item, which core copies at save', toasts.length === 0
+check('and an image of another form\'s draft item, which the save copies', toasts.length === 0
     && form.text.innerHTML.includes('draft/77/other.png'), toasts);
 for (const src of ['http://x/draftfile.php?file=%2F5%2Fuser%2Fdraft%2F77%2Fa.png', 'http://x/draftfile.php/5/user/private/0/a.png', 'https://evil.example/draftfile.php/5/user/draft/7/a.png',
     'http://x/pluginfile.php/9/mod_flexbook/content/7/a.png', 'https://e.example/a.png']) {

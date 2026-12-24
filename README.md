@@ -86,7 +86,7 @@ The editor
   uploaded like a dropped image.
 - **Paste from a web page** keeps the text. An interaction shows only its own files, so an image keeps its place and its
   alternative text and asks for a file, and the editor says how many. What you copy from another interaction open in
-  the editor comes with its files.
+  the editor comes with its files, also when this interaction has a different file of the same name.
 - **Save waits** for a file still uploading or a link preview still being fetched, and says so beside the button;
   closing the form meanwhile leaves the interaction unsaved. A save that could not keep a file says that too.
 - **The limits** hold everywhere: whatever is typed, pasted, dropped or imported stays within the caps

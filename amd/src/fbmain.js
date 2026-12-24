@@ -118,8 +118,9 @@ const showError = (message) => addToast(message, {type: 'danger', autohide: fals
 
 /**
  * Whether a save can keep the file a URL names: core's draftfile.php address of the form's own draft item, or, with slash
- * arguments, of any other, since file_save_draft_area_files() copies what was pasted from another form of the author's
- * (file_merge_draft_areas()). An address of another user's draft area passes here and is left out by the save, which says it.
+ * arguments, of any other, since the save copies what was pasted from another form of the author's under a name of its own
+ * (fbform.php copy_pasted_files()). An address of another user's draft area, or of one core has deleted since, passes here
+ * and is left out by the save, which says it.
  *
  * @param {string} src The URL.
  * @param {string} draftitemid The form's draft item id.

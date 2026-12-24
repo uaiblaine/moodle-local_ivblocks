@@ -31,6 +31,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ended. It no longer does.
 - **Paste and drop:** pictures of a web page showed in the editor and were dropped at save without a word. A picture now
   keeps its place and asks for a file, any other file the save could not keep is left out, and the editor says so.
+- **Paste from another interaction open in the editor:** a picture or file was saved as this interaction's own when both
+  had one of the same name. Each is now kept, and one whose file is gone is left out and counted instead of stopping the
+  save.
 - **Link preview popover:** a slow answer no longer replaces the one of a newer link, nor what was typed while it was on
   its way.
 - **Messages:** an empty button text and a wrong subtitle language now say what is wrong; the second blocked Save without

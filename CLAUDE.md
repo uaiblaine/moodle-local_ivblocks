@@ -161,6 +161,9 @@ its consequences for upgrade steps and cherry-picks are in the fleet file (`~/de
   ProseMirror's `transformPasted`, the one step a paste and a drop share), because the save would drop it without a word;
   what still gets past it the save counts in `filesnotkept`, which `fbmain.js` says. That listener is a capturing one:
   mod_flexbook's own stops the event.
+- **Files pasted from another open form are copied by `fbform::copy_pasted_files()`, before core sees the text**: core's
+  `file_merge_draft_areas()` keeps the file already held under the same name, so the document showed the wrong picture,
+  and throws when the other draft area is gone.
 - **An embed's frame permissions are `embed::frame()`** on the page and in the editor, and are set before the frame's `src`.
 - **Nothing in the form may carry the plain `error` class, or `aria-invalid` without a message**: core's modal form refuses
   to submit while either is there, and only focuses the field. Use `ui.js` `errorLine()`.

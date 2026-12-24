@@ -50,9 +50,10 @@ final class fbform_test extends \advanced_testcase {
      *
      * @param int $draftitemid Draft item id.
      * @param string $filename File name.
+     * @param string $bytes What the file holds.
      * @return string The draft URL the editor would hold for it.
      */
-    private function draft_file(int $draftitemid, string $filename): string {
+    private function draft_file(int $draftitemid, string $filename, string $bytes = 'png bytes'): string {
         global $USER;
         get_file_storage()->create_file_from_string([
             'contextid' => \context_user::instance($USER->id)->id,
@@ -61,7 +62,7 @@ final class fbform_test extends \advanced_testcase {
             'itemid' => $draftitemid,
             'filepath' => '/',
             'filename' => $filename,
-        ], 'png bytes');
+        ], $bytes);
         return \moodle_url::make_draftfile_url($draftitemid, '/', $filename)->out(false);
     }
 
@@ -449,7 +450,7 @@ final class fbform_test extends \advanced_testcase {
             return $form->process_dynamic_submission();
         };
 
-        // An image pasted from another form of the same author is copied into this one's area by core, and kept.
+        // An image pasted from another form of the same author is copied into this one's area, and kept.
         $elsewhere = $this->draft_file(file_get_unused_draft_itemid(), 'elsewhere.png');
         $saved = $save([$image($own), $image(''), $image($elsewhere)]);
         $this->assertSame(
@@ -475,6 +476,103 @@ final class fbform_test extends \advanced_testcase {
         $saved = $save([$image($own), ['type' => 'image', 'attrs' => ['src' => ['x']]], ['type' => 'callout', 'content' => 'x'],
             ['type' => 'callout', 'content' => ['x', 1]], 'x']);
         $this->assertObjectNotHasProperty('filesnotkept', $saved);
+    }
+
+    /**
+     * A file pasted from another form of the author's is the one saved, also when this form, or a second form pasted from,
+     * holds a different file of the same name, whatever node names it; a file this form already holds is not stored twice.
+     */
+    public function test_pasted_file_with_a_name_already_taken_is_kept(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $draftitemid = file_get_unused_draft_itemid();
+        [$first, $second, $third] = [
+            file_get_unused_draft_itemid(),
+            file_get_unused_draft_itemid(),
+            file_get_unused_draft_itemid(),
+        ];
+        $own = $this->draft_file($draftitemid, 'image.png', 'picture held here');
+        $pasted = $this->draft_file($first, 'image.png', 'picture of the first form');
+        $again = $this->draft_file($second, 'image.png', 'picture of the second form');
+        $same = $this->draft_file($third, 'image.png', 'picture held here');
+        $notes = $this->draft_file($draftitemid, 'notes.pdf', 'own notes');
+        $pastednotes = $this->draft_file($first, 'notes.pdf', 'first notes');
+        // One name the start of another, and one that differs only in case.
+        $longer = $this->draft_file($first, 'image.png.png', 'longer');
+        $upper = $this->draft_file($first, 'IMAGE.png', 'upper');
+
+        $json = json_encode(['type' => 'doc', 'content' => [
+            ['type' => 'image', 'attrs' => ['src' => $own, 'alt' => 'Own']],
+            ['type' => 'image', 'attrs' => ['src' => $pasted, 'alt' => 'First']],
+            ['type' => 'gallery', 'attrs' => ['images' => [['src' => $again], ['src' => $pasted], ['src' => $same]]]],
+            ['type' => 'file', 'attrs' => ['src' => $notes]],
+            ['type' => 'file', 'attrs' => ['src' => $pastednotes]],
+            ['type' => 'bookmark', 'attrs' => ['url' => 'https://site.example/', 'title' => 'T', 'thumbnail' => $again]],
+            ['type' => 'image', 'attrs' => ['src' => $longer]],
+            ['type' => 'image', 'attrs' => ['src' => $upper]],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => $draftitemid])
+        ));
+        $saved = $form->process_dynamic_submission();
+
+        $fs = get_file_storage();
+        $held = array_map(function (string $src) use ($fs, $context, $saved): string {
+            $name = rawurldecode(substr($src, strlen('@@PLUGINFILE@@/')));
+            $file = $fs->get_file($context->id, document::COMPONENT, document::FILEAREA, $saved->id, '/', $name);
+            return $file ? $file->get_content() : "no file {$src}";
+        }, document::image_sources(document::decode($saved->content)));
+        $this->assertSame(
+            [
+                'picture held here',
+                'picture of the first form',
+                'picture of the second form',
+                'picture of the first form',
+                'picture held here',
+                'own notes',
+                'first notes',
+                'picture of the second form',
+                'longer',
+                'upper',
+            ],
+            $held
+        );
+        $this->assertObjectNotHasProperty('filesnotkept', $saved);
+        $this->assertCount(
+            7,
+            $fs->get_area_files($context->id, document::COMPONENT, document::FILEAREA, $saved->id, 'id', false),
+            'One file per picture or document, however often it is named.'
+        );
+    }
+
+    /**
+     * A file pasted from a form whose draft area is gone (core deletes old ones) is left out and counted, never replaced
+     * by this form's file of the same name, and does not stop the save.
+     */
+    public function test_pasted_file_that_is_gone_is_counted(): void {
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $draftitemid = file_get_unused_draft_itemid();
+        $own = $this->draft_file($draftitemid, 'image.png', 'own');
+        $closed = file_get_unused_draft_itemid();
+        $gone = \moodle_url::make_draftfile_url($closed, '/', 'image.png')->out(false);
+        $absent = \moodle_url::make_draftfile_url($closed, '/', 'absent.png')->out(false);
+
+        $json = json_encode(['type' => 'doc', 'content' => [
+            ['type' => 'image', 'attrs' => ['src' => $gone, 'alt' => 'Gone']],
+            ['type' => 'image', 'attrs' => ['src' => $absent, 'alt' => 'Absent']],
+            ['type' => 'image', 'attrs' => ['src' => $own, 'alt' => 'Own']],
+        ]], JSON_UNESCAPED_SLASHES);
+        $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit(
+            $this->posted($flexbook, $context, ['content' => $json, 'blocksdraftitemid' => $draftitemid])
+        ));
+        $saved = $form->process_dynamic_submission();
+
+        $this->assertSame(['Own'], array_map(
+            fn(array $node): string => $node['attrs']['alt'],
+            document::decode($saved->content)['content']
+        ));
+        $this->assertSame(2, $saved->filesnotkept);
     }
 
     /**
