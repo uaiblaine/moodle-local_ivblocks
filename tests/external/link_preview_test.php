@@ -224,7 +224,7 @@ final class link_preview_test extends \advanced_testcase {
             $manager->setStaticPropertyValue($name, $value);
         }
         try {
-            $this->assertTrue(\core\session\manager::is_session_active(), 'Precondition: the session is open.');
+            $this->assertTrue(canned_curl::session_is_open(), 'Precondition: the session is open.');
             $result = testable_link_preview::execute($setup['cm'], $page, file_get_unused_draft_itemid());
         } finally {
             foreach ($before as $name => $value) {

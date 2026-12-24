@@ -50,10 +50,10 @@ final class fbform_test extends \advanced_testcase {
      *
      * @param int $draftitemid Draft item id.
      * @param string $filename File name.
-     * @param string $bytes What the file holds.
+     * @param string $bytes What the file holds; under 12 bytes, PHP raises a notice when core reads the picture's size.
      * @return string The draft URL the editor would hold for it.
      */
-    private function draft_file(int $draftitemid, string $filename, string $bytes = 'png bytes'): string {
+    private function draft_file(int $draftitemid, string $filename, string $bytes = 'not the bytes of a picture'): string {
         global $USER;
         get_file_storage()->create_file_from_string([
             'contextid' => \context_user::instance($USER->id)->id,
