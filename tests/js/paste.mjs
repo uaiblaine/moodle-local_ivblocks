@@ -135,7 +135,8 @@ const strings = {
         fileTooLarge: 'Too large.'},
     paste: {imagesSkipped: 'Images skipped: {count}.', imagesPending: 'Images to choose: {count}.',
         blocksDropped: 'Blocks left out: {count}.', columnsDropped: 'Columns left out: {count} (12 max).',
-        tablesSplit: 'Table split (50 rows).', listsSplit: 'List continued (200 items).', listsFlattened: 'Lists flattened (3 levels).'},
+        tablesSplit: 'Table split (50 rows).', listsSplit: 'List continued (200 items).', listsFlattened: 'Lists flattened (3 levels).',
+        imagesForeign: 'Images without their file: {count}.', filesForeign: 'Files left out: {count}.'},
     highlights: [{name: 'yellow', color: '#fff3cd', label: 'Yellow'}, {name: 'green', color: '#d1e7dd', label: 'Green'},
         {name: 'blue', color: '#cff4fc', label: 'Blue'}, {name: 'red', color: '#f8d7da', label: 'Red'},
         {name: 'grey', color: '#e2e3e5', label: 'Grey'}],
@@ -812,6 +813,90 @@ check('fit: content within every cap is unchanged', !fit.fitContent([p('a'), dee
         && JSON.stringify(fitted.nodes) === JSON.stringify([{type: 'paragraph', content: []},
             {type: 'blockMath', attrs: {latex: 'ok'}}]), fitted);
     check('fitContent with no cap given keeps it', fit.fitContent([{type: 'blockMath', attrs: {latex: tex}}], LIMITS).mathDropped === 0);
+}
+
+// 12. What names a file the save cannot keep (fbmain.js isDraftFile(), here one draft item), pasted or dropped: it is taken
+// out here and said (PLAN-paste.md, D12).
+{
+    const own = 'http://x/draftfile.php/5/user/draft/1/';
+    const other = 'http://x/draftfile.php/5/user/draft/2/';
+    const ownFile = (src) => src.startsWith(own);
+    const start = (content = doc(p(''))) => {
+        const made = fresh(content, {ownFile});
+        made.editor.commands.focus('start');
+        return made;
+    };
+    const all = (editor, type) => find(editor.getJSON(), (n) => n.type === type);
+    const paste = async(html, content) => {
+        const made = start(content);
+        pasteEvent(made.editor, {'text/html': html});
+        await settle(made);
+        return made.editor;
+    };
+
+    let editor = await paste('<p>x</p><img src="https://e.example/a.png" alt="A cat"><p>y</p>');
+    check('a web page\'s image becomes a place to choose its file, its alternative text kept', all(editor, 'image').length === 1
+        && all(editor, 'image')[0].attrs.src === '' && all(editor, 'image')[0].attrs.alt === 'A cat'
+        && editor.getText().includes('x') && editor.getText().includes('y'), editor.getJSON());
+    check('and the author is told', toasts.join() === 'Images without their file: 1.', toasts);
+    editor = await paste(`<p>x</p><img src="${own}a.png" alt="Mine">`);
+    check('an image the save can keep pastes as it is, with no note', all(editor, 'image')[0].attrs.src === `${own}a.png`
+        && toasts.length === 0, [editor.getJSON(), toasts]);
+    editor = await paste(`<img src="${other}a.png"><img src="http://x/pluginfile.php/9/mod_flexbook/content/3/b.png">`);
+    check('images of a learner\'s page and of a draft that is not the author\'s are not', all(editor, 'image').length === 2
+        && all(editor, 'image').every((n) => n.attrs.src === '') && toasts.join() === 'Images without their file: 2.', toasts);
+    editor = await paste('<ul><li><p>one</p><img src="https://e.example/a.png"></li></ul><table><tbody><tr><td>'
+        + '<img src="https://e.example/b.png"></td></tr></tbody></table>');
+    check('in a list item and a cell too', all(editor, 'image').length === 2
+        && all(editor, 'image').every((n) => n.attrs.src === '') && all(editor, 'table').length === 1, editor.getJSON());
+
+    const cards = (base) => `<div data-iv-file="" data-src="${base}a.pdf" data-title="Syllabus"></div>`
+        + `<div data-iv-audio="" data-src="${base}a.mp3" data-title=""></div>`;
+    editor = await paste(cards(other));
+    check('a file or an audio card whose file cannot be kept is left out, its title kept as text', all(editor, 'file').length === 0
+        && all(editor, 'audio').length === 0 && editor.getText().includes('Syllabus') && toasts.join() === 'Files left out: 2.',
+        [editor.getJSON(), toasts]);
+    editor = await paste(cards(own));
+    check('cards whose files can be kept paste whole', all(editor, 'file').length === 1 && all(editor, 'audio').length === 1
+        && toasts.length === 0, [editor.getJSON(), toasts]);
+    // The gallery, video and bookmark carry their files in attributes: copy them as the editor does.
+    const nodes = [
+        {type: 'gallery', attrs: {images: [{src: `${own}1.png`, alt: 'one', caption: ''}, {src: `${other}2.png`, alt: 'two', caption: ''}],
+            caption: ''}},
+        {type: 'gallery', attrs: {images: [{src: `${other}3.png`, alt: '', caption: ''}], caption: ''}},
+        {type: 'video', attrs: {src: `${own}v.mp4`, poster: `${other}p.png`, caption: '', loop: false,
+            tracks: [{src: `${other}t.vtt`, lang: 'en', label: ''}, {src: `${own}u.vtt`, lang: 'pt', label: ''}]}},
+        {type: 'bookmark', attrs: {url: 'https://a.example/', title: 'T', description: '', publisher: '', thumbnail: `${other}b.png`}},
+    ];
+    const html = fresh(doc(...nodes)).editor.getHTML();
+    editor = await paste(html);
+    const galleries = all(editor, 'gallery');
+    check('a gallery keeps its own images, and one left with none goes', galleries.length === 1
+        && galleries[0].attrs.images.map((image) => image.alt).join() === 'one', galleries);
+    check('a video keeps its own file and subtitles, without the foreign cover', all(editor, 'video').length === 1
+        && all(editor, 'video')[0].attrs.poster === '' && all(editor, 'video')[0].attrs.tracks.map((t) => t.lang).join() === 'pt',
+        all(editor, 'video'));
+    check('a link preview keeps its link and texts without the foreign image', all(editor, 'bookmark').length === 1
+        && all(editor, 'bookmark')[0].attrs.title === 'T' && all(editor, 'bookmark')[0].attrs.thumbnail === '', all(editor, 'bookmark'));
+    check('each file left out is counted', toasts.join() === 'Files left out: 5.', toasts);
+
+    // HTML dropped from a page never reaches handlePaste.
+    const drop = async(types, files = []) => {
+        const made = start(doc(p('here')));
+        made.editor.view.posAtCoords = () => ({pos: 1, inside: 0});
+        const event = new window.MouseEvent('drop', {bubbles: true, cancelable: true});
+        Object.defineProperty(event, 'dataTransfer', {value: clipboard(types, files)});
+        made.editor.view.dom.dispatchEvent(event);
+        await settle(made);
+        return made.editor;
+    };
+    editor = await drop({'text/html': '<p>dropped</p><img src="https://e.example/a.png" alt="A cat">'});
+    check('a drop of a page\'s content is held to the same rule, and said', editor.getText().includes('dropped')
+        && all(editor, 'image').length === 1 && all(editor, 'image')[0].attrs.src === ''
+        && toasts.join() === 'Images without their file: 1.', [editor.getJSON(), toasts]);
+    editor = await drop({'text/html': '<img src="https://e.example/a.png">'}, [new window.File(['x'], 'a.png', {type: 'image/png'})]);
+    check('a picture dragged with its file is uploaded, with no note', all(editor, 'image').length === 1
+        && all(editor, 'image')[0].attrs.src === `${own}new.png` && toasts.length === 0, [editor.getJSON(), toasts]);
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

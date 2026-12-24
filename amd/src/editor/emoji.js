@@ -39,8 +39,20 @@ export const EMOJI_GROUPS = [
     ['➡️', '⬅️', '⬆️', '⬇️', '↩️', '🔁', '⭐', '🌟', '✨', '🔥', '❤️', '💬'],
 ];
 
-/** @type {number} The grid's columns: a group wraps at this many, and ArrowUp and ArrowDown move by a row of them. */
+/** @type {number} The grid's columns where the editor has room for them (styles.css). */
 export const COLUMNS = 10;
+
+/**
+ * The columns a group is drawn in: a group wraps at this many, fewer in a narrow editor, and ArrowUp and ArrowDown move by
+ * a row of them. A drawn grid resolves to the list of its tracks' widths.
+ *
+ * @param {HTMLElement} row The group's element.
+ * @returns {number} COLUMNS when the grid is not drawn.
+ */
+const columnsOf = (row) => {
+    const tracks = String(window.getComputedStyle(row).gridTemplateColumns || '').trim().split(/\s+/);
+    return tracks[0].endsWith('px') ? tracks.length : COLUMNS;
+};
 
 /** @type {number} A counter for the picker's ids, unique in the page. */
 let serial = 0;
@@ -52,18 +64,19 @@ let closeOpen = null;
  * The position an arrow key leads to.
  *
  * Left and Right walk the flow of all the buttons, Home and End go to its ends. Up and Down move one row of
- * COLUMNS inside a group, and across a group's edge land in the same column of the next group's first row, or of
+ * `columns` inside a group, and across a group's edge land in the same column of the next group's first row, or of
  * the previous group's last row (a column past the row's end lands on its last button).
  *
  * @param {string} name The key.
  * @param {number} group The current group.
  * @param {number} index The current button in its group.
+ * @param {number} columns How many buttons a row holds.
  * @returns {number[]|null} [group, index], or null when the key does not move (or is not an arrow).
  */
-export const emojiTarget = (name, group, index) => {
+export const emojiTarget = (name, group, index, columns = COLUMNS) => {
     const lengths = EMOJI_GROUPS.map((list) => list.length);
     const last = lengths.length - 1;
-    const column = index % COLUMNS;
+    const column = index % columns;
     switch (name) {
         case 'ArrowRight':
             if (index + 1 < lengths[group]) {
@@ -76,18 +89,18 @@ export const emojiTarget = (name, group, index) => {
             }
             return group > 0 ? [group - 1, lengths[group - 1] - 1] : null;
         case 'ArrowDown':
-            if (index + COLUMNS < lengths[group]) {
-                return [group, index + COLUMNS];
+            if (index + columns < lengths[group]) {
+                return [group, index + columns];
             }
             return group < last ? [group + 1, Math.min(column, lengths[group + 1] - 1)] : null;
         case 'ArrowUp':
-            if (index - COLUMNS >= 0) {
-                return [group, index - COLUMNS];
+            if (index - columns >= 0) {
+                return [group, index - columns];
             }
             if (group === 0) {
                 return null;
             }
-            return [group - 1, Math.min(Math.floor((lengths[group - 1] - 1) / COLUMNS) * COLUMNS + column, lengths[group - 1] - 1)];
+            return [group - 1, Math.min(Math.floor((lengths[group - 1] - 1) / columns) * columns + column, lengths[group - 1] - 1)];
         case 'Home':
             return [0, 0];
         case 'End':
@@ -194,7 +207,7 @@ export const openEmojiPicker = (host, reference, editor, strings, options = {}) 
         if (group < 0) {
             return;
         }
-        const target = emojiTarget(e.key, group, rows[group].buttons.indexOf(e.target));
+        const target = emojiTarget(e.key, group, rows[group].buttons.indexOf(e.target), columnsOf(rows[group].row));
         if (target) {
             e.preventDefault();
             rows[target[0]].buttons[target[1]].focus();

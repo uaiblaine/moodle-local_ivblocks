@@ -85,7 +85,11 @@ class fbform extends \mod_flexbook\form\base_form {
      * the draft URLs, so an image survives only if its file really reached this item's area, and the
      * area is pruned only after the document that names its files is stored.
      *
-     * @return \stdClass The saved row, as data_post_processing() returns it.
+     * Files the document named and the save did not keep are counted, so the author learns of them whatever route brought
+     * them in: the editor takes out what it recognises as foreign (amd/src/editor/paste.js), and this is what is left.
+     *
+     * @return \stdClass The saved row, as data_post_processing() returns it, with `filesnotkept`, how many files the document
+     *     named and the save did not keep, when there are any (amd/src/fbmain.js says it).
      */
     public function process_dynamic_submission() {
         global $CFG, $DB;
@@ -119,8 +123,9 @@ class fbform extends \mod_flexbook\form\base_form {
             $this->editor_options(),
             $submitted
         );
+        $posted = document::decode($rewritten) ?? ['type' => 'doc', 'content' => []];
         $document = document::normalise(
-            document::decode($rewritten) ?? ['type' => 'doc', 'content' => []],
+            $posted,
             (int) $fromform->contextid,
             (int) $fromform->id
         );
@@ -133,7 +138,13 @@ class fbform extends \mod_flexbook\form\base_form {
         document::prune_files($document, (int) $fromform->contextid, (int) $fromform->id);
         $transaction->allow_commit();
 
-        return $this->data_post_processing($fromform);
+        $saved = $this->data_post_processing($fromform);
+        $files = fn(array $tree): int => count(array_filter(document::image_sources($tree), fn(string $src): bool => $src !== ''));
+        $notkept = $files($posted) - $files($document);
+        if ($notkept > 0) {
+            $saved->filesnotkept = $notkept;
+        }
+        return $saved;
     }
 
     /**

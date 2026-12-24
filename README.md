@@ -29,7 +29,8 @@ Blocks
   interaction. Alternative text, caption, and "wide" to take the page's width.
 - **Quote**, **divider**, **table** (up to 50 rows by 12 columns, an optional heading row, merged cells;
   a cell holds lists and images as well as text) and **callout**.
-- **Embed**: YouTube and Vimeo videos only, framed from the video's link.
+- **Embed**: YouTube and Vimeo videos, Google Slides and Google Docs files published to the web, H5P.com content and
+  GeoGebra materials, framed from their link; no other site.
 - **Link preview** ("Link preview" in the "/" menu, or type `/bookmark` and a web address): a link to a web page shown
   as a card with the page's title, description, site name and image. "Fetch preview" reads them from the page through
   the plugin's web service, and every field stays editable by hand. The image is copied into the interaction, so
@@ -63,8 +64,9 @@ The editor
   filter it ("/tab", "/h2"), and Enter inserts. "Import Markdown" is in it too.
 - **The block handles**: beside the block under the pointer, "+" adds a line below it with the "/" menu
   open, and the grip drags the block to another place, with the mouse or a finger. Clicked, the grip opens
-  the block's menu: turn into another kind, duplicate, move up, move down, delete. From the keyboard,
-  Alt+Up and Alt+Down move the current block.
+  the block's menu: turn into another kind, duplicate, move up, move down, delete, and an entrance animation for a
+  block that is not inside another. From the keyboard, Ctrl+/ (Cmd+/ on a Mac) opens the same menu for the block
+  holding the caret, or for the container around it, and Alt+Up and Alt+Down move the current block.
 - **The selection toolbar**: selected text gets a toolbar with its formatting, the link, alignment and
   "turn into"; what does not fit goes under "More". Alt+F10 moves to it from the text, Escape back.
 - **Tables** get a toolbar of their own for rows, columns, the heading row and merging; an accordion its
@@ -82,6 +84,11 @@ The editor
   and numbered lists with their nesting and numbering, quote styles, and tables with their heading row.
   Comments are dropped, footnotes follow the pasted text, and the images the clipboard carries are
   uploaded like a dropped image.
+- **Paste from a web page** keeps the text. An interaction shows only its own files, so an image keeps its place and its
+  alternative text and asks for a file, and the editor says how many. What you copy from another interaction open in
+  the editor comes with its files.
+- **Save waits** for a file still uploading or a link preview still being fetched, and says so beside the button;
+  closing the form meanwhile leaves the interaction unsaved. A save that could not keep a file says that too.
 - **The limits** hold everywhere: whatever is typed, pasted, dropped or imported stays within the caps
   above (and a list over 200 items continues in another, a table over 50 rows is split with its heading
   row, columns over 12 are left out), and the editor says what it left out or why it refused a change.
@@ -152,22 +159,30 @@ The plugin has no database tables, capabilities or settings of its own; it relie
   of each user's previews within the last minute, keyed by the user id. Entries expire after two minutes; nothing else
   is kept per user.
 
-The plugin itself stores no personal data. Embedded YouTube and Vimeo videos load from those services,
-which then receive the learner's IP address and browser details.
+The plugin itself stores no personal data. An embed loads in the learner's browser from the service that hosts it, which
+then receives the learner's IP address and browser details; the author's browser loads it in the editor too:
+
+- YouTube (`www.youtube-nocookie.com`) and Vimeo (`player.vimeo.com`);
+- Google Slides and Google Docs (`docs.google.com`);
+- H5P (the author's own site under `h5p.com`);
+- GeoGebra (`www.geogebra.org`).
 
 The link preview makes requests from the Moodle server to the page a teacher names, and to that page's image: the
 other site sees the server's address, never the teacher's or a learner's. The requests go through Moodle's own HTTP
 client, so the site's blocked hosts and allowed ports apply (Site administration > General > Security > HTTP
-security), with a 5-second timeout, at most three redirects, 1 MB of page and 2 MB of image.
+security), with a 5-second timeout, at most three redirects, 1 MB of page and 2 MB of image. The other site's TLS
+certificate is verified: on a server without a CA bundle, or behind a proxy that signs traffic with its own authority,
+every https preview fails with "The preview could not be fetched" until the server trusts that authority.
 
 
 Web services
 ------------
 
 - `local_ivblocks_link_preview` (AJAX, read): the title, description, site name and image of a web page, for the
-  editor's link preview card. It answers only a user who may edit the Flexbook activity (`mod/flexbook:edit`), never
-  a guest, at most 30 times a minute per user, and copies the image into that user's own draft area for the edit
-  form. It logs nothing of its own beyond core's web service log.
+  editor's link preview card. It answers only a user who may edit the Flexbook activity (`mod/flexbook:edit`) and
+  has an active enrolment in its course (or views it without one, as a manager does), never a guest, at most 30
+  times a minute per user, and copies the image into that user's own draft area for the edit form. It logs nothing
+  of its own beyond core's web service log.
 
 
 Third-party libraries

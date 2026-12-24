@@ -69,11 +69,14 @@ class editor_strings {
      *   palette name the mark stores) and its label;
      * - callouttones: the callout tones the editor offers, exactly document::CALLOUT_TONES, each with its name and label;
      * - animations: the entrance animations the grip's menu offers, exactly document::ANIMATIONS, each with its name and
-     *   label (the menu's "None" is block.animateNone).
+     *   label (the menu's "None" is block.animateNone);
+     * - frames: the permissions of each embed service's frame, embed::frame(), for the editor's preview
+     *   (amd/src/editor/nodes.js embedView()).
      *
      * @param \context $context The activity's module context, whose filters and capabilities the `math` section reads.
      * @return array Section => key => text; highlights is a list of ['name', 'color', 'label'], textColours and
-     *     callouttones and animations lists of ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false.
+     *     callouttones and animations lists of ['name', 'label']; math.filter is a bool and math.filterSettings a URL or false;
+     *     frames is service => ['sandbox', 'allow', 'fullscreen'].
      */
     public static function tool_config(\context $context): array {
         $highlights = [];
@@ -91,6 +94,10 @@ class editor_strings {
         $animations = [];
         foreach (document::ANIMATIONS as $name) {
             $animations[] = ['name' => $name, 'label' => self::animation_name($name)];
+        }
+        $frames = [];
+        foreach (embed::SERVICES as $service) {
+            $frames[$service] = embed::frame($service);
         }
         return [
             'label' => self::str('content'),
@@ -244,6 +251,7 @@ class editor_strings {
                 'button' => self::str('ed_toolbutton'),
                 'buttonText' => self::str('ed_buttontext'),
                 'buttonUrl' => self::str('ed_buttonurl'),
+                'buttonEmpty' => self::str('ed_buttontextempty'),
                 'buttonInvalid' => self::str('ed_linkinvalid'),
                 'buttonAlign' => self::str('ed_buttonalign'),
                 'buttonAlignLeft' => self::str('ed_buttonalignleft'),
@@ -319,6 +327,8 @@ class editor_strings {
             'paste' => [
                 'imagesSkipped' => get_string('ed_pasteimagesskipped', 'local_ivblocks', self::COUNT),
                 'imagesPending' => get_string('ed_pasteimagespending', 'local_ivblocks', self::COUNT),
+                'imagesForeign' => get_string('ed_pasteimagesforeign', 'local_ivblocks', self::COUNT),
+                'filesForeign' => get_string('ed_pastefilesforeign', 'local_ivblocks', self::COUNT),
                 'blocksDropped' => get_string('ed_pasteblocksdropped', 'local_ivblocks', self::COUNT),
                 'columnsDropped' => get_string(
                     'ed_pastecolumnsdropped',
@@ -338,6 +348,7 @@ class editor_strings {
             'textColours' => $textcolours,
             'callouttones' => $callouttones,
             'animations' => $animations,
+            'frames' => $frames,
         ];
     }
 
@@ -364,6 +375,7 @@ class editor_strings {
             'tracks' => self::str('ed_videotracks'),
             'trackAdd' => self::str('ed_videotrackadd'),
             'trackLang' => self::str('ed_videotracklang'),
+            'trackLangInvalid' => self::str('ed_videotracklanginvalid'),
             'trackLabel' => self::str('ed_videotracklabel'),
             'trackRemove' => self::str('ed_videotrackremove'),
             'type' => self::str('ed_filetype'),

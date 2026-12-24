@@ -208,7 +208,8 @@ was away; the owner confirmed them as written on 2026-10-27 (question 12).
   - What it loads: a small module, `local_ivblocks/animate`, imported only when the content holds a
     `.local-ivblocks-anim`. It is never the editor bundle.
   - How it arms: it adds `local-ivblocks-anim-armed` to the content root and observes each block with an
-    `IntersectionObserver` (threshold 0.15). When a block crosses into view it gets `local-ivblocks-anim-in`, and
+    `IntersectionObserver` (threshold 0.15; since 2026-12-24 of the block or of the box it shows in,
+    whichever is smaller, so a block several screens tall plays too). When a block crosses into view it gets `local-ivblocks-anim-in`, and
     the observer stops watching it. Scrolling back never replays the animation.
   - Why this order: the CSS hides an animated block only under `.local-ivblocks-anim-armed`, so without JavaScript
     (the Moodle App, a failed module, a crawler) every block is simply there.

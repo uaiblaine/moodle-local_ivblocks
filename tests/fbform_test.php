@@ -427,6 +427,57 @@ final class fbform_test extends \advanced_testcase {
     }
 
     /**
+     * A save says how many files it did not keep, whatever node named them and however the document reached the form; one
+     * that kept every file says nothing, and a place still waiting for its image is not a file.
+     */
+    public function test_files_not_kept_are_counted(): void {
+        global $USER;
+        $this->resetAfterTest();
+        [$flexbook, , $context] = $this->activity();
+        $draftitemid = file_get_unused_draft_itemid();
+        $own = $this->draft_file($draftitemid, 'own.png');
+        // Another user's draft area: core copies what the text names of the author's own other areas, and of nobody else's.
+        $mine = \context_user::instance($USER->id)->id;
+        $other = str_replace("/{$mine}/user/", '/' . ($mine + 1000) . '/user/', $own);
+        $this->assertNotSame($own, $other);
+        $image = fn(string $src): array => ['type' => 'image', 'attrs' => ['src' => $src]];
+        $save = function (array $content) use ($flexbook, $context, $draftitemid): \stdClass {
+            $form = new fbform(null, null, 'post', '', [], true, fbform::mock_ajax_submit($this->posted($flexbook, $context, [
+                'content' => json_encode(['type' => 'doc', 'content' => $content], JSON_UNESCAPED_SLASHES),
+                'blocksdraftitemid' => $draftitemid,
+            ])));
+            return $form->process_dynamic_submission();
+        };
+
+        // An image pasted from another form of the same author is copied into this one's area by core, and kept.
+        $elsewhere = $this->draft_file(file_get_unused_draft_itemid(), 'elsewhere.png');
+        $saved = $save([$image($own), $image(''), $image($elsewhere)]);
+        $this->assertSame(
+            ['@@PLUGINFILE@@/own.png', '@@PLUGINFILE@@/elsewhere.png'],
+            document::image_sources(document::decode($saved->content))
+        );
+        $this->assertObjectNotHasProperty('filesnotkept', $saved);
+
+        $saved = $save([
+            $image($own),
+            $image('https://site.example/a.png'),
+            ['type' => 'callout', 'content' => [
+                ['type' => 'ivTitle', 'content' => [['type' => 'text', 'text' => 'T']]],
+                ['type' => 'ivBody', 'content' => [$image($other)]],
+            ]],
+            ['type' => 'gallery', 'attrs' => ['images' => [['src' => $own], ['src' => $other]]]],
+            ['type' => 'bookmark', 'attrs' => ['url' => 'https://site.example/', 'title' => 'T', 'thumbnail' => $other]],
+        ]);
+        $this->assertSame(4, $saved->filesnotkept);
+        $this->assertCount(2, document::image_sources(document::decode($saved->content)));
+
+        // The posted tree is read before it is normalised: a malformed one is counted, never an error.
+        $saved = $save([$image($own), ['type' => 'image', 'attrs' => ['src' => ['x']]], ['type' => 'callout', 'content' => 'x'],
+            ['type' => 'callout', 'content' => ['x', 1]], 'x']);
+        $this->assertObjectNotHasProperty('filesnotkept', $saved);
+    }
+
+    /**
      * A save whose every block is dropped is refused, and the rolled-back transaction leaves no row behind.
      */
     public function test_save_with_nothing_kept_is_refused(): void {
@@ -601,7 +652,7 @@ final class fbform_test extends \advanced_testcase {
         $this->assertSame(
             ['label', 'placeholder', 'help', 'slash', 'selection', 'link', 'prompt', 'block', 'table', 'limits', 'full', 'nodes',
                 'media', 'bookmark', 'image', 'markdown', 'paste', 'emoji', 'math', 'highlights', 'textColours',
-                'callouttones', 'animations'],
+                'callouttones', 'animations', 'frames'],
             array_keys($config)
         );
         // The formula flags are the activity's: its filters, and its filter settings for a user who may change them.

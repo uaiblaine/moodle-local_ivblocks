@@ -31,7 +31,7 @@
 import {removeNode} from 'local_ivblocks/editor/nodes';
 import {tracksOf} from 'local_ivblocks/editor/schema';
 import {icon} from 'local_ivblocks/editor/icons';
-import {button, checkbox, iconButton, labelled, setDisabled, textInput} from 'local_ivblocks/editor/ui';
+import {button, checkbox, errorLine, iconButton, labelled, setDisabled, textInput} from 'local_ivblocks/editor/ui';
 
 /** @type {string[]} The cards that hold a file other than an image, each a node type and a key of the file types. */
 export const MEDIA_KINDS = ['file', 'audio', 'video'];
@@ -423,7 +423,7 @@ const videoView = (props, ctx) => cardView('video', props, ctx, ({dom, update, c
      *
      * @param {Object} track The track.
      * @param {number} index Its place.
-     * @returns {Object} {element, lang, label}.
+     * @returns {Object} {element, lang, label, error}, the error the line that says what a language code is.
      */
     const row = (track, index) => {
         const element = document.createElement('div');
@@ -443,8 +443,9 @@ const videoView = (props, ctx) => cardView('video', props, ctx, ({dom, update, c
             all.splice(index, 1);
             update({tracks: all});
         });
-        element.append(labelled(s.trackLang, lang), labelled(s.trackLabel, label), drop);
-        return {element, lang, label};
+        const error = errorLine([lang]);
+        element.append(labelled(s.trackLang, lang), labelled(s.trackLabel, label), drop, error);
+        return {element, lang, label, error};
     };
 
     return (node) => {
@@ -484,6 +485,11 @@ const videoView = (props, ctx) => cardView('video', props, ctx, ({dom, update, c
             const invalid = !LANG_PATTERN.test(track.lang);
             rows[index].lang.setAttribute('aria-invalid', invalid ? 'true' : 'false');
             rows[index].lang.classList.toggle('is-invalid', invalid);
+            // Core's modal form will not submit while a field is invalid, and only focuses it: the reason is said here.
+            const message = invalid ? s.trackLangInvalid || '' : '';
+            if (rows[index].error.textContent !== message) {
+                rows[index].error.textContent = message;
+            }
         });
         setDisabled(add, all.length >= cap);
     };

@@ -32,7 +32,7 @@ class canned_curl extends \curl {
     /** @var array URL => {body, type, code (200 when absent), url (the final address, the URL when absent)}. */
     public array $pages = [];
 
-    /** @var array Each request, in order: {url, options}. */
+    /** @var array Each request, in order: {url, options, sessionactive: whether the PHP session was still open}. */
     public array $asked = [];
 
     /**
@@ -44,7 +44,11 @@ class canned_curl extends \curl {
      * @return string The page's body.
      */
     public function get($url, $params = [], $options = []) {
-        $this->asked[] = ['url' => $url, 'options' => $options];
+        $this->asked[] = [
+            'url' => $url,
+            'options' => $options,
+            'sessionactive' => \core\session\manager::is_session_active(),
+        ];
         $this->error = '';
         $this->errno = 0;
         $page = $this->pages[$url] ?? ['body' => 'Not found', 'type' => 'text/html', 'code' => 404];

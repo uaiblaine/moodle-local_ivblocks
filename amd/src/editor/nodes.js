@@ -39,7 +39,7 @@
 import {Extension, NodeSelection, TextSelection} from 'local_ivblocks/libraries/tiptap';
 import {isVideoId, playerUrl, serviceName} from 'local_ivblocks/editor/embed';
 import {
-    button, checkbox, floatAt, iconButton, labelled, menuButton, rovingToolbar, stopKey, textInput,
+    button, checkbox, errorLine, floatAt, iconButton, labelled, menuButton, rovingToolbar, stopKey, textInput,
 } from 'local_ivblocks/editor/ui';
 
 /** @type {string} The tone of a callout that names none (the server's document::CALLOUT_DEFAULT_TONE). */
@@ -501,9 +501,6 @@ export const openButton = (editor, pos, ctx) => {
     box.className = 'local-ivblocks-ed-popover local-ivblocks-ed-floating local-ivblocks-ed-buttonpopover';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', s.button);
-    const error = document.createElement('div');
-    error.className = 'local-ivblocks-ed-error';
-    error.setAttribute('aria-live', 'polite');
     const clear = () => {
         error.textContent = '';
         box.querySelectorAll('[aria-invalid]').forEach((field) => field.removeAttribute('aria-invalid'));
@@ -514,6 +511,7 @@ export const openButton = (editor, pos, ctx) => {
         label.maxLength = max;
     }
     const url = textInput(node.attrs.url, '', clear);
+    const error = errorLine([label, url]);
     const align = document.createElement('select');
     align.className = 'form-control form-control-sm';
     [['left', s.buttonAlignLeft], ['center', s.buttonAlignCenter]].forEach(([value, name]) => {
@@ -561,7 +559,7 @@ export const openButton = (editor, pos, ctx) => {
     const apply = () => {
         const text = Array.from(label.value.trim()).slice(0, Number.isFinite(max) ? max : undefined).join('');
         if (text === '') {
-            invalid(label, '');
+            invalid(label, s.buttonEmpty || '');
             return;
         }
         const href = ctx.linkHref(url.value);
@@ -662,7 +660,8 @@ const buttonView = (node, getPos, editor, ctx) => {
  *     pickEmoji: (reference, onPick) => void, which opens the emoji grid and gives the chosen character to onPick;
  *     gallery: the gallery card's node view constructor (editor/gallery.js galleryView(), bound by editor.js), or none;
  *     media: the file, audio and video cards' views (editor/media.js mediaViews()); bookmark: the bookmark card's view
- *     (editor/bookmark.js bookmarkViews()), or none}.
+ *     (editor/bookmark.js bookmarkViews()), or none; frames: the tool config's `frames`, each embed service's frame
+ *     permissions}.
  * @returns {Object} Node type => node view constructor.
  */
 const views = (options) => {
@@ -791,7 +790,7 @@ const views = (options) => {
             };
         }),
         image: ({node, getPos, editor}) => imageView(node, getPos, editor, s, options.chooseImage),
-        embed: ({node, getPos, editor}) => embedView(node, getPos, editor, s),
+        embed: ({node, getPos, editor}) => embedView(node, getPos, editor, s, options.frames || {}),
         tableOfContents: ({node, getPos, editor}) => tocView(node, getPos, editor, s),
         ...(options.button ? {button: ({node, getPos, editor}) => buttonView(node, getPos, editor, options.button)} : {}),
         ...(options.gallery ? {gallery: options.gallery} : {}),
@@ -937,15 +936,41 @@ const imageView = (node, getPos, editor, s, chooseImage) => {
 };
 
 /**
+ * @type {Object} The permissions of a frame whose service the tool config does not name (an older form): what every
+ * service of embed::frame() has, and nothing more. Without a sandbox a page could move the author's tab away.
+ */
+const STRICT_FRAME = {sandbox: 'allow-scripts allow-same-origin', allow: '', fullscreen: false};
+
+/**
+ * Give an iframe the permissions the learner page gives its service (templates/node.mustache). They apply to the next
+ * page it loads, so this comes before its src.
+ *
+ * @param {HTMLIFrameElement} iframe The frame.
+ * @param {Object|undefined} frame The service's {sandbox, allow, fullscreen}, embed::frame() on the server.
+ */
+const permit = (iframe, frame) => {
+    const {sandbox, allow, fullscreen} = frame && typeof frame.sandbox === 'string' ? frame : STRICT_FRAME;
+    iframe.setAttribute('sandbox', sandbox);
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    if (allow) {
+        iframe.setAttribute('allow', allow);
+    } else {
+        iframe.removeAttribute('allow');
+    }
+    iframe.toggleAttribute('allowfullscreen', fullscreen === true);
+};
+
+/**
  * The node view of an embed: the service's player, framed as the learner page frames it, and its caption.
  *
  * @param {Object} node The embed node.
  * @param {Function} getPos The position getter.
  * @param {Object} editor The editor.
  * @param {Object} s The strings.
+ * @param {Object} frames The tool config's `frames`: service => the frame's permissions.
  * @returns {Object} The node view.
  */
-const embedView = (node, getPos, editor, s) => {
+const embedView = (node, getPos, editor, s, frames) => {
     const dom = document.createElement('figure');
     dom.className = 'local-ivblocks-ed-node local-ivblocks-ed-embed';
     const bar = controlBar(s.embed);
@@ -955,7 +980,6 @@ const embedView = (node, getPos, editor, s) => {
     const frame = document.createElement('div');
     frame.className = 'local-ivblocks-ed-frame';
     const iframe = document.createElement('iframe');
-    iframe.setAttribute('allowfullscreen', '');
     iframe.setAttribute('loading', 'lazy');
     frame.append(iframe);
     const caption = textInput('', '', (value) => setAttribute(editor, getPos, 'caption', value));
@@ -969,6 +993,7 @@ const embedView = (node, getPos, editor, s) => {
         // The server keeps only these ids (embed::is_video_id()); anything else is never framed.
         const src = isVideoId(name, id) ? playerUrl(name, id) : 'about:blank';
         if (iframe.getAttribute('src') !== src) {
+            permit(iframe, frames[name]);
             iframe.setAttribute('src', src);
         }
         iframe.title = `${serviceName(name)} (${id})`;

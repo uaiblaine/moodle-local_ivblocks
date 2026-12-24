@@ -1,5 +1,5 @@
-# Literal replacement: q%% interpolates nothing, so the PHP variables stay as written.
-my $from = q%        require_capability('mod/flexbook:edit', $context);
+# Literal replacement: q%% interpolates nothing, so the variables stay as written.
+my $from = q%        self::require_editor($context);
 %;
 my $to = q%%;
 my $i = index($_, $from);

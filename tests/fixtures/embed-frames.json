@@ -1,0 +1,32 @@
+{
+    "youtube": {
+        "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups",
+        "allow": "fullscreen; picture-in-picture; encrypted-media",
+        "fullscreen": true
+    },
+    "vimeo": {
+        "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups",
+        "allow": "fullscreen; picture-in-picture; encrypted-media",
+        "fullscreen": true
+    },
+    "googleslides": {
+        "sandbox": "allow-scripts allow-same-origin allow-popups",
+        "allow": "fullscreen",
+        "fullscreen": true
+    },
+    "googledocs": {
+        "sandbox": "allow-scripts allow-same-origin allow-popups",
+        "allow": "",
+        "fullscreen": false
+    },
+    "h5p": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "fullscreen": true
+    },
+    "geogebra": {
+        "sandbox": "allow-scripts allow-same-origin allow-popups",
+        "allow": "fullscreen",
+        "fullscreen": true
+    }
+}

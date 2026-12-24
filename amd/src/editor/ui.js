@@ -92,6 +92,22 @@ export const textInput = (value, placeholder, onInput) => {
 };
 
 /**
+ * The line that says what is wrong with a field, or with the fields of a popover, tied to each by aria-describedby. It
+ * keeps a class of the plugin's: core's modal form refuses to submit while anything in it matches `.error`.
+ *
+ * @param {HTMLElement[]} fields The fields it describes.
+ * @returns {HTMLElement} The line, empty.
+ */
+export const errorLine = (fields) => {
+    const error = document.createElement('div');
+    error.className = 'local-ivblocks-ed-error';
+    error.id = `local-ivblocks-ed-error-${++serial}`;
+    error.setAttribute('aria-live', 'polite');
+    fields.forEach((field) => field.setAttribute('aria-describedby', error.id));
+    return error;
+};
+
+/**
  * A control with its visible label: a text input or a checkbox inside a label element.
  *
  * @param {string} text The label.
@@ -322,15 +338,11 @@ export const popover = (host, reference, options) => new Promise((resolve) => {
     box.className = 'local-ivblocks-ed-popover local-ivblocks-ed-floating';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', options.title);
-    const error = document.createElement('div');
-    error.className = 'local-ivblocks-ed-error';
-    error.id = `local-ivblocks-ed-error-${++serial}`;
-    error.setAttribute('aria-live', 'polite');
     const input = textInput(options.value || '', '', () => {
         error.textContent = '';
         input.removeAttribute('aria-invalid');
     });
-    input.setAttribute('aria-describedby', error.id);
+    const error = errorLine([input]);
     let help = null;
     if (options.help) {
         help = document.createElement('div');

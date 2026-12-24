@@ -100,7 +100,7 @@ const strings = {
     emoji: {grid: 'Emoji', help: 'Your system has a fuller picker: Windows key + . or Control + Command + Space.'},
     nodes: {delete: 'Delete', callout: 'Callout', calloutTitle: 'Title', calloutBody: 'Message', calloutTone: 'Tone',
         calloutEmoji: 'Emoji', calloutEmojiNone: 'No emoji', button: 'Button', buttonText: 'Button text', buttonUrl: 'Link',
-        buttonInvalid: 'Bad link', buttonAlign: 'Alignment', buttonAlignLeft: 'Left', buttonAlignCenter: 'Center', ok: 'OK',
+        buttonEmpty: 'Write the text of the button', buttonInvalid: 'Bad link', buttonAlign: 'Alignment', buttonAlignLeft: 'Left', buttonAlignCenter: 'Center', ok: 'OK',
         cancel: 'Cancel', accordion: 'Accordion',
         exclusive: 'One open', addPanel: 'Add panel', panel: 'Panel', panelOpen: 'Open', panelTitle: 'Panel title',
         panelBody: 'Panel content', reveal: 'Reveal', revealLabel: 'Button label', revealDefaultLabel: 'Show answer',
@@ -703,6 +703,18 @@ check('Down from the last row of a group lands in the next group, same column',
     && JSON.stringify(emojiMod.emojiTarget('ArrowUp', 1, 5)) === '[0,15]'
     && JSON.stringify(emojiMod.emojiTarget('ArrowUp', 1, 1)) === '[0,11]'
     && emojiMod.emojiTarget('ArrowDown', 4, 11) === null && emojiMod.emojiTarget('ArrowUp', 0, 3) === null);
+check('the rows are those of the columns given', JSON.stringify(emojiMod.emojiTarget('ArrowDown', 0, 1, 6)) === '[0,7]'
+    && JSON.stringify(emojiMod.emojiTarget('ArrowUp', 1, 1, 6)) === '[0,13]');
+// A narrow box draws fewer columns: the keys follow the grid as drawn (getComputedStyle resolves the tracks to pixels).
+const computed = window.getComputedStyle;
+window.getComputedStyle = (element, ...rest) => (element.classList.contains('local-ivblocks-ed-emoji-row')
+    ? {gridTemplateColumns: Array(6).fill('36px').join(' ')} : computed.call(window, element, ...rest));
+emojiButtons()[1].focus();
+emojiButtons()[1].dispatchEvent(new window.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true}));
+check('ArrowDown moves by the columns drawn, six in a narrow editor', document.activeElement === emojiButtons()[7],
+    emojiButtons().indexOf(document.activeElement));
+window.getComputedStyle = computed;
+emojiButtons()[0].focus();
 press('ArrowRight');
 press('Enter');
 await tick();
@@ -1261,6 +1273,12 @@ check('from a list item it lands after the list, at the top level', outline(edit
     click('OK');
     check('an empty text is refused too, and the field is marked', popoverOf() !== null && fields().text.getAttribute('aria-invalid') === 'true'
         && attrsOf()[0].text === '');
+    const described = (field) => (field.getAttribute('aria-describedby') || '').split(' ')
+        .map((id) => (document.getElementById(id) || {}).textContent).join('');
+    check('an empty text says what is wrong, in the text that describes the field', described(fields().text)
+        === 'Write the text of the button', described(fields().text));
+    check('the link is described by the same message', fields().url.getAttribute('aria-describedby')
+        && fields().url.getAttribute('aria-describedby') === fields().text.getAttribute('aria-describedby'));
     type(fields().text, 'Enroll now');
     fields().align.value = 'center';
     click('OK');
@@ -1601,6 +1619,41 @@ check('from a list item it lands after the list, at the top level', outline(edit
     check('a block put into a container loses its animation at once', !nestedAnimations()
         && editor.getText().includes('Moved'), JSON.stringify(editor.getJSON()));
 
+    // From the keyboard: Ctrl+/ (Cmd+/ on a Mac) opens the menu of the block holding the caret, with no pointer near it.
+    made = fresh(doc(p('First'), p('Second'), titled('callout', 'T', [p('Inner')])));
+    ({editor} = made);
+    const blockKey = () => key(editor, '/', {ctrlKey: true});
+    const down = (element, name) => element.dispatchEvent(new window.KeyboardEvent('keydown', {key: name, bubbles: true,
+        cancelable: true}));
+    caretIn(editor, 'Second', 3);
+    let pressed = blockKey();
+    menu = actionMenuOpen();
+    check('Ctrl+/ opens the menu of the block holding the caret', menu !== null && pressed.defaultPrevented
+        && menu.contains(document.activeElement) && entryNamed(menu, 'Entrance animation') !== undefined);
+    if (menu) {
+        down(menu, 'End');
+        check('its last entry, the animation, is reached with End', document.activeElement === entryNamed(menu, 'Entrance animation'));
+        document.activeElement.click();
+        menu = actionMenuOpen();
+        down(menu, 'ArrowDown');
+        check('the arrows move to Fade', document.activeElement.textContent === 'Fade');
+        document.activeElement.click();
+        await tick(40);
+        check('and it is set on that block, the caret where it was', animations().join() === ',fade,,' && caret(editor) === 'Second@3'
+            && actionMenuOpen() === null, [animations(), caret(editor)]);
+        caretIn(editor, 'Inner', 2);
+        blockKey();
+        menu = actionMenuOpen();
+        check('inside a container the menu is the container\'s', menu && entryNamed(menu, 'Entrance animation') !== undefined);
+        down(menu, 'Escape');
+        check('Escape puts the caret back where it was', actionMenuOpen() === null && caret(editor) === 'Inner@2', caret(editor));
+        blockKey();
+        click(entryNamed(actionMenuOpen(), 'Entrance animation'));
+        click(entryNamed(actionMenuOpen(), 'Zoom'));
+        await tick(40);
+        check('and the container is what gets the animation', animations().join() === ',fade,zoom,', animations());
+    }
+
     made = fresh(doc({...p('Stored'), attrs: {animate: 'fade'}}, titled('flipcard', 'F', [p('B')], {animate: 'zoom'})));
     ({editor} = made);
     await tick(40);
@@ -1733,6 +1786,8 @@ check('from a list item it lands after the list, at the top level', outline(edit
     await tick(20);
     check('Fetch preview refuses a link that is not a web address, and asks nothing', calls.length === 0
         && box.textContent.includes('Use a web address') && inputs[0].getAttribute('aria-invalid') === 'true');
+    check('and the message describes the link field', (document.getElementById(inputs[0].getAttribute('aria-describedby')) || {})
+        .textContent === 'Use a web address');
     inputs[0].value = 'https://d.example/';
     press(named(box, 'Fetch preview'));
     await tick(20);
@@ -1770,6 +1825,83 @@ check('from a list item it lands after the list, at the top level', outline(edit
     press(named(popover(), 'Delete'));
     await tick(20);
     check('Delete removes the card', bookmarks(ed).length === 0);
+
+    // Answers that come late: only the last link asked for fills the fields, and never over what was typed meanwhile.
+    const late = {};
+    answer = (url) => new Promise((resolve) => {
+        late[url] = resolve;
+    });
+    const typeIn = (field, value) => {
+        field.value = value;
+        field.dispatchEvent(new window.Event('input', {bubbles: true}));
+    };
+    const enter = (field) => field.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    const openEmpty = async() => {
+        ed = await typeSlash('/bookmark');
+        key(ed, 'Enter');
+        await tick(20);
+        box = popover();
+        return box.querySelectorAll('input');
+    };
+    const pageOf = (name) => ({ok: true, title: name, description: `About ${name}`, publisher: name, thumbnail: `${thumb}?${name}`});
+    inputs = await openEmpty();
+    typeIn(inputs[0], 'https://a.example/');
+    enter(inputs[0]);
+    await tick();
+    typeIn(inputs[0], 'https://b.example/');
+    enter(inputs[0]);
+    await tick();
+    check('Enter on a corrected link asks for it while the first one is still out', calls.join()
+        === 'https://a.example/,https://b.example/', calls);
+    late['https://a.example/'](pageOf('A'));
+    await tick();
+    check('the answer of the link it replaced is dropped, and the popover still waits', inputs[1].value === ''
+        && box.getAttribute('aria-busy') === 'true' && named(box, 'Fetch preview').getAttribute('aria-disabled') === 'true');
+    late['https://b.example/'](pageOf('B'));
+    await tick();
+    check('the last link\'s answer fills the fields', inputs[1].value === 'B' && !box.hasAttribute('aria-busy')
+        && named(box, 'Fetch preview').getAttribute('aria-disabled') === 'false', inputs[1].value);
+
+    inputs = await openEmpty();
+    typeIn(inputs[0], 'https://a.example/');
+    enter(inputs[0]);
+    await tick();
+    typeIn(inputs[0], 'https://b.example/');
+    enter(inputs[0]);
+    await tick();
+    late['https://b.example/'](pageOf('B'));
+    await tick();
+    late['https://a.example/']({ok: false, error: 'blocked'});
+    await tick();
+    check('a late refusal is dropped as a late answer is', inputs[1].value === 'B' && !box.textContent.includes('Cannot be reached'));
+
+    inputs = await openEmpty();
+    typeIn(inputs[0], 'https://a.example/');
+    enter(inputs[0]);
+    await tick();
+    typeIn(inputs[0], 'https://changed.example/');
+    late['https://a.example/'](pageOf('A'));
+    await tick();
+    check('an answer for a link changed since fills nothing, and the popover no longer waits', inputs[1].value === ''
+        && !box.hasAttribute('aria-busy') && box.querySelector('img').getAttribute('src') === null, inputs[1].value);
+
+    typeIn(inputs[0], 'https://a.example/');
+    typeIn(inputs[3], 'Typed before');
+    enter(inputs[0]);
+    await tick();
+    typeIn(inputs[1], 'Typed while waiting');
+    late['https://a.example/'](pageOf('A'));
+    await tick();
+    check('a field typed in while waiting is kept; one typed before the fetch is filled, as "Fetch preview" does',
+        inputs[1].value === 'Typed while waiting' && inputs[2].value === 'About A' && inputs[3].value === 'A',
+        [...inputs].map((i) => i.value));
+    enter(inputs[0]);
+    await tick();
+    press(named(box, 'Remove image'));
+    late['https://a.example/'](pageOf('A'));
+    await tick();
+    check('an image removed while waiting stays removed', box.querySelector('img').getAttribute('src') === null
+        && inputs[1].value === 'A');
 
     ed = await typeSlash('/bookmark');
     key(ed, 'Enter');

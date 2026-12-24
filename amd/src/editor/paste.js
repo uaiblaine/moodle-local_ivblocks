@@ -24,6 +24,10 @@
  *   decision D1), is lexed once the lazy bundle has loaded and inserted as editor/markdown.js maps it.
  * - **Anything else** keeps ProseMirror's own paste, unless it goes past a cap.
  *
+ * A save keeps only files of the author's draft areas, so whatever a paste or a drop brings with a file from elsewhere (an
+ * image of a web page or of a learner's page) has it taken out here, and the author is told (withoutForeign()). It runs on
+ * the parsed slice, which a drop of HTML goes through too.
+ *
  * Every paste and import is fitted to the server's caps (editor/fit.js): what goes past them is left out, and the
  * author is told what in one note. The images of an Office paste and the Markdown lexer arrive later than the
  * paste: the paste lands where the caret was, mapped through what happened meanwhile, and the form's submit waits
@@ -33,17 +37,18 @@
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {Extension, Plugin, PluginKey} from 'local_ivblocks/libraries/tiptap';
+import {Extension, Fragment, Plugin, PluginKey, Slice} from 'local_ivblocks/libraries/tiptap';
 import {PENDING, cleanForEditor, officeSource} from 'local_ivblocks/editor/officepaste';
 import {blocksFirst, fitContent, fittedInsert, newNotices, sliceOf} from 'local_ivblocks/editor/fit';
 import {isMarkdown, isPlainHtml, loadLexer, markdownNodes, mayBeMarkdown} from 'local_ivblocks/editor/markdown';
 import {placeOf} from 'local_ivblocks/editor/commands';
 import {countOf} from 'local_ivblocks/editor/limits';
 import {leaveTitle} from 'local_ivblocks/editor/nodes';
+import {imagesOf, tracksOf} from 'local_ivblocks/editor/schema';
 
 /** @type {string[]} The counters a note reads, in its order; each is a key of the tool config's `paste` section. */
-export const NOTICES = ['imagesSkipped', 'imagesPending', 'blocksDropped', 'columnsDropped', 'tablesSplit', 'listsSplit',
-    'listsFlattened'];
+export const NOTICES = ['imagesSkipped', 'imagesPending', 'imagesForeign', 'filesForeign', 'blocksDropped',
+    'columnsDropped', 'tablesSplit', 'listsSplit', 'listsFlattened'];
 
 /**
  * The note for what a paste or an import left out or changed, or '' when there is nothing to say.
@@ -112,6 +117,70 @@ export const withSources = (nodes, sources) => nodes.flatMap((node) => {
 });
 
 /**
+ * A slice without the files a save would not keep. An image keeps its place, its texts and its two ways to choose a
+ * file, as an image of the Markdown import does; a gallery, a video and a link preview lose the files that are elsewhere;
+ * a card or a gallery left with none becomes a paragraph, with the card's title if it had one. Every node is replaced by
+ * one node, so the slice's open ends still hold and no list item or cell is left empty.
+ *
+ * @param {Object} slice What ProseMirror parsed.
+ * @param {Function} ownFile (src) => whether a save can keep it.
+ * @returns {Object} {slice, counts: {imagesForeign: images left without a file, filesForeign: files left out}}.
+ */
+export const withoutForeign = (slice, ownFile) => {
+    const counts = {imagesForeign: 0, filesForeign: 0};
+    // An empty source is a place still waiting for its file, and PENDING an image of an Office paste about to be uploaded.
+    const foreign = (src) => typeof src === 'string' && src !== '' && !src.startsWith(PENDING) && !ownFile(src);
+    const kept = (list) => {
+        const own = list.filter((item) => !foreign(item.src));
+        counts.filesForeign += list.length - own.length;
+        return own;
+    };
+    const single = (src) => (kept([{src}]).length ? src : '');
+    const line = (node) => {
+        const {schema} = node.type;
+        return schema.nodes.paragraph.create(null, node.attrs.title ? schema.text(node.attrs.title) : null);
+    };
+    const changed = (node, attrs) => node.type.create({...node.attrs, ...attrs}, node.content, node.marks);
+    const clean = (node) => {
+        const {attrs} = node;
+        switch (node.type.name) {
+            case 'image':
+                if (!foreign(attrs.src)) {
+                    return node;
+                }
+                counts.imagesForeign++;
+                return changed(node, {src: ''});
+            case 'gallery': {
+                const all = imagesOf(attrs.images);
+                const images = kept(all);
+                if (images.length === all.length) {
+                    return node;
+                }
+                return images.length ? changed(node, {images}) : line(node);
+            }
+            case 'file':
+            case 'audio':
+                return single(attrs.src) === attrs.src ? node : line(node);
+            case 'video':
+                return single(attrs.src) === attrs.src
+                    ? changed(node, {poster: single(attrs.poster), tracks: kept(tracksOf(attrs.tracks))}) : line(node);
+            case 'bookmark':
+                return changed(node, {thumbnail: single(attrs.thumbnail)});
+            default:
+                return node.content.size ? node.copy(cleanAll(node.content)) : node;
+        }
+    };
+    const cleanAll = (fragment) => {
+        const nodes = [];
+        fragment.forEach((node) => nodes.push(clean(node)));
+        return Fragment.fromArray(nodes);
+    };
+    const content = cleanAll(slice.content);
+    return {slice: counts.imagesForeign + counts.filesForeign > 0 ? new Slice(content, slice.openStart, slice.openEnd) : slice,
+        counts};
+};
+
+/**
  * Upload the images an Office paste carried, one after the other.
  *
  * @param {string[]} sources Data URIs or blob URLs.
@@ -145,14 +214,26 @@ const uploadAll = async(sources, upload, counts) => {
  *
  * @param {Object} options {strings: the tool config's `paste` section; upload: (File) => Promise of a draft URL or
  *     null; track: (Promise) => the same promise, counted until it settles so the submit waits; inform: (text) =>
- *     void, which shows a note; refuse: (cap) => void, as editor.js's, when nothing at all fits; caps: limits.js
- *     capsOf()}.
+ *     void, which shows a note; ownFile: (src) => whether a save can keep the file a URL names, absent to leave every
+ *     file to the save; refuse: (cap) => void, as editor.js's, when nothing at all fits; caps: limits.js capsOf()}.
  * @returns {Object} {extension, insertMarkdown: (text) => Promise<void>, which converts and inserts at the caret}.
  */
 export const pasteHandler = (options) => {
     let editor = null;
     const caps = options.caps;
     const strings = options.strings || {};
+
+    /**
+     * Say what a paste, a drop or an import left out, when it left something out.
+     *
+     * @param {Object} counts Counter name => number.
+     */
+    const tell = (counts) => {
+        const note = noteOf(counts, strings);
+        if (note && options.inform) {
+            options.inform(note);
+        }
+    };
 
     /**
      * Content fitted to the caps at a selection (fit.js fitContent()); a table of contents or a formula it leaves out,
@@ -209,10 +290,7 @@ export const pasteHandler = (options) => {
                 options.refuse(result.cap);
             }
         }
-        const note = noteOf(counts, strings);
-        if (note && options.inform) {
-            options.inform(note);
-        }
+        tell(counts);
     };
 
     /**
@@ -231,20 +309,22 @@ export const pasteHandler = (options) => {
      *
      * @param {Object} slice What ProseMirror parsed.
      * @param {Object|null} selection Where, or null for the caret (and ProseMirror's own paste when it fits).
+     * @param {Object} foreign What withoutForeign() counted in it.
      * @returns {boolean} Whether it was handled here.
      */
-    const pasteOther = (slice, selection) => {
+    const pasteOther = (slice, selection, foreign) => {
         const state = editor.state;
         const fitted = fit(slice.content.toJSON(), selection);
         if (!fitted.changed) {
             const whole = fittedInsert(state, selection, slice);
             if (selection === null && whole.dropped === 0 && !blocksFirst(state.selection, slice)) {
+                tell(foreign);
                 return false;
             }
-            place({slice}, {...newNotices()}, selection, true);
+            place({slice}, {...newNotices(), ...foreign}, selection, true);
             return true;
         }
-        place({slice: sliceOf(state.schema, fitted.nodes)}, {...fitted.notices}, selection, true);
+        place({slice: sliceOf(state.schema, fitted.nodes)}, {...fitted.notices, ...foreign}, selection, true);
         return true;
     };
 
@@ -279,9 +359,10 @@ export const pasteHandler = (options) => {
      *
      * @param {string} text The clipboard's text/plain.
      * @param {Object} slice What ProseMirror parsed.
+     * @param {Object} foreign What withoutForeign() counted in it.
      * @returns {boolean}
      */
-    const pasteMarkdown = (text, slice) => {
+    const pasteMarkdown = (text, slice, foreign) => {
         const later = follow(editor);
         options.track(loadLexer().then((lexer) => {
             const selection = later();
@@ -292,19 +373,26 @@ export const pasteHandler = (options) => {
             if (isMarkdown(tokens)) {
                 placeMarkdown(tokens, selection);
             } else {
-                pasteOther(slice, selection);
+                pasteOther(slice, selection, foreign);
             }
             return null;
         }).catch(() => {
             const selection = later();
             if (selection) {
-                pasteOther(slice, selection);
+                pasteOther(slice, selection, foreign);
             }
         }));
         return true;
     };
 
     let pasting = null;
+    // What withoutForeign() took out of the content on its way in, for the paste or the drop that brought it to say.
+    let foreign = {};
+    const takeForeign = () => {
+        const counts = foreign;
+        foreign = {};
+        return counts;
+    };
     const extension = Extension.create({
         name: 'ivPaste',
         onCreate() {
@@ -318,11 +406,13 @@ export const pasteHandler = (options) => {
                     handleDOMEvents: {
                         // The RTF is read here, since transformPastedHTML gets the HTML alone.
                         paste: (view, event) => {
+                            foreign = {};
                             pasting = {rtf: event.clipboardData ? event.clipboardData.getData('text/rtf') : '', office: null};
                             return false;
                         },
                         drop: () => {
                             pasting = null;
+                            foreign = {};
                             return false;
                         },
                     },
@@ -337,8 +427,25 @@ export const pasteHandler = (options) => {
                         }
                         return cleaned.html;
                     },
+                    transformPasted: (slice) => {
+                        if (!options.ownFile) {
+                            return slice;
+                        }
+                        const cleaned = withoutForeign(slice, options.ownFile);
+                        foreign = cleaned.counts;
+                        return cleaned.slice;
+                    },
+                    handleDrop: (view, event) => {
+                        const counts = takeForeign();
+                        // A picture dragged with its file is uploaded from the file (editor.js FileHandler), not from the HTML.
+                        if (!event.dataTransfer || !event.dataTransfer.files || !event.dataTransfer.files.length) {
+                            tell(counts);
+                        }
+                        return false;
+                    },
                     handlePaste: (view, event, slice) => {
                         const current = pasting;
+                        const counts = takeForeign();
                         pasting = null;
                         if (placeOf(view.state.selection.$from).inTitle) {
                             return false;
@@ -349,9 +456,9 @@ export const pasteHandler = (options) => {
                         const data = event.clipboardData;
                         const text = data ? data.getData('text/plain') : '';
                         if (text.trim() !== '' && mayBeMarkdown(text) && isPlainHtml(data.getData('text/html'))) {
-                            return pasteMarkdown(text, slice);
+                            return pasteMarkdown(text, slice, counts);
                         }
-                        return pasteOther(slice, null);
+                        return pasteOther(slice, null, counts);
                     },
                 },
             })];

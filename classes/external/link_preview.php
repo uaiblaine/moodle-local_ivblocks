@@ -25,12 +25,12 @@ use local_ivblocks\local\link_preview as previewer;
 /**
  * local_ivblocks_link_preview: the preview of a web page for the bookmark card of the editor (PLAN-v5, D7).
  *
- * The service makes outbound requests on a teacher's behalf, so it answers only an editor of the flexbook named by
- * `cmid` (mod/flexbook:edit in that module's context, never a guest), at most RATE_LIMIT times a minute per user (owner
- * answer 7), and writes the thumbnail only into the caller's own user context (the draft area of $USER). The isolation is
- * that destination, which no parameter chooses; refusing a draft item id another user's draft area already holds is a
- * guard against reusing that id, not what keeps the file out of another user's area. The fetch itself, through \curl and its
- * security helper, is \local_ivblocks\local\link_preview's.
+ * The service makes outbound requests on a teacher's behalf, so it answers only an editor of the flexbook named by `cmid`
+ * (mod/flexbook:edit in that module's context, held by somebody who enters the course as staff, never a guest), at most
+ * RATE_LIMIT times a minute per user (owner answer 7), and writes the thumbnail only into the caller's own user context
+ * (the draft area of $USER). The isolation is that destination, which no parameter chooses; refusing a draft item id
+ * another user's draft area already holds is a guard against reusing that id, not what keeps the file out of another user's
+ * area. The fetch itself, through \curl and its security helper, is \local_ivblocks\local\link_preview's.
  *
  * A refusal the author can act on (the limit, a link that is not a web address, a blocked host, a failed fetch) is an
  * answer with `ok` false and its reason, never an exception: the editor keeps the fields editable by hand. It is a read:
@@ -68,8 +68,8 @@ class link_preview extends external_api {
      * @param string $url The page.
      * @param int $draftitemid The form's draft item.
      * @return array See execute_returns().
-     * @throws \moodle_exception When the caller is a guest, may not edit the flexbook, or names a draft item id that already
-     *     exists in another user's draft area.
+     * @throws \moodle_exception When the caller is a guest, may not edit the flexbook, has no active enrolment in its course
+     *     (nor views it without one), or names a draft item id that already exists in another user's draft area.
      */
     public static function execute(int $cmid, string $url, int $draftitemid): array {
         global $USER;
@@ -84,7 +84,7 @@ class link_preview extends external_api {
         if (isguestuser()) {
             throw new \moodle_exception('noguest');
         }
-        require_capability('mod/flexbook:edit', $context);
+        self::require_editor($context);
         $usercontextid = (int) \context_user::instance((int) $USER->id)->id;
         if ($params['draftitemid'] <= 0 || self::draft_item_is_foreign($params['draftitemid'], $usercontextid)) {
             throw new \invalid_parameter_exception('The draft item is not one of the user\'s own.');
@@ -94,6 +94,8 @@ class link_preview extends external_api {
         if (!self::count_request((int) $USER->id)) {
             return ['ok' => false, 'error' => 'ratelimit'] + $empty;
         }
+        // Nothing below writes to the session, and a slow site would hold the user's other requests for its lock.
+        \core\session\manager::write_close();
         $preview = static::previewer()->preview($params['url'], $params['draftitemid']);
         if (!$preview['ok']) {
             return ['ok' => false, 'error' => $preview['error']] + $empty;
@@ -145,6 +147,39 @@ class link_preview extends external_api {
      */
     protected static function previewer(): previewer {
         return new previewer();
+    }
+
+    /**
+     * Require an editor of the flexbook who enters its course as staff, as mod_flexbook's own editing doors do.
+     *
+     * A role outlives a suspended or ended enrolment, and validate_context() lets its holder in as a temporary guest where a
+     * guest method needs no password, so the capability alone would answer for them. The rule is mod_flexbook's where it
+     * has one; the mod_flexbook of Moodle 4.5 to 5.2 does not, and there the same rule is applied here. (Its other half,
+     * a hidden course, is refused by validate_context() already.)
+     *
+     * @param \context_module $context The flexbook's context, which validate_context() accepted.
+     * @throws \required_capability_exception Without the capability.
+     * @throws \require_login_exception Without an active way into the course.
+     */
+    private static function require_editor(\context_module $context): void {
+        if (static::flexbook_has_staff_rule()) {
+            \mod_flexbook\local\coursestaff::require_staff($context, 'mod/flexbook:edit');
+            return;
+        }
+        require_capability('mod/flexbook:edit', $context);
+        $coursecontext = $context->get_course_context();
+        if (!is_viewing($coursecontext) && !is_enrolled($coursecontext, null, '', true)) {
+            throw new \require_login_exception('Course is not available to this user');
+        }
+    }
+
+    /**
+     * Whether the installed mod_flexbook has a staff rule of its own to ask. A test subclass answers for one that has not.
+     *
+     * @return bool
+     */
+    protected static function flexbook_has_staff_rule(): bool {
+        return class_exists(\mod_flexbook\local\coursestaff::class);
     }
 
     /**

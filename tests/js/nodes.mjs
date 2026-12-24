@@ -902,7 +902,8 @@ check('an editor refuses a table of contents inside a body at the schema', (() =
     const media = load('local_ivblocks/editor/media');
     const mediaStrings = {...strings, media: {file: 'File', audio: 'Audio', video: 'Video', title: 'Title',
         caption: 'Description', videoCaption: 'Caption', loop: 'Loop', poster: 'Cover image', posterRemove: 'Remove cover image',
-        tracks: 'Subtitles', trackAdd: 'Add subtitles (.vtt)', trackLang: 'Language', trackLabel: 'Label',
+        tracks: 'Subtitles', trackAdd: 'Add subtitles (.vtt)', trackLang: 'Language',
+        trackLangInvalid: 'Use a code such as en or pt-BR', trackLabel: 'Label',
         trackRemove: 'Remove subtitles', type: 'This type of file cannot be added here.', tooLarge: 'The file is larger than 5 KB.',
         videoTooLarge: 'The file is larger than 2 KB.'}};
     const TYPES = {file: ['.pdf', '.docx', '.txt'], audio: ['.mp3', '.ogg'], video: ['.mp4', '.webm'], track: ['.vtt']};
@@ -1060,12 +1061,18 @@ check('an editor refuses a table of contents inside a body at the schema', (() =
     fields[0].dispatchEvent(new window.Event('input'));
     check('a language the server would refuse is marked invalid', video().tracks[0].lang === 'pt_br'
         && row()[0].querySelectorAll('input')[0].getAttribute('aria-invalid') === 'true');
+    const why = () => (document.getElementById(row()[0].querySelectorAll('input')[0].getAttribute('aria-describedby')) || {})
+        .textContent;
+    check('and the text that describes the field says which codes it takes', why() === 'Use a code such as en or pt-BR', why());
+    check('nothing in the card carries the plain "error" class, which would hold core\'s submit for good',
+        cardDom.querySelector('.error') === null);
     fields[0].value = 'en';
     fields[0].dispatchEvent(new window.Event('input'));
     fields[1].value = 'English';
     fields[1].dispatchEvent(new window.Event('input'));
     check('the language and label fields write the track', video().tracks[0].lang === 'en' && video().tracks[0].label === 'English'
         && row()[0].querySelectorAll('input')[0].getAttribute('aria-invalid') === 'false' && fields[1].maxLength === 50);
+    check('a valid language clears the message', why() === '', why());
     check('the player carries the track', cardDom.querySelectorAll('video track').length === 1);
     restore = answerChooser([file('notes.txt')]);
     click(named('Add subtitles (.vtt)'));
@@ -1150,6 +1157,47 @@ check('an editor refuses a table of contents inside a body at the schema', (() =
     const parsed = editor.getJSON().content;
     check('foreign data attributes parse to clean values', JSON.stringify(parsed[0].attrs.tracks)
         === '[{"src":"http://x/t.vtt","lang":"","label":""}]' && parsed[1].attrs.size === null, parsed);
+}
+
+// 14. An embed's preview is framed with the permissions the learner's page gives its service (embed::frame(), the map in
+// tests/fixtures/embed-frames.json, which tests/local/embed_test.php holds to the server's).
+{
+    const frames = JSON.parse(readFileSync(`${root}tests/fixtures/embed-frames.json`, 'utf8'));
+    const embedIds = {youtube: 'dQw4w9WgXcQ', vimeo: '76979871', googleslides: '2PACX-1vTxJhs1SMd4q3t78e-n8',
+        googledocs: '2PACX-1vTxJhs1SMd4q3t78e-n8', h5p: 'demo/1290', geogebra: 'mcqjbpqy'};
+    const embed = (service) => ({type: 'embed', attrs: {service, id: embedIds[service], caption: ''}});
+    const framed = () => {
+        const iframe = holder.querySelector('.local-ivblocks-ed-embed iframe');
+        return {sandbox: iframe.getAttribute('sandbox'), allow: iframe.getAttribute('allow') || '',
+            fullscreen: iframe.hasAttribute('allowfullscreen')};
+    };
+    // What the sandbox held at each navigation: it applies to the next one only, so it has to be set before the src.
+    const loads = [];
+    const setAttribute = window.HTMLIFrameElement.prototype.setAttribute;
+    window.HTMLIFrameElement.prototype.setAttribute = function(name, value) {
+        if (name === 'src') {
+            loads.push(this.getAttribute('sandbox'));
+        }
+        return setAttribute.call(this, name, value);
+    };
+    for (const service of Object.keys(frames)) {
+        loads.length = 0;
+        fresh(doc(embed(service)), {strings: {...strings, frames}});
+        check(`${service}: the preview has the learner page's sandbox, allow and full screen, before it loads`,
+            JSON.stringify(framed()) === JSON.stringify(frames[service]) && loads.length > 0
+            && loads.every((sandbox) => sandbox === frames[service].sandbox)
+            && holder.querySelector('.local-ivblocks-ed-embed iframe').getAttribute('referrerpolicy')
+                === 'strict-origin-when-cross-origin', [framed(), loads]);
+    }
+    const {editor} = fresh(doc(embed('youtube')), {strings: {...strings, frames}});
+    loads.length = 0;
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, {...editor.state.doc.child(0).attrs, ...embed('googledocs').attrs}));
+    check('a frame whose service changes takes the new one\'s permissions first', JSON.stringify(framed())
+        === JSON.stringify(frames.googledocs) && loads.join() === frames.googledocs.sandbox, [framed(), loads]);
+    fresh(doc(embed('youtube')));
+    check('without the map (an older form) the frame gets the strictest set, never none', JSON.stringify(framed())
+        === '{"sandbox":"allow-scripts allow-same-origin","allow":"","fullscreen":false}', framed());
+    window.HTMLIFrameElement.prototype.setAttribute = setAttribute;
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

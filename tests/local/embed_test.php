@@ -136,4 +136,31 @@ final class embed_test extends \basic_testcase {
         $this->assertSame('allow-scripts allow-same-origin', embed::frame('h5p')['sandbox']);
         $this->assertFalse(embed::frame('googledocs')['fullscreen']);
     }
+
+    /**
+     * The frames are those of tests/fixtures/embed-frames.json, which the editor's jsdom harness checks its preview
+     * against, so the author's frame has the learner's permissions.
+     */
+    public function test_frames_are_the_editors(): void {
+        $fixture = json_decode(file_get_contents(__DIR__ . '/../fixtures/embed-frames.json'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(embed::SERVICES, array_keys($fixture));
+        foreach (embed::SERVICES as $service) {
+            $this->assertSame($fixture[$service], embed::frame($service), $service);
+        }
+    }
+
+    /**
+     * The README's "Data stored" section names every service an embed loads from, with its host: administrators read
+     * there which sites receive a learner's address.
+     */
+    public function test_readme_names_every_service_that_sees_the_learner(): void {
+        $readme = file_get_contents(dirname(__DIR__, 2) . '/README.md');
+        $this->assertSame(1, preg_match('~\nData stored\n-+\n(.*?)\n[^\n]+\n-{3,}\n~s', $readme, $match));
+        $ids = ['h5p' => 'tenant/1'];
+        foreach (embed::SERVICES as $service) {
+            $host = parse_url(embed::player_url($service, $ids[$service] ?? 'x'), PHP_URL_HOST);
+            $this->assertStringContainsString(embed::service_name($service), $match[1], $service);
+            $this->assertStringContainsString(preg_replace('~^tenant\.~', '', $host), $match[1], $service);
+        }
+    }
 }

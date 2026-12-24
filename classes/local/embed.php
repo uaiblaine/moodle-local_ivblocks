@@ -228,7 +228,8 @@ class embed {
     }
 
     /**
-     * The frame permissions of a service, from this class's map and never from stored data.
+     * The frame permissions of a service, from this class's map and never from stored data: the learner's page writes them
+     * (templates/node.mustache), and the editor's preview reads them in the tool config (editor_strings::tool_config()).
      *
      * @param string $service The service name, one of SERVICES.
      * @return array {sandbox: string, allow: string, fullscreen: bool}
